@@ -607,11 +607,8 @@ export async function startGame(
  * Inicjalizuje grę, pobierając wyzwanie i rozpoczynając sesję.
  */
 export async function initializeGame(): Promise<InitializeGameResponse> {
-  const challenge = await getDailyChallenge().catch((error: unknown) => {
-    // An exceeded limit rejects so the client can log it; the board stays empty with a retry either way.
-    if (isRateLimitError(error)) throw error;
-    return null;
-  });
+  // A failed read rejects, so the client can tell it from a day without a puzzle (null).
+  const challenge = await getDailyChallenge();
   if (!challenge) return { challenge: null, session: null };
 
   try {

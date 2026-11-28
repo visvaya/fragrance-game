@@ -28,6 +28,7 @@
       "noResults": "Brak wyników",
       "searchFailed": "Wyszukiwarka chwilowo nie działa. Spróbuj za chwilę.",
       "noPuzzle": "Brak zagadki na dziś",
+      "startFailed": "Nie udało się wczytać zagadki",
       "retry": "Spróbuj ponownie",
       "skip": "Pomiń",
       "skipTooltip": "Pomiń tę próbę",

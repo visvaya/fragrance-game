@@ -525,10 +525,12 @@ describe("GameProvider – error handling", () => {
       });
 
     function RetryTestComponent() {
-      const { authFailed, authReady, retryStart, revealedBrand } = useGame();
+      const { authFailed, authReady, retryStart, revealedBrand, startFailed } =
+        useGame();
       return (
         <div>
           <div data-testid="auth">{`${authReady}/${authFailed}`}</div>
+          <div data-testid="start-failed">{String(startFailed)}</div>
           <div data-testid="daily-brand">{revealedBrand}</div>
           <button onClick={() => void retryStart()}>Retry</button>
         </div>
@@ -546,6 +548,8 @@ describe("GameProvider – error handling", () => {
       expect(screen.getByTestId("auth")).toHaveTextContent("true/false");
     });
     expect(screen.getByTestId("daily-brand")).not.toHaveTextContent("Ch___l");
+    // The failure is told apart from a day without a puzzle.
+    expect(screen.getByTestId("start-failed")).toHaveTextContent("true");
 
     await userEvent
       .setup()
@@ -554,6 +558,7 @@ describe("GameProvider – error handling", () => {
     await waitFor(() => {
       expect(screen.getByTestId("daily-brand")).toHaveTextContent("Ch___l");
     });
+    expect(screen.getByTestId("start-failed")).toHaveTextContent("false");
     expect(gameActions.initializeGame).toHaveBeenCalledTimes(2);
   });
 });

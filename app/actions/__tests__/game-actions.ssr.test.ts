@@ -58,6 +58,7 @@ import {
   getDailyStep1ImageUrl,
   getPlayerDailySession,
   initializeAndGuess,
+  initializeGame,
   initializeAndSkip,
 } from "../game-actions";
 
@@ -438,6 +439,35 @@ describe("getDailyStep1ImageUrl", () => {
 
     expect(await getDailyStep1ImageUrl(TODAY)).toBe(
       "https://assets.test.com/perfumes/abc/step1.jpg",
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// initializeGame (start-up without an SSR challenge)
+// ---------------------------------------------------------------------------
+
+describe("initializeGame", () => {
+  it("fails instead of answering 'no puzzle' when the database fails", async () => {
+    vi.mocked(createClient).mockResolvedValue({
+      auth: {
+        getUser: vi
+          .fn()
+          .mockResolvedValue({ data: { user: null }, error: null }),
+      },
+    } as never);
+    vi.mocked(createAdminClient).mockReturnValue({
+      from: vi.fn().mockReturnValue(
+        makeChain({
+          data: null,
+          error: { message: "name resolution failed" },
+        }),
+      ),
+    } as never);
+    vi.spyOn(console, "error").mockReturnValue(undefined);
+
+    await expect(initializeGame()).rejects.toThrow(
+      "Failed to fetch daily challenge",
     );
   });
 });
