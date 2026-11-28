@@ -201,7 +201,7 @@ export function AttemptRow({
                   key={`skipped-col-${colKey}`}
                 >
                   <span className="font-hand text-base text-muted-foreground">
-                    —
+                    –
                   </span>
                 </div>
               ),

@@ -76,8 +76,8 @@
     "selectHelper": "Wybierz z listy"
   },
   "GameActions": {
-    "rateLimitError": "Zbyt wiele prób — poczekaj 1 minutę przed kolejnym działaniem.",
-    "networkError": "Coś poszło nie tak — spróbuj ponownie."
+    "rateLimitError": "Zbyt wiele prób –poczekaj 1 minutę przed kolejnym działaniem.",
+    "networkError": "Coś poszło nie tak –spróbuj ponownie."
   },
   "GameBoard": {
     "magnifique": "Magnifique!",
@@ -142,7 +142,7 @@
     "noteCount": "nuty: {count}",
     "noteCountUnknown": "nuty: <q>?</q>",
     "linearProfileTooltip": "W 1. próbie liczba ukrytych nut nie jest podana",
-    "linearMeaning": "Profil linearny — kompozycja bez klasycznego podziału na głowę, serce i bazę. Pojedyncze nuty są odsłaniane z każdą kolejną próbą.",
+    "linearMeaning": "Profil linearny –kompozycja bez klasycznego podziału na głowę, serce i bazę. Pojedyncze nuty są odsłaniane z każdą kolejną próbą.",
     "pyramid": "Piramida",
     "top": "Głowa",
     "heart": "Serce",
