@@ -499,6 +499,31 @@ describe("GameInput", () => {
       expect(mockSearchPerfumes).not.toHaveBeenCalled();
     });
 
+    /** Types a query and waits until the list shows the given message. */
+    async function searchUntil(message: string) {
+      renderGameInput();
+      const input = screen.getByTestId("game-input");
+      const user = userEvent.setup();
+      await user.click(input);
+      await user.type(input, "chanel");
+      return screen.findByText(message, {}, { timeout: 2000 });
+    }
+
+    it("says nothing matched when the search finds nothing", async () => {
+      mockSearchPerfumes.mockResolvedValue([]);
+
+      expect(await searchUntil("noResults")).toBeInTheDocument();
+      expect(screen.queryByText("searchFailed")).not.toBeInTheDocument();
+    });
+
+    it("says the search failed, not that nothing matched, when it fails", async () => {
+      mockSearchPerfumes.mockRejectedValue(new Error("Perfume search failed"));
+      vi.spyOn(console, "error").mockReturnValue(undefined);
+
+      expect(await searchUntil("searchFailed")).toBeInTheDocument();
+      expect(screen.queryByText("noResults")).not.toBeInTheDocument();
+    });
+
     it("shows suggestion items when search returns results", async () => {
       const suggestion = makeSuggestion();
       mockSearchPerfumes.mockResolvedValue([suggestion]);

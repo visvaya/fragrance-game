@@ -9,11 +9,25 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { ZodError } from "zod";
 
+// Like Next's data cache: keeps what the function returns and nothing when it throws. Emptied
+// before each test.
+const cacheStore = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
-  // unstable_cache returns the function as-is so we can call it directly in tests
-  unstable_cache: vi.fn().mockImplementation((function_: unknown) => function_),
+  unstable_cache:
+    (
+      function_: (...arguments_: unknown[]) => Promise<unknown>,
+      keyParts: string[],
+    ) =>
+    async (...arguments_: unknown[]) => {
+      const key = JSON.stringify([keyParts, arguments_]);
+      if (cacheStore.has(key)) return cacheStore.get(key);
+      const value = await function_(...arguments_);
+      cacheStore.set(key, value);
+      return value;
+    },
 }));
+beforeEach(() => cacheStore.clear());
 
 vi.mock("@/lib/supabase/server", () => ({
   createAdminClient: vi.fn(),
@@ -216,45 +230,9 @@ describe("getDailyChallengeSSR", () => {
   ])(
     "returns full challenge on success, scored by $source",
     async ({ expected, snapshot }) => {
-      let callCount = 0;
-      vi.mocked(createAdminClient).mockReturnValue({
-        from: vi.fn().mockImplementation(() => {
-          callCount++;
-          if (callCount === 1) {
-            return makeChain({
-              data: {
-                challenge_date: TODAY,
-                grace_deadline_at_utc: "2026-04-02T00:00:00Z",
-                id: VALID_CHALLENGE_ID,
-                mode: "daily",
-                snapshot_metadata: snapshot,
-              },
-              error: null,
-            });
-          }
-          if (callCount === 2) {
-            return makeChain({
-              data: { perfume_id: VALID_PERFUME_ID },
-              error: null,
-            });
-          }
-          return makeChain({
-            data: {
-              base_notes: ["Vanilla"],
-              brands: { name: "Dior" },
-              concentrations: { name: "EDP" },
-              gender: "Male",
-              is_linear: false,
-              middle_notes: ["Rose"],
-              perfumers: ["Creator"],
-              release_year: 2015,
-              top_notes: ["Bergamot"],
-              xsolve_score: 80,
-            },
-            error: null,
-          });
-        }),
-      } as never);
+      vi.mocked(createAdminClient).mockReturnValue(
+        challengeClient(snapshot) as never,
+      );
 
       const result = await getDailyChallengeSSR(TODAY);
 
@@ -266,7 +244,77 @@ describe("getDailyChallengeSSR", () => {
       expect(result?.xsolve).toBe(expected);
     },
   );
+
+  it("keeps no failure in the cache, so the next request loads the challenge", async () => {
+    vi.mocked(createAdminClient).mockReturnValue({
+      from: vi.fn().mockReturnValue(
+        makeChain({
+          data: null,
+          error: { message: "name resolution failed" },
+        }),
+      ),
+    } as never);
+    expect(await getDailyChallengeSSR(TODAY)).toBeNull();
+
+    vi.mocked(createAdminClient).mockReturnValue(challengeClient({}) as never);
+
+    const recovered = await getDailyChallengeSSR(TODAY);
+    expect(recovered?.id).toBe(VALID_CHALLENGE_ID);
+  });
+
+  it("returns null instead of throwing when loading fails unexpectedly", async () => {
+    vi.mocked(createAdminClient).mockReturnValue({
+      from: vi.fn().mockImplementation(() => {
+        throw new Error("fetch failed");
+      }),
+    } as never);
+
+    await expect(getDailyChallengeSSR(TODAY)).resolves.toBeNull();
+  });
 });
+
+/** A service-role client whose three reads return today's challenge, its perfume id and the perfume. */
+function challengeClient(snapshot: Record<string, unknown>) {
+  let callCount = 0;
+  return {
+    from: vi.fn().mockImplementation(() => {
+      callCount++;
+      if (callCount === 1) {
+        return makeChain({
+          data: {
+            challenge_date: TODAY,
+            grace_deadline_at_utc: "2026-04-02T00:00:00Z",
+            id: VALID_CHALLENGE_ID,
+            mode: "daily",
+            snapshot_metadata: snapshot,
+          },
+          error: null,
+        });
+      }
+      if (callCount === 2) {
+        return makeChain({
+          data: { perfume_id: VALID_PERFUME_ID },
+          error: null,
+        });
+      }
+      return makeChain({
+        data: {
+          base_notes: ["Vanilla"],
+          brands: { name: "Dior" },
+          concentrations: { name: "EDP" },
+          gender: "Male",
+          is_linear: false,
+          middle_notes: ["Rose"],
+          perfumers: ["Creator"],
+          release_year: 2015,
+          top_notes: ["Bergamot"],
+          xsolve_score: 80,
+        },
+        error: null,
+      });
+    }),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // getDailyStep1ImageUrl
@@ -360,6 +408,37 @@ describe("getDailyStep1ImageUrl", () => {
     const result = await getDailyStep1ImageUrl(TODAY);
 
     expect(result).toBeNull();
+  });
+
+  it("keeps no failed lookup in the cache, so the next request finds the image", async () => {
+    vi.mocked(createAdminClient).mockReturnValue({
+      from: vi.fn().mockReturnValue(
+        makeChain({
+          data: null,
+          error: { message: "name resolution failed" },
+        }),
+      ),
+    } as never);
+    expect(await getDailyStep1ImageUrl(TODAY)).toBeNull();
+
+    let callCount = 0;
+    vi.mocked(createAdminClient).mockReturnValue({
+      from: vi.fn().mockImplementation(() => {
+        callCount++;
+        return makeChain(
+          callCount === 1
+            ? { data: { perfume_id: VALID_PERFUME_ID }, error: null }
+            : {
+                data: { image_key_step_1: "perfumes/abc/step1.jpg" },
+                error: null,
+              },
+        );
+      }),
+    } as never);
+
+    expect(await getDailyStep1ImageUrl(TODAY)).toBe(
+      "https://assets.test.com/perfumes/abc/step1.jpg",
+    );
   });
 });
 
