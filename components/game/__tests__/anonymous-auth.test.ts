@@ -5,7 +5,7 @@ import { signInAnonymousPlayer, verifyAuthSession } from "../anonymous-auth";
 /** Supabase client stub whose getSession returns the given sessions in order. */
 function clientStub(
   sessions: ({ user: { id: string } } | null)[],
-  signInError: { message: string } | null = null,
+  signInError: { message: string; status?: number } | null = null,
 ) {
   const getSession = vi.fn();
   for (const session of sessions) {
@@ -46,9 +46,28 @@ describe("signInAnonymousPlayer", () => {
 
     const result = await signInAnonymousPlayer(client, "token");
 
-    expect(result).toEqual({ message: "captcha failed", ok: false });
+    expect(result).toEqual({
+      message: "captcha failed",
+      ok: false,
+      unavailable: false,
+    });
     expect(getSession).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { status: 0, unavailable: true },
+    { status: 503, unavailable: true },
+    { status: 400, unavailable: false },
+  ])(
+    "marks the auth server as unavailable for status $status: $unavailable",
+    async ({ status, unavailable }) => {
+      const { client } = clientStub([], { message: "failed", status });
+
+      const result = await signInAnonymousPlayer(client, "token");
+
+      expect(result).toMatchObject({ ok: false, unavailable });
+    },
+  );
 });
 
 describe("verifyAuthSession", () => {

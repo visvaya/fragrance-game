@@ -232,6 +232,7 @@
       "clock": "The clock on this device seems to be wrong. Turn on automatic date and time, then reload the page.",
       "timeout": "The check took too long. Reload the page to try again.",
       "config": "Verification is unavailable for now because of a problem on our side. Try again later.",
+      "server": "The game cannot reach its server right now. Reload the page in a moment.",
       "unsupported": "This browser does not support the Cloudflare check. Try another, up-to-date browser.",
       "unknown": "The verification did not go through. Reload the page to try again."
     },
