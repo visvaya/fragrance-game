@@ -251,7 +251,7 @@ describe("autocomplete", () => {
         );
       });
 
-      it("returns empty array when database error occurs", async () => {
+      it("fails instead of answering 'no results' when the database fails", async () => {
         const mockSupabaseClient = {
           auth: {
             getUser: vi.fn().mockResolvedValue({
@@ -267,9 +267,9 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("Chanel");
-
-        expect(result).toEqual([]);
+        await expect(searchPerfumes("Chanel")).rejects.toThrow(
+          "Perfume search failed",
+        );
         expect(trackEvent).toHaveBeenCalledWith(
           "autocomplete_error",
           expect.objectContaining({
@@ -704,7 +704,9 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        await searchPerfumes("Test", "session-123", 2);
+        await expect(searchPerfumes("Test", "session-123", 2)).rejects.toThrow(
+          "Perfume search failed",
+        );
 
         expect(trackEvent).toHaveBeenCalledWith(
           "autocomplete_error",

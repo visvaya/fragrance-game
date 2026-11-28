@@ -756,7 +756,7 @@ export function GameInput() {
             !isCurrentlyLoading &&
             shouldShowList ? (
               <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-                {t("noResults")}
+                {isError ? t("searchFailed") : t("noResults")}
               </div>
             ) : (
               suggestionsWithDuplicates.map((perfume, index) => {

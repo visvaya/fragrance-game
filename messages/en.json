@@ -26,6 +26,7 @@
       "attempt": "Attempt",
       "score": "Score",
       "noResults": "No results found",
+      "searchFailed": "Search is not working right now. Try again in a moment.",
       "noPuzzle": "No puzzle today",
       "retry": "Try again",
       "skip": "Skip",

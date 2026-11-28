@@ -122,7 +122,8 @@ export async function searchPerfumes(
       },
       user?.id ?? validatedSessionId ?? "anonymous",
     );
-    return [];
+    // An empty list would read as "no results"; the client shows a search error instead.
+    throw new Error("Perfume search failed");
   }
 
   if (!perfumes) return [];

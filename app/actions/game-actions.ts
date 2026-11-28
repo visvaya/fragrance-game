@@ -1,12 +1,13 @@
 "use server";
 
-import { revalidatePath, unstable_cache } from "next/cache";
+import { revalidatePath } from "next/cache";
 
 import * as Sentry from "@sentry/nextjs";
 import { z } from "zod";
 
 import { trackEvent, identifyUser } from "@/lib/analytics-server";
 import { ensureGuestTicket } from "@/lib/auth/guest-ticket-cookie";
+import { cacheFound } from "@/lib/cache/cache-found";
 import { getClientIp } from "@/lib/client-ip";
 import { MAX_GUESSES } from "@/lib/constants";
 import { env } from "@/lib/env";
@@ -1105,9 +1106,9 @@ export async function resetGame(
  * Pobiera pełne dane dzisiejszego wyzwania bez wymagania auth użytkownika.
  * Używane wyłącznie do SSR w page.tsx (ISR-safe).
  * W razie błędu zwraca null – GameProvider fallback'uje do initializeGame().
- * Wynik jest cachowany przez Next.js na 24h (revalidate: 86_400).
+ * Znaleziony wynik jest cachowany przez Next.js na 24h (revalidate: 86_400); null nie.
  */
-export const getDailyChallengeSSR = unstable_cache(
+export const getDailyChallengeSSR = cacheFound(
   async (targetDate: string): Promise<DailyChallenge | null> => {
     const adminSupabase = createAdminClient();
 
@@ -1162,34 +1163,30 @@ export const getDailyChallengeSSR = unstable_cache(
  * Pobiera URL obrazka step-1 dzisiejszego wyzwania bez wymagania auth.
  * Używane wyłącznie do SSR preload w page.tsx (ISR-safe).
  * W razie błędu zwraca null – GameProvider fallback'uje do /placeholder.svg.
- * Wynik jest cachowany przez Next.js na 24h (revalidate: 86_400).
+ * Znaleziony wynik jest cachowany przez Next.js na 24h (revalidate: 86_400); null nie.
  */
-export const getDailyStep1ImageUrl = unstable_cache(
+export const getDailyStep1ImageUrl = cacheFound(
   async (targetDate: string): Promise<string | null> => {
-    try {
-      const adminSupabase = createAdminClient();
+    const adminSupabase = createAdminClient();
 
-      const { data: challenge } = await adminSupabase
-        .from("daily_challenges")
-        .select("perfume_id")
-        .eq("challenge_date", targetDate)
-        .limit(1)
-        .single();
+    const { data: challenge } = await adminSupabase
+      .from("daily_challenges")
+      .select("perfume_id")
+      .eq("challenge_date", targetDate)
+      .limit(1)
+      .single();
 
-      if (!challenge) return null;
+    if (!challenge) return null;
 
-      const { data: assets } = await adminSupabase
-        .from("perfume_assets")
-        .select("image_key_step_1")
-        .eq("perfume_id", challenge.perfume_id)
-        .single();
+    const { data: assets } = await adminSupabase
+      .from("perfume_assets")
+      .select("image_key_step_1")
+      .eq("perfume_id", challenge.perfume_id)
+      .single();
 
-      if (!assets?.image_key_step_1) return null;
+    if (!assets?.image_key_step_1) return null;
 
-      return assetUrl(assets.image_key_step_1, env.NEXT_PUBLIC_ASSETS_HOST);
-    } catch {
-      return null; // graceful fallback
-    }
+    return assetUrl(assets.image_key_step_1, env.NEXT_PUBLIC_ASSETS_HOST);
   },
   ["daily-step1-image"],
   { revalidate: 86_400, tags: ["daily-challenge"] },

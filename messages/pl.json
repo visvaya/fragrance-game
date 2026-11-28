@@ -26,6 +26,7 @@
       "attempt": "Próba",
       "score": "Wynik",
       "noResults": "Brak wyników",
+      "searchFailed": "Wyszukiwarka chwilowo nie działa. Spróbuj za chwilę.",
       "noPuzzle": "Brak zagadki na dziś",
       "retry": "Spróbuj ponownie",
       "skip": "Pomiń",
