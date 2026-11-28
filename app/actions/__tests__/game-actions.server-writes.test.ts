@@ -351,6 +351,16 @@ describe("game state writes go through the service role", () => {
     ]);
   });
 
+  it("returns the history of the session it resumed, for a page rendered without it", async () => {
+    const existing = makeSession(1);
+    useClients({ existing, session: existing });
+    const { guesses } = await startGame(CHALLENGE_ID);
+
+    const result = await initializeAndGuess(CHALLENGE_ID, GUESS_ID);
+
+    expect(result.priorGuesses).toEqual(guesses);
+  });
+
   it("resumes an existing session without checking the challenge date", async () => {
     const existing = makeSession(1);
     const writes = useClients({

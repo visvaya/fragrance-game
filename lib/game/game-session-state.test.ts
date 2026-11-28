@@ -275,6 +275,29 @@ describe("gameSessionReducer", () => {
     });
   });
 
+  it("lazySessionStarted: shows moves the session already had, then the new one", () => {
+    // The page came without the player's session (a failed read), so the board was empty.
+    const started = gameSessionReducer(playing(), {
+      session: {
+        imageUrl: null,
+        nonce: "n",
+        priorGuesses: [guessItem()],
+        sessionId: "s",
+      },
+      type: "lazySessionStarted",
+    });
+    const state = gameSessionReducer(started, {
+      guess: GUESS,
+      result: guessResult(),
+      type: "guessResolved",
+    });
+
+    expect(state.attempts.map((attempt) => attempt.guess)).toEqual([
+      "N5",
+      GUESS.perfumeName,
+    ]);
+  });
+
   it("lazySessionStarted: keeps the image when the session has none", () => {
     const state = gameSessionReducer(playing({ imageUrl: "/before.jpg" }), {
       session: { imageUrl: null, nonce: "n", sessionId: "s" },

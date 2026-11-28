@@ -1240,6 +1240,7 @@ export async function initializeAndGuess(
   guessResult: SubmitGuessResult;
   imageUrl: string | null;
   nonce: string;
+  priorGuesses: StartGameResponse["guesses"];
   sessionId: string;
 }> {
   const validatedChallengeId = uuidSchema.parse(challengeId);
@@ -1254,6 +1255,8 @@ export async function initializeAndGuess(
     guessResult,
     imageUrl: guessResult.imageUrl ?? session.imageUrl ?? null,
     nonce: guessResult.newNonce,
+    // An existing session's moves, which a page rendered without it does not show.
+    priorGuesses: session.guesses,
     sessionId: session.sessionId,
   };
 }
@@ -1266,6 +1269,7 @@ export async function initializeAndGuess(
 export async function initializeAndSkip(challengeId: string): Promise<{
   imageUrl: string | null;
   nonce: string;
+  priorGuesses: StartGameResponse["guesses"];
   sessionId: string;
   skipResult: SkipAttemptResult;
 }> {
@@ -1275,6 +1279,7 @@ export async function initializeAndSkip(challengeId: string): Promise<{
   return {
     imageUrl: skipResult.imageUrl ?? session.imageUrl ?? null,
     nonce: skipResult.newNonce,
+    priorGuesses: session.guesses,
     sessionId: session.sessionId,
     skipResult,
   };
