@@ -4,10 +4,20 @@ import { cookies, headers } from "next/headers";
 
 import { createServerClient } from "@supabase/ssr";
 
+import { SUPABASE_REQUEST_TIMEOUT_MS } from "@/lib/constants";
 import { env } from "@/lib/env";
+
+import { fetchWithTimeout } from "./fetch-with-timeout";
 
 import type { Database } from "@/types/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+/** Server-side requests to Supabase fail after the limit instead of hanging. */
+const timedFetch = fetchWithTimeout(
+  SUPABASE_REQUEST_TIMEOUT_MS,
+  // eslint-disable-next-line no-restricted-globals -- the fetch supabase-js uses by default, given back to it with a time limit
+  fetch,
+);
 
 /**
  * Tworzy klienta Supabase do użycia w Server Components, Route Handlers i Server Actions.
@@ -54,6 +64,7 @@ export async function createClient(): Promise<SupabaseClient<Database>> {
       },
     },
     global: {
+      fetch: timedFetch,
       headers: {
         "user-agent": userAgent ?? "",
       },
@@ -80,6 +91,7 @@ export function createAdminClient(): SupabaseClient<Database> {
           // Admin client doesn't need to persist cookies
         },
       },
+      global: { fetch: timedFetch },
     },
   );
 }
