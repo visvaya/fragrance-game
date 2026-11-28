@@ -277,8 +277,8 @@
       "passwordCommon": "Hasło zbyt pospolite",
       "invalidEmail": "Nieprawidłowy adres email",
       "unexpectedError": "Wystąpił nieoczekiwany błąd",
-      "captchaTitle": "Wymagana weryfikacja",
-      "captchaDescription": "Potwierdź, że jesteś człowiekiem, aby rozpocząć grę.",
+      "captchaTitle": "Krótkie sprawdzenie",
+      "captchaDescription": "Cloudflare sprawdza, czy grę otwiera człowiek. Zwykle trwa to kilka sekund i nie wymaga klikania; jeśli poniżej pojawi się pole, kliknij je.",
       "captchaLoading": "Ładowanie weryfikacji...",
       "captchaReload": "Odśwież",
       "invalidFormat": "Nieprawidłowy format hasła"

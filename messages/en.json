@@ -277,8 +277,8 @@
       "passwordCommon": "Password too common",
       "invalidEmail": "Invalid email address",
       "unexpectedError": "An unexpected error occurred",
-      "captchaTitle": "Verification Required",
-      "captchaDescription": "Please verify you are human to start the game.",
+      "captchaTitle": "A quick check",
+      "captchaDescription": "Cloudflare is checking that a person is opening the game. It usually takes a few seconds with no click; if a box appears below, click it.",
       "captchaLoading": "Loading verification...",
       "captchaReload": "Reload",
       "invalidFormat": "Invalid password format"
