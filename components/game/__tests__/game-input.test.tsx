@@ -208,6 +208,18 @@ describe("GameInput", () => {
       expect(screen.getByText("noPuzzle")).toBeInTheDocument();
     });
 
+    it("says the puzzle could not load, not that there is none, when start-up failed", () => {
+      renderGameInput({
+        dailyPerfume: SKELETON_PERFUME,
+        gameState: "playing",
+        startFailed: true,
+      });
+
+      expect(screen.getByText("startFailed")).toBeInTheDocument();
+      expect(screen.queryByText("noPuzzle")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "retry" })).toBeInTheDocument();
+    });
+
     it("offers a retry when the signed-in start-up loaded no puzzle", async () => {
       const retryStart = vi.fn().mockResolvedValue(undefined);
       renderGameInput(

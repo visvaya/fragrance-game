@@ -28,6 +28,7 @@
       "noResults": "No results found",
       "searchFailed": "Search is not working right now. Try again in a moment.",
       "noPuzzle": "No puzzle today",
+      "startFailed": "Today's puzzle could not load",
       "retry": "Try again",
       "skip": "Skip",
       "skipTooltip": "Skip this attempt",

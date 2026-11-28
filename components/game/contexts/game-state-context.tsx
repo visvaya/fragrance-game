@@ -52,6 +52,8 @@ type GameStateContextType = {
   revealLevel: number;
   sessionId: string | null;
   sessionReady: boolean;
+  /** True when the start-up fetch failed, as opposed to a day without a puzzle. */
+  startFailed: boolean;
   user: User | null;
   xsolveScore: number;
 };
@@ -75,6 +77,8 @@ type GameStateProviderProperties = {
   maxAttempts: number;
   sessionId: string | null;
   sessionReady: boolean;
+  /** True when the start-up fetch failed. */
+  startFailed?: boolean;
   user: User | null;
 };
 
@@ -94,6 +98,7 @@ export function GameStateProvider({
   maxAttempts,
   sessionId,
   sessionReady,
+  startFailed = false,
   user,
 }: Readonly<GameStateProviderProperties>) {
   const currentAttempt = attempts.length + 1;
@@ -138,6 +143,7 @@ export function GameStateProvider({
       revealLevel,
       sessionId,
       sessionReady,
+      startFailed,
       user,
       xsolveScore: dailyPerfume.xsolve,
     }),
@@ -156,6 +162,7 @@ export function GameStateProvider({
       revealLevel,
       sessionId,
       sessionReady,
+      startFailed,
       user,
     ],
   );

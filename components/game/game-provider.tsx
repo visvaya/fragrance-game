@@ -152,31 +152,28 @@ async function fetchChallengeAndSession(): Promise<{
  * @param initialChallenge - Challenge rendered on the server, if any.
  * @param dispatch - Game session reducer dispatch.
  * @param setAuthReady - Marks the sign-in as done for the lazy session start.
+ * @returns True when the fetch failed, as opposed to a day without a puzzle.
  */
 async function finishInit(
   initialChallenge: DailyChallenge | null | undefined,
   dispatch: Dispatch<GameSessionAction>,
   setAuthReady: (ready: boolean) => void,
-): Promise<void> {
+): Promise<boolean> {
   if (initialChallenge) {
     captureAnalyticsEvent("daily_challenge_viewed", {
       challenge_number: initialChallenge.id,
     });
     setAuthReady(true);
     performance.mark("eauxle:session_ready");
-    return;
+    return false;
   }
 
   performance.mark("eauxle:game_fetch_start");
-  const { challenge, session } = await fetchChallengeAndSession().catch(
-    (error: unknown) => {
-      console.error(
-        "[GameProvider] Fetching the daily challenge failed:",
-        error,
-      );
-      return { challenge: null, session: null };
-    },
-  );
+  const fetched = await fetchChallengeAndSession().catch((error: unknown) => {
+    console.error("[GameProvider] Fetching the daily challenge failed:", error);
+    return null;
+  });
+  const { challenge, session } = fetched ?? { challenge: null, session: null };
   performance.mark("eauxle:game_fetch_end");
   performance.measure(
     "eauxle.game_fetch",
@@ -192,6 +189,7 @@ async function finishInit(
   setAuthReady(true);
   dispatch({ type: "sessionReady" });
   performance.mark("eauxle:session_ready");
+  return fetched === null;
 }
 
 /**
@@ -230,6 +228,7 @@ export function GameProvider({
   const [user, setUser] = useState<User | null>(null);
   /** True when the sign-in gave up: the input drops a guess queued for it. */
   const [authFailed, setAuthFailed] = useState(false);
+  const [startFailed, setStartFailed] = useState(false);
   const [captcha, captchaDispatch] = useCaptchaStage();
   // Turnstile can deliver a second token (refresh) while a sign-in is still in flight.
   const signInInFlight = useRef(false);
@@ -268,7 +267,9 @@ export function GameProvider({
       ? undefined
       : setTimeout(() => setLoading(false), INIT_SAFETY_TIMEOUT_MS);
     try {
-      await finishInit(initialChallenge, dispatch, setAuthReady);
+      setStartFailed(
+        await finishInit(initialChallenge, dispatch, setAuthReady),
+      );
     } catch (error) {
       console.error("Failed to init game after the sign-in", error);
     } finally {
@@ -282,7 +283,7 @@ export function GameProvider({
   const retryStart = async () => {
     setLoading(true);
     try {
-      await finishInit(null, dispatch, setAuthReady);
+      setStartFailed(await finishInit(null, dispatch, setAuthReady));
     } finally {
       setLoading(false);
     }
@@ -428,7 +429,9 @@ export function GameProvider({
           if (result.user) setUser(result.user);
         }
 
-        await finishInit(initialChallenge, dispatch, setAuthReady);
+        setStartFailed(
+          await finishInit(initialChallenge, dispatch, setAuthReady),
+        );
       } catch (error) {
         console.error("Failed to init game", error);
         setAuthFailed(true);
@@ -464,6 +467,7 @@ export function GameProvider({
       maxAttempts={MAX_GUESSES}
       sessionId={game.sessionId}
       sessionReady={game.sessionReady}
+      startFailed={startFailed}
       user={user}
     >
       <GameActionsProvider
