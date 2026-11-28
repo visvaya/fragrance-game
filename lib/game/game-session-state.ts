@@ -94,7 +94,10 @@ export type GameSessionAction =
       type: "guessResolved";
     }
   | {
-      session: Pick<StartGameResponse, "imageUrl" | "nonce" | "sessionId">;
+      session: Pick<StartGameResponse, "imageUrl" | "nonce" | "sessionId"> & {
+        /** Moves the session had before this one; the board may not show them yet. */
+        priorGuesses?: StartGameResponse["guesses"];
+      };
       type: "lazySessionStarted";
     }
   | {
@@ -293,8 +296,14 @@ export function gameSessionReducer(
       return applyGuess(state, action);
     }
     case "lazySessionStarted": {
+      const { priorGuesses } = action.session;
       return {
         ...state,
+        // A page that came without the player's session showed an empty board.
+        attempts:
+          priorGuesses !== undefined && priorGuesses.length > 0
+            ? hydrateAttempts(priorGuesses)
+            : state.attempts,
         imageUrl: action.session.imageUrl || state.imageUrl,
         nonce: action.session.nonce,
         sessionId: action.session.sessionId,
