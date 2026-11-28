@@ -89,9 +89,8 @@ export function revealLetters(text: string, percentage: number): string {
   return revealedTokens.join("");
 }
 
+/** Reveal order of a word of at least two letters (shorter words are shown whole by the caller). */
 function generateSmartRevealOrder(length: number): number[] {
-  if (length <= 1) return [0];
-
   // Sub-range to reveal first: indices 1 to length-1 (skipping the first capital letter)
   const subLength = length - 1;
   const subStart = 1;

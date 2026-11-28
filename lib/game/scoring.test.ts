@@ -79,6 +79,13 @@ describe("Reveal Logic", () => {
       expect(res4).toBe("⎵hane⎵");
     });
 
+    it("reveals the whole longer side before the first letter", () => {
+      // "Lancome": the sub-range 1-6 has more letters right of its centre (3) than left, so the
+      // last right-hand letter comes before the capital, which is always revealed last.
+      expect(revealLetters("Lancome", 70)).toBe("⎵ancom⎵");
+      expect(revealLetters("Lancome", 85)).toBe("⎵ancome");
+    });
+
     it("should always show separators", () => {
       expect(revealLetters("Yves Saint Laurent", 0)).toBe("⎵⎵⎵⎵ ⎵⎵⎵⎵⎵ ⎵⎵⎵⎵⎵⎵⎵");
     });

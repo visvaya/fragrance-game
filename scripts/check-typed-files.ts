@@ -8,6 +8,7 @@ import { isMainModule } from "./is-main";
 const ALLOWED_JS: Readonly<Record<string, string>> = {
   "lint/eauxle-plugin.mjs": "oxlint JS plugin format; the plugin API has no usable types for TypeScript",
   "scripts/check-node-version.mjs": "preinstall guard: must run on a Node release too old for TypeScript",
+  "stryker.config.mjs": "Stryker config: its loader takes JavaScript or JSON config files",
 };
 
 const JS_FILE = /\.(?:js|mjs|cjs|jsx)$/;

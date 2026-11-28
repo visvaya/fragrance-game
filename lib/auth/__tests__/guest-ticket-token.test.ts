@@ -68,6 +68,40 @@ describe("guest ticket token", () => {
     expect(verifyGuestTicket(token, KEY, NOW)).toBeNull();
   });
 
+  it("rejects a well-formed ticket with a cut signature instead of throwing", () => {
+    const token = createGuestTicket(GUEST, NOW, KEY);
+
+    expect(verifyGuestTicket(token.slice(0, -5), KEY, NOW)).toBeNull();
+  });
+
+  it("rejects a valid ticket with an extra segment", () => {
+    const token = createGuestTicket(GUEST, NOW, KEY);
+
+    expect(verifyGuestTicket(`${token}.extra`, KEY, NOW)).toBeNull();
+  });
+
+  it("accepts a ticket issued exactly at the clock skew limit", () => {
+    const token = createGuestTicket(
+      GUEST,
+      NOW + GUEST_TICKET_CONFIG.clockSkewMs,
+      KEY,
+    );
+
+    expect(verifyGuestTicket(token, KEY, NOW)).not.toBeNull();
+  });
+
+  it("keeps the ticket format, so tickets already in browsers stay valid", () => {
+    // A change of the version, the key derivation or the signature would sign players out.
+    const golden =
+      "v1.6f1c1d2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f.1780000000000.mLn2gy2omns3gL3RpBcm-qvyqKPsxDlJs6pBnDJeGRA";
+
+    expect(createGuestTicket(GUEST, NOW, KEY)).toBe(golden);
+    expect(verifyGuestTicket(golden, KEY, NOW)).toEqual({
+      guestId: GUEST,
+      issuedAtMs: NOW,
+    });
+  });
+
   it("throws when creating a ticket for a non-uuid id", () => {
     expect(() => createGuestTicket("nope", NOW, KEY)).toThrow(ZodError);
   });
