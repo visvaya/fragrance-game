@@ -1,6 +1,6 @@
 {
   "name": "eauxle",
-  "version": "0.10.20",
+  "version": "0.10.21",
   "private": true,
   "description": "A daily puzzle for perfume lovers inspired by Wordle. Guess the mystery perfume from evolving clues like bottle, notes, brand, and year.",
   "keywords": [
@@ -36,6 +36,7 @@
     "start": "next start",
     "test": "vitest run --passWithNoTests",
     "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
     "test:dev": "vitest",
     "test:e2e": "cross-env NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA playwright test",
     "test:a11y": "cross-env NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA playwright test e2e/a11y",
@@ -109,6 +110,8 @@
     "@commitlint/types": "21.2.3",
     "@next/bundle-analyzer": "16.4.6",
     "@playwright/test": "1.65.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@tailwindcss/postcss": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "7.0.1",

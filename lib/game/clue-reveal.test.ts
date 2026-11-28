@@ -146,6 +146,42 @@ describe("buildRevealedClues", () => {
     }
   });
 
+  it("says which fields the answer has, also with notes in one layer only", () => {
+    expect(at(1).answerHas).toEqual({
+      brand: true,
+      gender: true,
+      notes: true,
+      perfumer: true,
+      year: true,
+    });
+    const topOnly = buildRevealedClues(
+      { ...ANSWER, notes: { base: [], heart: [], top: ["Iris"] } },
+      { guesses: [], isGameOver: false, revealLevel: 1 },
+    );
+    expect(topOnly.answerHas.notes).toBe(true);
+    const heartOnly = buildRevealedClues(
+      { ...ANSWER, notes: { base: [], heart: ["Rose"], top: [] } },
+      { guesses: [], isGameOver: false, revealLevel: 1 },
+    );
+    expect(heartOnly.answerHas.notes).toBe(true);
+  });
+
+  it("marks a field revealed once a guess matched it, not before", () => {
+    expect(at(1)).toMatchObject({
+      brandRevealed: false,
+      genderRevealed: false,
+      yearRevealed: false,
+    });
+    const matched = at(2, [
+      { ...MISS, brandMatch: true, genderMatch: true, yearMatch: "correct" },
+    ]);
+    expect(matched).toMatchObject({
+      brandRevealed: true,
+      genderRevealed: true,
+      yearRevealed: true,
+    });
+  });
+
   it("masks multi-word and accented names per word", () => {
     const c = buildRevealedClues(
       { ...ANSWER, brand: "Maison Francis Kurkdjian" },

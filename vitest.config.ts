@@ -12,7 +12,8 @@ export default defineConfig({
     execArgv: ["--no-experimental-webstorage"],
     globals: true,
     setupFiles: "./vitest.setup.ts",
-    exclude: ["**/node_modules/**", "**/e2e/**"],
+    // reports/ holds Stryker's sandbox copy of the project while a mutation run is going.
+    exclude: ["**/node_modules/**", "**/e2e/**", "reports/**"],
     // next-intl imports "next/server" without an extension, which Node cannot resolve from
     // node_modules; inlining lets Vite resolve it, so the real locale middleware can be tested.
     server: { deps: { inline: ["next-intl"] } },
