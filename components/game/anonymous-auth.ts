@@ -4,10 +4,17 @@ import type { User } from "@supabase/supabase-js";
 
 type SupabaseClient = ReturnType<typeof CreateClientType>;
 
-/** Result of an anonymous sign-in attempt. */
+/**
+ * Result of an anonymous sign-in attempt. `unavailable` marks a failure on the server side (no
+ * answer, or a 5xx) rather than a rejected sign-in, such as a refused captcha token (400).
+ */
 export type AnonymousSignInResult =
   | { ok: true; user: User | null }
-  | { message: string; ok: false };
+  | { message: string; ok: false; unavailable: boolean };
+
+/** Status 0 is a request that got no answer; 5xx is the server failing. */
+const isServerUnavailable = (status: number | undefined): boolean =>
+  status === 0 || (status !== undefined && status >= 500);
 
 const VERIFY_ATTEMPTS = 3;
 const VERIFY_BASE_DELAY_MS = 50;
@@ -48,7 +55,12 @@ export async function signInAnonymousPlayer(
   const { error } = await supabase.auth.signInAnonymously(
     captchaToken === null ? undefined : { options: { captchaToken } },
   );
-  if (error) return { message: error.message, ok: false };
+  if (error)
+    return {
+      message: error.message,
+      ok: false,
+      unavailable: isServerUnavailable(error.status),
+    };
   const user = await verifyAuthSession(supabase);
   if (user === null) {
     console.warn("[anonymous-auth] Session not readable after the sign-in.");
@@ -90,6 +102,7 @@ export async function signInWithToken(
       signInAnonymousPlayer(supabase, token),
     );
   } catch (error) {
-    return { message: String(error), ok: false };
+    // A thrown error is a request that did not complete, not a refusal.
+    return { message: String(error), ok: false, unavailable: true };
   }
 }

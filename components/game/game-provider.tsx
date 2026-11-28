@@ -254,7 +254,7 @@ export function GameProvider({
     if (!result.ok) {
       console.error("Anonymous sign-in with captcha failed:", result.message);
       if (captcha.attempt + 1 >= MAX_SIGN_IN_ATTEMPTS) {
-        failAuth("unknown");
+        failAuth(result.unavailable ? "server" : "unknown");
       } else {
         captchaDispatch({ at: performance.now(), type: "ask-again" });
       }

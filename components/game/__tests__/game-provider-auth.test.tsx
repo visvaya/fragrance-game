@@ -107,6 +107,7 @@ const messages = {
     captchaErrors: {
       blocked: "The Cloudflare check could not load.",
       challenge: "Cloudflare could not confirm this browser.",
+      server: "The game cannot reach its server right now.",
       unknown: "The verification did not go through.",
     },
     register: {
@@ -390,6 +391,22 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
       "The verification did not go through.",
     );
     expect(screen.getByTestId("auth")).toHaveTextContent("waiting failed");
+  });
+
+  it("says the server is unreachable, not that the check failed, when sign-in is down", async () => {
+    signInAnonymously.mockResolvedValue({
+      error: { message: "name resolution failed", status: 503 },
+    });
+    const user = userEvent.setup();
+    renderProvider();
+
+    await clickTurnstile(user, "turnstile-solved");
+    await clickTurnstile(user, "turnstile-solved");
+
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "The game cannot reach its server right now.",
+    );
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
   });
 
   it("offers a reload when the widget reports an error", async () => {

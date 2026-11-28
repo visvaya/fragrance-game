@@ -8,6 +8,8 @@ export type TurnstileErrorKind =
   | "challenge"
   | "clock"
   | "config"
+  // Not a Turnstile code: the token was fine, but the sign-in server did not answer.
+  | "server"
   | "timeout"
   | "unknown"
   | "unsupported";

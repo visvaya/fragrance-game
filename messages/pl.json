@@ -232,6 +232,7 @@
       "clock": "Zegar tego urządzenia jest chyba ustawiony źle. Włącz automatyczną datę i godzinę, potem odśwież stronę.",
       "timeout": "Weryfikacja trwała zbyt długo. Odśwież stronę, aby spróbować ponownie.",
       "config": "Weryfikacja jest chwilowo niedostępna z powodu błędu po naszej stronie. Spróbuj ponownie później.",
+      "server": "Gra nie może teraz połączyć się z serwerem. Odśwież stronę za chwilę.",
       "unsupported": "Ta przeglądarka nie obsługuje weryfikacji Cloudflare. Spróbuj w innej, aktualnej przeglądarce.",
       "unknown": "Weryfikacja się nie powiodła. Odśwież stronę, aby spróbować ponownie."
     },
