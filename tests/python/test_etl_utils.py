@@ -16,6 +16,7 @@ with patch("supabase.create_client") as mock_create:
     # Add scripts directory to path to allow import
     sys.path.append(os.path.join(os.path.dirname(__file__), "../../scripts"))
     import etl as etl_module
+    from catalogue import text as catalogue_text
     from etl import EtlPipeline
 
 
@@ -75,15 +76,16 @@ def test_slugify(etl: EtlPipeline) -> None:
 def test_repair_text_fixes_utf8_read_as_cp1250() -> None:
     broken = "Eau Fra\u0102\u00aeche"
 
-    assert etl_module.repair_text(broken) == "Eau Fra\u00eeche"
-    assert etl_module.repair_text("Eau L\u0102\u00a9g\u0102\u00a8re") == "Eau L\u00e9g\u00e8re"
+    assert catalogue_text.repair_text(broken) == "Eau Fra\u00eeche"
+    assert catalogue_text.repair_text("Eau L\u0102\u00a9g\u0102\u00a8re") == "Eau L\u00e9g\u00e8re"
 
 
 def test_repair_text_keeps_correct_text_and_non_strings() -> None:
     assert (
-        etl_module.repair_text("\u00c5ngstr\u00f6m Chlo\u00e9") == "\u00c5ngstr\u00f6m Chlo\u00e9"
+        catalogue_text.repair_text("\u00c5ngstr\u00f6m Chlo\u00e9")
+        == "\u00c5ngstr\u00f6m Chlo\u00e9"
     )
-    assert etl_module.repair_text(None) is None
+    assert catalogue_text.repair_text(None) is None
 
 
 @pytest.mark.parametrize(
@@ -105,11 +107,11 @@ def test_repair_text_keeps_correct_text_and_non_strings() -> None:
     ],
 )
 def test_repair_text_fixes_names_the_source_misspells(broken: str, fixed: str) -> None:
-    assert etl_module.repair_text(broken) == fixed
+    assert catalogue_text.repair_text(broken) == fixed
 
 
 def test_repair_text_restores_the_see_by_chloe_name() -> None:
-    assert etl_module.repair_text("SeeByChlo\u00e9 Si Belle") == "See by Chlo\u00e9 Si Belle"
+    assert catalogue_text.repair_text("SeeByChlo\u00e9 Si Belle") == "See by Chlo\u00e9 Si Belle"
 
 
 PARFUMO = "https://www.parfumo.com/Perfumes/"
@@ -169,7 +171,7 @@ PARFUMO = "https://www.parfumo.com/Perfumes/"
 def test_restore_variant_takes_the_variant_from_the_source_address(
     name: str, concentration: str, year: int, url: str, expected: tuple[str, str]
 ) -> None:
-    assert etl_module.restore_variant(name, concentration, year, url) == expected
+    assert catalogue_text.restore_variant(name, concentration, year, url) == expected
 
 
 @pytest.mark.parametrize(
@@ -201,13 +203,13 @@ def test_restore_variant_takes_the_variant_from_the_source_address(
 def test_restore_variant_keeps_rows_without_a_known_trailing_variant(
     name: str, concentration: str, url: object
 ) -> None:
-    assert etl_module.restore_variant(name, concentration, 2011, url) == (name, concentration)
+    assert catalogue_text.restore_variant(name, concentration, 2011, url) == (name, concentration)
 
 
 def test_restore_variant_treats_an_unknown_concentration_as_none() -> None:
     url = PARFUMO + "Burberry/Body_Intense"
 
-    assert etl_module.restore_variant("Body", "Unknown", 0, url) == ("Body Intense", "Unknown")
+    assert catalogue_text.restore_variant("Body", "Unknown", 0, url) == ("Body Intense", "Unknown")
 
 
 @pytest.mark.parametrize(
@@ -246,8 +248,8 @@ def test_restore_variant_treats_an_unknown_concentration_as_none() -> None:
 def test_restore_broken_name_rebuilds_a_spreadsheet_error_from_the_address(
     concentration: str, year: int, url: str, expected: tuple[str, int]
 ) -> None:
-    assert etl_module.restore_broken_name("#NAZWA?", concentration, year, url) == expected
-    assert etl_module.restore_broken_name("#NAME?", concentration, year, url) == expected
+    assert catalogue_text.restore_broken_name("#NAZWA?", concentration, year, url) == expected
+    assert catalogue_text.restore_broken_name("#NAME?", concentration, year, url) == expected
 
 
 @pytest.mark.parametrize(
@@ -276,22 +278,24 @@ def test_restore_broken_name_rebuilds_a_spreadsheet_error_from_the_address(
     ],
 )
 def test_year_from_address(name: str, year: int, url: object, expected: int) -> None:
-    assert etl_module.year_from_address(name, year, url) == expected
+    assert catalogue_text.year_from_address(name, year, url) == expected
 
 
 def test_restore_broken_name_keeps_real_names_and_rows_without_an_address() -> None:
     url = PARFUMO + "Berdoues/1902_Eau_de_Cologne_Tradition_Violette"
 
-    assert etl_module.restore_broken_name("Violette", "Eau de Cologne", 1902, url) == (
+    assert catalogue_text.restore_broken_name("Violette", "Eau de Cologne", 1902, url) == (
         "Violette",
         1902,
     )
     # An address that ends at the brand holds no perfume name.
-    assert etl_module.restore_broken_name("#NAZWA?", "Unknown", 1902, PARFUMO + "Berdoues/") == (
+    assert catalogue_text.restore_broken_name(
+        "#NAZWA?", "Unknown", 1902, PARFUMO + "Berdoues/"
+    ) == (
         "#NAZWA?",
         1902,
     )
-    assert etl_module.restore_broken_name("#NAZWA?", "Eau de Cologne", 1902, None) == (
+    assert catalogue_text.restore_broken_name("#NAZWA?", "Eau de Cologne", 1902, None) == (
         "#NAZWA?",
         1902,
     )

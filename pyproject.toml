@@ -70,7 +70,7 @@ ignore_names = ["Bucket", "side_effect"]
 # The image-pipeline modules are not a package: scripts/assets is analysed as the namespace package
 # 'assets' (run with PYTHONPATH=scripts), and their own top-level imports such as r2_client appear
 # as external modules, so each pure module is listed as a source and the I/O modules by name.
-root_packages = ["assets"]
+root_packages = ["assets", "catalogue"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -96,6 +96,23 @@ forbidden_modules = [
   "urllib",
   "requests",
   "dotenv",
+]
+
+[[tool.importlinter.contracts]]
+# urllib stays allowed: the rules decode addresses with urllib.parse, and import-linter sees the
+# standard library only as whole top-level packages.
+name = "Pure catalogue import rules perform no I/O"
+type = "forbidden"
+source_modules = ["catalogue.text"]
+forbidden_modules = [
+  "etl",
+  "supabase",
+  "dotenv",
+  "pandas",
+  "numpy",
+  "tqdm",
+  "http",
+  "requests",
 ]
 
 [tool.uv]
