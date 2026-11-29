@@ -4,6 +4,8 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 import type { NextConfig } from "next";
 
+import { SECURITY_HEADERS } from "./lib/security-headers";
+
 const assetsHost = process.env.NEXT_PUBLIC_ASSETS_HOST?.trim();
 if (!assetsHost && process.env.SKIP_ENV_VALIDATION !== "1") {
   throw new Error(
@@ -57,6 +59,19 @@ const nextConfig: NextConfig = {
   },
   poweredByHeader: false,
   agentRules: false,
+  // proxy.ts skips static files (robots.txt, sitemap.xml, build assets), so they get the same
+  // headers here; the proxy still sets them, with the per-request CSP, on everything it handles.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: Object.entries(SECURITY_HEADERS).map(([key, value]) => ({
+          key,
+          value,
+        })),
+      },
+    ];
+  },
   async rewrites() {
     const posthogHost =
       process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com";

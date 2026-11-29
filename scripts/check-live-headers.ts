@@ -1,4 +1,4 @@
-// Checks the deployed site: the game page serves every header of lib/security-headers.ts with its
+// Checks the deployed site: the game page and /robots.txt serve every header of lib/security-headers.ts with its
 // value and a nonce-based Content-Security-Policy, and /api/healthcheck answers ok with a version.
 // Run by the site monitor workflow (.github/workflows/site-monitor.yml) every six hours.
 // Usage: node scripts/check-live-headers.ts <site-url>   (Node strips the types and runs it as an
@@ -76,11 +76,14 @@ async function main(siteUrl: string | undefined): Promise<number> {
   const init = { headers: { "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) };
   try {
     const page = await fetch(new URL("/en", siteUrl), init);
+    // A static file comes from next.config.ts headers, not from the proxy.
+    const robots = await fetch(new URL("/robots.txt", siteUrl), init);
     const health = await fetch(new URL("/api/healthcheck", siteUrl), init);
     const body = HEALTH.safeParse(await health.json().catch(() => null));
     const problems = [
       ...(page.ok ? [] : [`/en: HTTP ${page.status}`]),
       ...headerProblems(page.headers, SECURITY_HEADERS),
+      ...headerProblems(robots.headers, SECURITY_HEADERS).map((problem) => `/robots.txt ${problem}`),
       ...cspProblems(page.headers.get("Content-Security-Policy")),
       ...healthProblems(health.status, body.success ? body.data : null),
     ];
