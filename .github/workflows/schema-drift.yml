@@ -73,12 +73,14 @@ jobs:
           AWS_DEFAULT_REGION: auto
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          # Key and time of the newest object; an empty bucket gives "None".
+          NEWEST_QUERY: "sort_by(Contents || `[]`, &LastModified)[-1].[Key, LastModified]"
         # The bucket keeps 31 days of daily objects, so one listing page (up to 1000 keys) holds all.
         run: |
           set -o pipefail
           newest=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix daily/ \
             --endpoint-url "https://$R2_ACCOUNT_ID.eu.r2.cloudflarestorage.com" \
-            --query 'sort_by(Contents || `[]`, &LastModified)[-1].[Key, LastModified]' --output text)
+            --query "$NEWEST_QUERY" --output text)
           if [ -z "$newest" ] || [ "$newest" = "None" ]; then
             echo "::error::The backup bucket holds no daily backup."
             exit 1
