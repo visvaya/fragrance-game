@@ -3,7 +3,9 @@ name: Production schema drift
 # Every change to the production schema goes through supabase/migrations/, so production's
 # schema fingerprint must equal supabase/schema-fingerprint.txt. This nightly run catches a
 # change made outside migrations (for example in the dashboard). Read-only query. It also checks
-# that the service versions in supabase/.temp match production.
+# that the service versions in supabase/.temp match production, and that the newest daily backup
+# in R2 (db-backup.yml) is at most two days old, which a failed backup run alone would not show
+# when the run never starts.
 on:
   schedule:
     - cron: "15 3 * * *"
@@ -53,3 +55,40 @@ jobs:
         # supabase link rewrites these files with production's versions; local stacks and CI start
         # the same images, so a change here means updating the committed files.
         run: git diff --exit-code -- supabase/.temp/postgres-version supabase/.temp/gotrue-version supabase/.temp/rest-version
+
+  backup-age:
+    name: Latest backup age
+    environment: production-ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BUCKET: eauxle-db-backups
+      MAX_BACKUP_AGE_HOURS: 48
+    steps:
+      - name: Check the newest object in the backup bucket
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          # Key and time of the newest object; an empty bucket gives "None".
+          NEWEST_QUERY: "sort_by(Contents || `[]`, &LastModified)[-1].[Key, LastModified]"
+        # The bucket keeps 31 days of daily objects, so one listing page (up to 1000 keys) holds all.
+        run: |
+          set -o pipefail
+          newest=$(aws s3api list-objects-v2 --bucket "$BUCKET" --prefix daily/ \
+            --endpoint-url "https://$R2_ACCOUNT_ID.eu.r2.cloudflarestorage.com" \
+            --query "$NEWEST_QUERY" --output text)
+          if [ -z "$newest" ] || [ "$newest" = "None" ]; then
+            echo "::error::The backup bucket holds no daily backup."
+            exit 1
+          fi
+          read -r key modified <<< "$newest"
+          age_hours=$(( ($(date -u +%s) - $(date -u -d "$modified" +%s)) / 3600 ))
+          echo "Newest backup: $key, $age_hours hours old."
+          if [ "$age_hours" -gt "$MAX_BACKUP_AGE_HOURS" ]; then
+            echo "::error::The newest backup is $age_hours hours old (limit $MAX_BACKUP_AGE_HOURS); check the Database backup workflow."
+            exit 1
+          fi
