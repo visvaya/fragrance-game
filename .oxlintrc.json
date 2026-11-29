@@ -1127,6 +1127,10 @@
                 "message": "lib/ is pure utilities: it must not import from the UI layer."
               },
               {
+                "group": ["@/app", "@/app/**", "**/app/**"],
+                "message": "lib/game must not import from app/, not even types: move the shared type into lib/game (as lib/game/move-results.ts holds the action results)."
+              },
+              {
                 "group": [
                   "@/lib/supabase",
                   "@/lib/supabase/**",

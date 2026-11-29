@@ -25,14 +25,16 @@ import {
   resetGame,
   skipAttempt,
   submitGuess,
-  type SubmitGuessResult,
-  type SkipAttemptResult,
 } from "@/app/actions/game-actions";
 import type {
   Attempt,
   GameSessionAction,
   GameState,
 } from "@/lib/game/game-session-state";
+import type {
+  SkipAttemptResult,
+  SubmitGuessResult,
+} from "@/lib/game/move-results";
 import { isRateLimitError } from "@/lib/rate-limit-error";
 
 type GameActionsContextType = {

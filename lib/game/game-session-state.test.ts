@@ -15,7 +15,7 @@ import type {
   SkipAttemptResult,
   StartGameResponse,
   SubmitGuessResult,
-} from "@/app/actions/game-actions";
+} from "@/lib/game/move-results";
 import type { AttemptFeedback } from "@/lib/game/guess-feedback";
 import type { GuessHistoryItem } from "@/lib/game/guess-history";
 

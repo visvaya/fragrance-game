@@ -7,7 +7,7 @@ import type {
   SkipAttemptResult,
   StartGameResponse,
   SubmitGuessResult,
-} from "@/app/actions/game-actions";
+} from "@/lib/game/move-results";
 import type { AttemptFeedback } from "@/lib/game/guess-feedback";
 
 /** One row of the guess log: a guessed perfume with its feedback, or a skip. */
