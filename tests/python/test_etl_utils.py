@@ -46,6 +46,9 @@ def test_clean_note() -> None:
 
     # Test combinations
     assert catalogue_text.clean_note("  Fleur de Sel (Absolute) ™  ") == "Fleur de Sel"
+    assert catalogue_text.clean_note("la réunion vanilla") == "vanilla"
+    assert catalogue_text.clean_note("Fleur  de   Sel") == "Fleur de Sel"
+    assert catalogue_text.clean_note("Rose -") == "Rose"
 
 
 def test_list_items_use_one_spelling() -> None:
@@ -203,6 +206,21 @@ def test_restore_variant_keeps_rows_without_a_known_trailing_variant(
     assert catalogue_text.restore_variant(name, concentration, 2011, url) == (name, concentration)
 
 
+def test_restore_variant_joins_several_variant_words() -> None:
+    url = PARFUMO + "Burberry/Body_Intense_Rouge"
+
+    assert catalogue_text.restore_variant("Body", "Unknown", 0, url) == (
+        "Body Intense Rouge",
+        "Unknown",
+    )
+
+
+def test_restore_broken_name_keeps_capitals_inside_a_word() -> None:
+    url = PARFUMO + "Alexander_McQueen/McQueen_eau"
+
+    assert catalogue_text.restore_broken_name("#NAME?", "Unknown", 0, url) == ("McQueen Eau", 0)
+
+
 def test_restore_variant_treats_an_unknown_concentration_as_none() -> None:
     url = PARFUMO + "Burberry/Body_Intense"
 
@@ -260,6 +278,12 @@ def test_restore_broken_name_rebuilds_a_spreadsheet_error_from_the_address(
             2015,
         ),
         ("212 Splash", 0, PARFUMO + "Carolina_Herrera/212_Splash_2008", 2008),
+        # Both ends of the accepted range, a trailing slash, and accents the address dropped.
+        ("Bleu", 0, PARFUMO + "Brand/Bleu_1900", 1900),
+        ("Bleu", 0, PARFUMO + "Brand/Bleu_2099/", 2099),
+        ("Bleu", 0, PARFUMO + "Brand/Bleu_1899", 0),
+        ("Bleu", 0, PARFUMO + "Brand/Bleu_2100", 0),
+        ("Crème Brûlée", 0, PARFUMO + "Brand/Crme_Brle_2015", 2015),
         ("Sì", 0, PARFUMO + "Giorgio_Armani/si-2014-eau-de-parfum-intense", 2014),
         # A known year stays.
         ("212 Splash", 2007, PARFUMO + "Carolina_Herrera/212_Splash_2008", 2007),

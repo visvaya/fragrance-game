@@ -99,10 +99,7 @@ def _match_words(address: list[str], words: list[str], start: int) -> int | None
     """Position after `words` matched in order from `start`, or None."""
     at = start
     for word in words:
-        forms = _address_forms(word)
-        if not forms:
-            continue
-        if at >= len(address) or address[at] not in forms:
+        if at >= len(address) or address[at] not in _address_forms(word):
             return None
         at += 1
     return at
@@ -228,7 +225,7 @@ def clean_note(note_text: str) -> str:
 
 def extract_list(text_blob: Any) -> list[str]:
     """Items of a comma-separated source cell, cleaned, in one spelling, without repeats."""
-    if not isinstance(text_blob, str) or text_blob == "":
+    if not isinstance(text_blob, str):
         return []
     items = (clean_note(s.strip()) for s in text_blob.split(",") if s.strip())
     return list(dict.fromkeys(ITEM_SPELLINGS.get(c, c) for c in items if c))
