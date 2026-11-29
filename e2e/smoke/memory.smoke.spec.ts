@@ -2,7 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 
 const RELOAD_COUNT = 5;
 // A real leak grows the heap with every reload; cache and JIT warm-up stay well below this.
-const MAX_HEAP_GROWTH_FACTOR = 3;
+// 25 CI runs up to 2026-11-29 measured 0.69 to 1.46 (initial heap 4.3 to 7.4 MB).
+const MAX_HEAP_GROWTH_FACTOR = 2;
 
 /**
  * Reads the used JS heap size after a forced garbage collection, so the figure counts retained
