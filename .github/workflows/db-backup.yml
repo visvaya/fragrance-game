@@ -25,6 +25,12 @@ jobs:
     environment: production-ci
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The Supabase CLI resets the password of its login role on every remote command, so production
+    # jobs that use it share one group with pgTAP (test-suite.yml) and wait for each other; a backup
+    # next to a pgTAP run failed it with "password authentication failed" (2026-11-29).
+    concurrency:
+      group: pgtap-production
+      cancel-in-progress: false
     env:
       AGE_VERSION: v1.3.2
       # sha256 of age-v1.3.2-linux-amd64.tar.gz, the same as the digest GitHub lists for the asset.

@@ -270,7 +270,8 @@ jobs:
     # One run at a time across all branches: the Supabase CLI resets the password of its login
     # role and installs pgTAP into the production database only for the duration of a run, so a
     # concurrent run fails with "password authentication failed" or "function plan(integer)
-    # does not exist" (both seen 2026-11-16 with two pull requests in flight).
+    # does not exist" (both seen 2026-11-16 with two pull requests in flight). The backup
+    # (db-backup.yml) and the schema drift check (schema-drift.yml) share the group.
     concurrency:
       group: pgtap-production
       cancel-in-progress: false
