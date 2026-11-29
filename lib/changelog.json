@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-11-29",
+    "notes": [],
+    "version": "0.12.1"
+  },
+  {
+    "date": "2026-11-29",
     "notes": [
       {
         "en": "If the daily puzzle changes while you are in the middle of a game, you can still finish yesterday's puzzle. That game does not count for the ranking.",

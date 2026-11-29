@@ -628,6 +628,9 @@ const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuidSchema = z.string().regex(uuidRegex, "Invalid UUID");
 
+/** Image shown when a perfume has no image for the step: the app's own placeholder, no other host. */
+const MISSING_IMAGE_URL = "/placeholder.svg";
+
 /**
  * Pobiera URL obrazka dla danego etapu gry.
  */
@@ -672,7 +675,7 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
 
   if (!assets) {
     console.warn(`No assets found for perfume ${perfumeId}`);
-    return "https://placehold.co/512x512?text=No+Asset";
+    return MISSING_IMAGE_URL;
   }
 
   const isRevealed = session.status === "won" || session.status === "lost";
@@ -684,7 +687,7 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
   ];
   if (!key) {
     console.warn(`No image key for step ${step} of perfume ${perfumeId}`);
-    return "https://placehold.co/512x512?text=No+Asset";
+    return MISSING_IMAGE_URL;
   }
 
   return assetUrl(key, env.NEXT_PUBLIC_ASSETS_HOST);
