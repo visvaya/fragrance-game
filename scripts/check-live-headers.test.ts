@@ -42,6 +42,18 @@ describe("cspProblems", () => {
       "object-src is not 'none'",
     ]);
   });
+
+  it("rejects a nonce source without a value", () => {
+    expect(cspProblems(POLICY.replace("'nonce-abc123'", "'nonce-'"))).toEqual(["script-src has no nonce"]);
+  });
+
+  it("checks script-src-elem and script-src-attr, which override script-src when present", () => {
+    expect(cspProblems(`${POLICY}; script-src-elem 'self' 'unsafe-inline'; script-src-attr 'unsafe-inline'`)).toEqual([
+      "script-src-elem has no nonce",
+      "script-src-elem allows 'unsafe-inline'",
+      "script-src-attr allows 'unsafe-inline'",
+    ]);
+  });
 });
 
 describe("healthProblems", () => {

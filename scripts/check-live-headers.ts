@@ -24,6 +24,12 @@ export function headerProblems(served: Headers, expected: Readonly<Record<string
   });
 }
 
+/** Whether the sources hold a nonce with a value (base64 or base64url). */
+const hasNonce = (sources: string[]): boolean => sources.some((source) => /^'nonce-[\w+/-]+={0,2}'$/.test(source));
+
+const inlineProblem = (name: string, sources: string[] | undefined): string[] =>
+  sources?.includes("'unsafe-inline'") ? [`${name} allows 'unsafe-inline'`] : [];
+
 /**
  * Problems of a Content-Security-Policy: scripts must need this response's nonce, inline scripts
  * stay blocked, and the page can be neither framed nor load plugins.
@@ -31,18 +37,20 @@ export function headerProblems(served: Headers, expected: Readonly<Record<string
  */
 export function cspProblems(policy: string | null): string[] {
   if (policy === null) return ["Content-Security-Policy: missing"];
-  const directive = (name: string) =>
-    policy
-      .split(";")
-      .map((part) => part.trim().split(/\s+/))
-      .find(([directiveName]) => directiveName === name)
-      ?.slice(1) ?? [];
-  const scripts = directive("script-src");
+  const directives = policy.split(";").map((part) => part.trim().split(/\s+/));
+  const directive = (name: string) => directives.find(([directiveName]) => directiveName === name)?.slice(1);
+  const scripts = directive("script-src") ?? [];
+  // script-src-elem (script elements) and script-src-attr (inline handlers) replace script-src
+  // when present, so each one is held to the same rules.
+  const elements = directive("script-src-elem");
   return [
-    ...(scripts.some((source) => source.startsWith("'nonce-")) ? [] : ["script-src has no nonce"]),
-    ...(scripts.includes("'unsafe-inline'") ? ["script-src allows 'unsafe-inline'"] : []),
-    ...(directive("frame-ancestors").join(" ") === "'none'" ? [] : ["frame-ancestors is not 'none'"]),
-    ...(directive("object-src").join(" ") === "'none'" ? [] : ["object-src is not 'none'"]),
+    ...(hasNonce(scripts) ? [] : ["script-src has no nonce"]),
+    ...inlineProblem("script-src", scripts),
+    ...(elements === undefined || hasNonce(elements) ? [] : ["script-src-elem has no nonce"]),
+    ...inlineProblem("script-src-elem", elements),
+    ...inlineProblem("script-src-attr", directive("script-src-attr")),
+    ...(directive("frame-ancestors")?.join(" ") === "'none'" ? [] : ["frame-ancestors is not 'none'"]),
+    ...(directive("object-src")?.join(" ") === "'none'" ? [] : ["object-src is not 'none'"]),
   ];
 }
 
