@@ -94,6 +94,7 @@ const BASE_STATE: GameSessionState = {
   gameState: "playing",
   imageUrl: "/test.jpg",
   nonce: "test-nonce",
+  puzzle: null,
   sessionId: "test-session",
   sessionReady: true,
 };

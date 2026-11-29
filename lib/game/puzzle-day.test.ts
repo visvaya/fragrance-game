@@ -8,6 +8,7 @@ import {
   parsePlayedPuzzle,
   puzzleChangedMidGame,
   puzzleDayPhase,
+  puzzleEndsAt,
   PUZZLE_DAY_CONFIG,
 } from "@/lib/game/puzzle-day";
 
@@ -31,6 +32,15 @@ describe("nextPuzzleChangeAt", () => {
     expect(
       nextPuzzleChangeAt(new Date("2026-12-31T23:59:59Z")).toISOString(),
     ).toBe("2027-01-01T00:00:00.000Z");
+  });
+});
+
+describe("puzzleEndsAt", () => {
+  it("ends a puzzle at the midnight UTC after its day", () => {
+    expect(puzzleEndsAt("2026-11-29").getTime()).toBe(MIDNIGHT);
+    expect(puzzleEndsAt("2026-12-31").toISOString()).toBe(
+      "2027-01-01T00:00:00.000Z",
+    );
   });
 });
 

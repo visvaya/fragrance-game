@@ -76,7 +76,7 @@ export default async function Home({
           <div className="flex w-full flex-1 flex-col items-center px-0 pb-6">
             <GameBoard />
           </div>
-          <PuzzleDayNote challengeId={initialChallenge?.id ?? null} />
+          <PuzzleDayNote />
           <GameInput />
         </main>
         <GameFooter />

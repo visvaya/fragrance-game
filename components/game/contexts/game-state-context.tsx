@@ -7,6 +7,7 @@ import type {
   Attempt,
   DailyPerfume,
   GameState,
+  PuzzleOnScreen,
 } from "@/lib/game/game-session-state";
 import type { User } from "@supabase/supabase-js";
 
@@ -45,6 +46,8 @@ type GameStateContextType = {
 
   maxAttempts: number;
   potentialScore: number;
+  /** The daily puzzle on screen; null until one is loaded. */
+  puzzle: PuzzleOnScreen | null;
   revealedBrand: string;
 
   revealedPerfumer: string;
@@ -75,6 +78,7 @@ type GameStateProviderProperties = {
   gameState: GameState;
   loading: boolean;
   maxAttempts: number;
+  puzzle: PuzzleOnScreen | null;
   sessionId: string | null;
   sessionReady: boolean;
   /** True when the start-up fetch failed. */
@@ -96,6 +100,7 @@ export function GameStateProvider({
   gameState,
   loading,
   maxAttempts,
+  puzzle,
   sessionId,
   sessionReady,
   startFailed = false,
@@ -140,6 +145,7 @@ export function GameStateProvider({
       loading,
       maxAttempts,
       potentialScore,
+      puzzle,
       revealLevel,
       sessionId,
       sessionReady,
@@ -159,6 +165,7 @@ export function GameStateProvider({
       loading,
       maxAttempts,
       potentialScore,
+      puzzle,
       revealLevel,
       sessionId,
       sessionReady,

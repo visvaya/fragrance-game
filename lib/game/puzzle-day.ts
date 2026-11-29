@@ -36,6 +36,15 @@ export function nextPuzzleChangeAt(now: Date): Date {
 }
 
 /**
+ * Returns when a puzzle stops being the daily one: the midnight UTC that ends its day.
+ * @param challengeDate - The puzzle's UTC day, `YYYY-MM-DD`.
+ * @returns Midnight UTC after that day.
+ */
+export function puzzleEndsAt(challengeDate: string): Date {
+  return nextPuzzleChangeAt(new Date(`${challengeDate}T00:00:00Z`));
+}
+
+/**
  * Tells the phase of the day of the puzzle on screen.
  * @param nowMs - Current time in milliseconds since the epoch.
  * @param changeAtMs - When the puzzle on screen stops being the daily one.

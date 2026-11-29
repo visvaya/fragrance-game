@@ -3,43 +3,39 @@
 // eslint-disable-next-line no-restricted-imports -- ANIMATION: timer that moves the countdown to the next second or phase
 import { useEffect, useState } from "react";
 
-import { useMountEffect } from "@/lib/hooks/use-mount-effect";
 import {
   msUntilPhaseChange,
-  nextPuzzleChangeAt,
   puzzleDayPhase,
+  puzzleEndsAt,
   type PuzzleDayPhase,
 } from "@/lib/game/puzzle-day";
-
-type Clock = { changeAtMs: number; nowMs: number };
+import { useMountEffect } from "@/lib/hooks/use-mount-effect";
 
 /**
- * Follows the day of the puzzle on screen: calm, counting down, or changed. The clock is
- * read only after mount, so the server render and hydration show nothing. The timer wakes
- * only when the display changes (start of the countdown, then every second), and a return
- * to the tab updates it at once, because background tabs delay timers.
- * @returns The phase and the change time, or null before mount.
+ * Follows the day of the puzzle on screen: calm, counting down, or changed. The change
+ * time comes from the puzzle's own day, so a page that hydrates after midnight still shows
+ * that its puzzle changed. The clock is read only after mount, so the server render and
+ * hydration show nothing. The timer wakes only when the display changes (start of the
+ * countdown, then every second), and a return to the tab updates it at once, because
+ * background tabs delay timers.
+ * @param puzzleDate - UTC day of the puzzle on screen, or null before one is loaded.
+ * @returns The phase and the change time, or null before mount or without a puzzle.
  */
-export function usePuzzleDay(): {
+export function usePuzzleDay(puzzleDate: string | null): {
   changeAt: Date;
   phase: PuzzleDayPhase;
 } | null {
-  const [clock, setClock] = useState<Clock | null>(null);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  const changeAtMs =
+    puzzleDate === null ? null : puzzleEndsAt(puzzleDate).getTime();
 
-  useMountEffect(() => {
-    const now = new Date();
-    setClock({
-      changeAtMs: nextPuzzleChangeAt(now).getTime(),
-      nowMs: now.getTime(),
-    });
-  });
+  useMountEffect(() => setNowMs(Date.now()));
 
   useEffect(() => {
-    if (!clock) return;
-    const delay = msUntilPhaseChange(clock.nowMs, clock.changeAtMs);
+    if (nowMs === null || changeAtMs === null) return;
+    const delay = msUntilPhaseChange(nowMs, changeAtMs);
     if (delay === null) return;
-    const tick = () =>
-      setClock((current) => current && { ...current, nowMs: Date.now() });
+    const tick = () => setNowMs(Date.now());
     const timer = setTimeout(tick, delay);
     const onVisible = () => {
       if (document.visibilityState === "visible") tick();
@@ -49,11 +45,11 @@ export function usePuzzleDay(): {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [clock]);
+  }, [nowMs, changeAtMs]);
 
-  if (!clock) return null;
+  if (nowMs === null || changeAtMs === null) return null;
   return {
-    changeAt: new Date(clock.changeAtMs),
-    phase: puzzleDayPhase(clock.nowMs, clock.changeAtMs),
+    changeAt: new Date(changeAtMs),
+    phase: puzzleDayPhase(nowMs, changeAtMs),
   };
 }

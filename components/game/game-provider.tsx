@@ -4,7 +4,6 @@ import {
   useState,
   // eslint-disable-next-line no-restricted-imports -- subscription: onAuthStateChange listener; orchestration: async auth+challenge+session init
   useEffect,
-  useMemo,
   useReducer,
   useRef,
   type Dispatch,
@@ -447,13 +446,8 @@ export function GameProvider({
     // initGame is defined inside this effect and only needs to run once on mount; the dispatch is stable
   }, [captchaDispatch, initialChallenge]);
 
-  // Merge dynamic image into the daily perfume object.
-  // useMemo keeps the reference stable so GameStateProvider and GameActionsProvider
-  // do not see a "changed" dailyPerfume prop on every GameProvider re-render.
-  const activePerfume = useMemo(
-    () => ({ ...game.dailyPerfume, imageUrl: game.imageUrl }),
-    [game.dailyPerfume, game.imageUrl],
-  );
+  // The daily perfume with the session's current image; React Compiler keeps it stable.
+  const activePerfume = { ...game.dailyPerfume, imageUrl: game.imageUrl };
 
   return (
     <GameStateProvider
@@ -465,6 +459,7 @@ export function GameProvider({
       gameState={game.gameState}
       loading={loading}
       maxAttempts={MAX_GUESSES}
+      puzzle={game.puzzle}
       sessionId={game.sessionId}
       sessionReady={game.sessionReady}
       startFailed={startFailed}

@@ -83,22 +83,26 @@ function PhaseText({
  * finished game also the countdown and the change itself. During a game those two show in
  * the input bar instead ({@link PuzzleDayAlert}), so they are not repeated here. Shows the
  * notice when the player left an unfinished game of a puzzle that is no longer the daily one.
- * `challengeId` is the puzzle on screen; null when it came without the server render.
  */
-export function PuzzleDayNote({
-  challengeId,
-}: Readonly<{ challengeId: string | null }>) {
+export function PuzzleDayNote() {
   const t = useTranslations("PuzzleDay");
   const locale = useLocale();
-  const { attempts, gameState } = useGameState();
-  const day = usePuzzleDay();
+  const { attempts, gameState, puzzle } = useGameState();
+  const day = usePuzzleDay(puzzle?.date ?? null);
   const playing = gameState === "playing";
 
-  usePlayedPuzzleNotice(challengeId, playing && attempts.length > 0, () => {
-    // The change happens at the same clock time every day, so the next one names it too.
-    const changeTime = formatClockTime(nextPuzzleChangeAt(new Date()), locale);
-    toast.info(t("changedNotice", { time: changeTime }));
-  });
+  usePlayedPuzzleNotice(
+    puzzle?.id ?? null,
+    playing && attempts.length > 0,
+    () => {
+      // The change happens at the same clock time every day, so the next one names it too.
+      const changeTime = formatClockTime(
+        nextPuzzleChangeAt(new Date()),
+        locale,
+      );
+      toast.info(t("changedNotice", { time: changeTime }));
+    },
+  );
 
   return (
     <p
@@ -117,7 +121,8 @@ export function PuzzleDayNote({
 
 /** Countdown and change notice above the status bar of the input, during a game. */
 export function PuzzleDayAlert() {
-  const day = usePuzzleDay();
+  const { puzzle } = useGameState();
+  const day = usePuzzleDay(puzzle?.date ?? null);
   if (!day || day.phase.kind === "calm") return null;
   return (
     <p
