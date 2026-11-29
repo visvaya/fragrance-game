@@ -178,6 +178,7 @@ function TestProvider({
       gameState={gameState}
       loading={false}
       maxAttempts={6}
+      puzzle={null}
       sessionId="test-session"
       sessionReady
       user={null}

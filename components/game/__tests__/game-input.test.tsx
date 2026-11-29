@@ -35,6 +35,9 @@ vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
 }));
 
+// Covered by its own tests; the synchronous useMountEffect mock below would loop its clock.
+vi.mock("../puzzle-day-status", () => ({ PuzzleDayAlert: () => null }));
+
 vi.mock("@/hooks/use-mount-transition", () => ({
   useMountTransition: () => false,
 }));

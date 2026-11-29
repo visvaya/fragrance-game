@@ -40,6 +40,9 @@ export type DailyPerfume = {
   xsolve: number;
 };
 
+/** The daily puzzle on screen: its id and its UTC day (`daily_challenges.challenge_date`). */
+export type PuzzleOnScreen = { date: string; id: string };
+
 /** Everything the game rules decide about one session; UI and auth state live elsewhere. */
 export type GameSessionState = {
   attempts: Attempt[];
@@ -48,6 +51,8 @@ export type GameSessionState = {
   gameState: GameState;
   imageUrl: string;
   nonce: string;
+  /** Null until a puzzle is loaded. */
+  puzzle: PuzzleOnScreen | null;
   sessionId: string | null;
   sessionReady: boolean;
 };
@@ -76,7 +81,7 @@ export const SKIPPED_ATTEMPT: Attempt = {
 
 type GameSessionInit = {
   initialChallenge?:
-    | Pick<DailyChallenge, "revealed" | "xsolve">
+    | Pick<DailyChallenge, "challenge_date" | "id" | "revealed" | "xsolve">
     | null
     | undefined;
   initialImageUrl?: string | null | undefined;
@@ -84,7 +89,12 @@ type GameSessionInit = {
 };
 
 /** What a state change needs to know about a challenge. */
-type ChallengeInfo = Pick<DailyChallenge, "xsolve">;
+type ChallengeInfo = Pick<DailyChallenge, "challenge_date" | "id" | "xsolve">;
+
+/** The puzzle on screen for a loaded challenge. */
+function puzzleOf(challenge: ChallengeInfo): PuzzleOnScreen {
+  return { date: challenge.challenge_date, id: challenge.id };
+}
 
 /** Changes of the game session state; each one is a transition of {@link gameSessionReducer}. */
 export type GameSessionAction =
@@ -203,6 +213,7 @@ export function initialGameSessionState({
     imageUrl:
       initialSession?.imageUrl ?? initialImageUrl ?? PLACEHOLDER_IMAGE_URL,
     nonce: initialSession?.nonce ?? "",
+    puzzle: initialChallenge ? puzzleOf(initialChallenge) : null,
     sessionId: initialSession?.sessionId ?? null,
     sessionReady: initialSession !== null && initialSession !== undefined,
   };
@@ -282,6 +293,7 @@ function applyHydration(
     gameState: gameStateFromGuesses(session.guesses),
     imageUrl: session.imageUrl || state.imageUrl,
     nonce: session.nonce,
+    puzzle: puzzleOf(challenge),
     sessionId: session.sessionId,
   };
 }
@@ -333,6 +345,7 @@ export function gameSessionReducer(
           ? `${session.imageUrl}?reset=${session.sessionId}`
           : EMPTY_IMAGE_URL,
         nonce: session.nonce,
+        puzzle: puzzleOf(challenge),
         sessionId: session.sessionId,
       };
     }

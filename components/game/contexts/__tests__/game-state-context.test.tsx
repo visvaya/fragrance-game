@@ -67,6 +67,7 @@ const createWrapper = (
     gameState: "playing" as const,
     loading: false,
     maxAttempts: 6,
+    puzzle: null,
     sessionId: "test-session",
     sessionReady: true,
     user: null,

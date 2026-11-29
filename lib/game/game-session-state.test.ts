@@ -34,7 +34,12 @@ const CHALLENGE_CLUES: RevealedClues = { ...HIDDEN_CLUES, brand: "C____l" };
 const SESSION_CLUES: RevealedClues = { ...HIDDEN_CLUES, brand: "Ch___l" };
 const NEXT_CLUES: RevealedClues = { ...HIDDEN_CLUES, brand: "Cha__l" };
 
-const CHALLENGE: Pick<DailyChallenge, "revealed" | "xsolve"> = {
+const CHALLENGE: Pick<
+  DailyChallenge,
+  "challenge_date" | "id" | "revealed" | "xsolve"
+> = {
+  challenge_date: "2026-11-29",
+  id: "challenge-1",
   revealed: CHALLENGE_CLUES,
   xsolve: 3,
 };
@@ -121,6 +126,7 @@ describe("initialGameSessionState", () => {
       gameState: "playing",
       imageUrl: "/placeholder.svg?height=400&width=400",
       nonce: "",
+      puzzle: null,
       sessionId: null,
       sessionReady: false,
     });
@@ -146,6 +152,7 @@ describe("initialGameSessionState", () => {
       gameState: "playing",
       imageUrl: "/ssr.jpg",
       nonce: "",
+      puzzle: { date: "2026-11-29", id: "challenge-1" },
       sessionId: null,
       sessionReady: false,
     });
@@ -228,6 +235,7 @@ describe("gameSessionReducer", () => {
       gameState: "won",
       imageUrl: "/session.jpg",
       nonce: "nonce-1",
+      puzzle: { date: "2026-11-29", id: "challenge-1" },
       sessionId: "session-1",
     });
   });
@@ -471,6 +479,8 @@ describe("gameSessionReducer", () => {
       gameState: "playing",
       imageUrl: "/placeholder.svg",
       nonce: "",
+      // A reset replays the same day, so the puzzle on screen stays until the reload.
+      puzzle: { date: "2026-11-29", id: "challenge-1" },
       sessionId: null,
       sessionReady: true,
     });
