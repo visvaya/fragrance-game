@@ -1,5 +1,4 @@
 import os
-import sys
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -13,11 +12,9 @@ os.environ["SUPABASE_SERVICE_ROLE_KEY"] = "mock"
 # Mock Supabase before importing the module that initializes it
 with patch("supabase.create_client") as mock_create:
     mock_create.return_value = MagicMock()
-    # Add scripts directory to path to allow import
-    sys.path.append(os.path.join(os.path.dirname(__file__), "../../scripts"))
-    import etl as etl_module
-    from catalogue import text as catalogue_text
-    from etl import EtlPipeline
+    from scripts import etl as etl_module
+    from scripts.catalogue import text as catalogue_text
+    from scripts.etl import EtlPipeline
 
 
 @pytest.fixture
@@ -25,38 +22,41 @@ def etl() -> EtlPipeline:
     return EtlPipeline("dummy.csv")
 
 
-def test_normalize_text(etl: EtlPipeline) -> None:
-    assert etl.normalize_text("  BRAND Name  ") == "brand name"
-    assert etl.normalize_text("Multiple   Spaces") == "multiple spaces"
-    assert etl.normalize_text(None) == ""
-    assert etl.normalize_text(123) == ""
+def test_normalize_text() -> None:
+    assert catalogue_text.normalize_text("  BRAND Name  ") == "brand name"
+    assert catalogue_text.normalize_text("Multiple   Spaces") == "multiple spaces"
+    assert catalogue_text.normalize_text(None) == ""
+    assert catalogue_text.normalize_text(123) == ""
 
 
-def test_clean_note(etl: EtlPipeline) -> None:
+def test_clean_note() -> None:
     # Test cleaning specific trademark symbols
-    assert etl._clean_note("Jasmine™") == "Jasmine"
-    assert etl._clean_note("Rose®") == "Rose"
+    assert catalogue_text.clean_note("Jasmine™") == "Jasmine"
+    assert catalogue_text.clean_note("Rose®") == "Rose"
 
     # Test removing La Reunion prefix
-    assert etl._clean_note("La Réunion Vanilla") == "Vanilla"
+    assert catalogue_text.clean_note("La Réunion Vanilla") == "Vanilla"
 
     # Test removing marketing descriptors
-    assert etl._clean_note("Bergamot Absolute") == "Bergamot"
-    assert etl._clean_note("Lavender Scenttrek") == "Lavender"
-    assert etl._clean_note("Oud Orpur") == "Oud"
-    assert etl._clean_note("Rose CO2") == "Rose"
-    assert etl._clean_note("Iris concrete") == "Iris"
+    assert catalogue_text.clean_note("Bergamot Absolute") == "Bergamot"
+    assert catalogue_text.clean_note("Lavender Scenttrek") == "Lavender"
+    assert catalogue_text.clean_note("Oud Orpur") == "Oud"
+    assert catalogue_text.clean_note("Rose CO2") == "Rose"
+    assert catalogue_text.clean_note("Iris concrete") == "Iris"
 
     # Test combinations
-    assert etl._clean_note("  Fleur de Sel (Absolute) ™  ") == "Fleur de Sel"
+    assert catalogue_text.clean_note("  Fleur de Sel (Absolute) ™  ") == "Fleur de Sel"
+    assert catalogue_text.clean_note("la réunion vanilla") == "vanilla"
+    assert catalogue_text.clean_note("Fleur  de   Sel") == "Fleur de Sel"
+    assert catalogue_text.clean_note("Rose -") == "Rose"
 
 
-def test_list_items_use_one_spelling(etl: EtlPipeline) -> None:
+def test_list_items_use_one_spelling() -> None:
     # The game compares notes and perfumers across guesses: one spelling per note or person.
-    assert etl._extract_list_cleaned("Waterlily, Rose") == ["Water lily", "Rose"]
-    assert etl._extract_list_cleaned("Nathalie Lawson") == ["Nathalie Lorson"]
-    assert etl._extract_list_cleaned("Nelly Hachem Ruiz") == ["Nelly Hachem-Ruiz"]
-    assert etl._extract_list_cleaned("Water lily, Waterlily") == ["Water lily"]
+    assert catalogue_text.extract_list("Waterlily, Rose") == ["Water lily", "Rose"]
+    assert catalogue_text.extract_list("Nathalie Lawson") == ["Nathalie Lorson"]
+    assert catalogue_text.extract_list("Nelly Hachem Ruiz") == ["Nelly Hachem-Ruiz"]
+    assert catalogue_text.extract_list("Water lily, Waterlily") == ["Water lily"]
 
 
 def test_generate_fingerprint_strict(etl: EtlPipeline) -> None:
@@ -206,6 +206,21 @@ def test_restore_variant_keeps_rows_without_a_known_trailing_variant(
     assert catalogue_text.restore_variant(name, concentration, 2011, url) == (name, concentration)
 
 
+def test_restore_variant_joins_several_variant_words() -> None:
+    url = PARFUMO + "Burberry/Body_Intense_Rouge"
+
+    assert catalogue_text.restore_variant("Body", "Unknown", 0, url) == (
+        "Body Intense Rouge",
+        "Unknown",
+    )
+
+
+def test_restore_broken_name_keeps_capitals_inside_a_word() -> None:
+    url = PARFUMO + "Alexander_McQueen/McQueen_eau"
+
+    assert catalogue_text.restore_broken_name("#NAME?", "Unknown", 0, url) == ("McQueen Eau", 0)
+
+
 def test_restore_variant_treats_an_unknown_concentration_as_none() -> None:
     url = PARFUMO + "Burberry/Body_Intense"
 
@@ -263,6 +278,12 @@ def test_restore_broken_name_rebuilds_a_spreadsheet_error_from_the_address(
             2015,
         ),
         ("212 Splash", 0, PARFUMO + "Carolina_Herrera/212_Splash_2008", 2008),
+        # Both ends of the accepted range, a trailing slash, and accents the address dropped.
+        ("Bleu", 0, PARFUMO + "Brand/Bleu_1900", 1900),
+        ("Bleu", 0, PARFUMO + "Brand/Bleu_2099/", 2099),
+        ("Bleu", 0, PARFUMO + "Brand/Bleu_1899", 0),
+        ("Bleu", 0, PARFUMO + "Brand/Bleu_2100", 0),
+        ("Crème Brûlée", 0, PARFUMO + "Brand/Crme_Brle_2015", 2015),
         ("Sì", 0, PARFUMO + "Giorgio_Armani/si-2014-eau-de-parfum-intense", 2014),
         # A known year stays.
         ("212 Splash", 2007, PARFUMO + "Carolina_Herrera/212_Splash_2008", 2007),
@@ -331,6 +352,26 @@ def test_load_uses_the_current_name_of_a_renamed_brand(tmp_path: Path) -> None:
 
     # Exact names only: the current name is not renamed again.
     assert set(pipeline.df["Brand"]) == {"Hamidi Oud & Perfumes"}
+
+
+def test_load_marks_rows_without_a_brand_or_an_address_inactive(tmp_path: Path) -> None:
+    source = tmp_path / "source.csv"
+    source.write_text(
+        "Name;Brand;Release Year;Concentration;Rating Value;Rating Count;Manufacturer;URL\n"
+        f"Body;Burberry;2011;;7,1;900;;{PARFUMO}Burberry/Body\n"
+        f"Her;;2018;;7,1;900;;{PARFUMO}x/Her\n"
+        "Brit;Burberry;2003;;7,1;900;;\n",
+        encoding="utf-8",
+    )
+    pipeline = EtlPipeline(str(source))
+
+    pipeline.load_and_clean_data()
+
+    assert pipeline.df.set_index("Name")["is_active"].to_dict() == {
+        "Body": True,
+        "Her": False,
+        "Brit": False,
+    }
 
 
 @pytest.mark.filterwarnings("error")
