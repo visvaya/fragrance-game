@@ -1,0 +1,37 @@
+name: Site monitor
+
+# Checks production every six hours: the game page serves the security headers of
+# lib/security-headers.ts and a nonce-based Content-Security-Policy, and /api/healthcheck answers ok
+# (scripts/check-live-headers.ts). A failed run means production drifted from the code, or is down.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    name: Production headers and health
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The default branch's code: the run checks what main declares.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true
+          cache: "pnpm"
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check production
+        run: node scripts/check-live-headers.ts "$(jq -r .homepage package.json)"
