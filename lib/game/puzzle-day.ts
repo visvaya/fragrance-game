@@ -8,6 +8,8 @@
 export const PUZZLE_DAY_CONFIG = {
   /** How long before the change the input bar counts down. */
   countdownWindowMs: 15 * 60 * 1000,
+  /** How long the offer to finish yesterday's game stays on screen. */
+  finishOfferDurationMs: 15 * 1000,
 } as const;
 
 /** Storage key of the puzzle the player last played in this browser. */
@@ -21,8 +23,15 @@ export type PuzzleDayPhase =
   | { kind: "changed" }
   | { kind: "countdown"; remainingMs: number };
 
-/** The puzzle the player last played in this browser and whether that game was unfinished. */
-export type PlayedPuzzle = { challengeId: string; inProgress: boolean };
+/**
+ * The puzzle the player last played in this browser: its id, its UTC day and whether that
+ * game was unfinished.
+ */
+export type PlayedPuzzle = {
+  challengeId: string;
+  date: string;
+  inProgress: boolean;
+};
 
 /**
  * Returns the next puzzle change after `now`: the following midnight UTC.
@@ -42,6 +51,32 @@ export function nextPuzzleChangeAt(now: Date): Date {
  */
 export function puzzleEndsAt(challengeDate: string): Date {
   return nextPuzzleChangeAt(new Date(`${challengeDate}T00:00:00Z`));
+}
+
+/**
+ * Returns the UTC day before a given one.
+ * @param day - A UTC day, `YYYY-MM-DD`.
+ * @returns The day before, `YYYY-MM-DD`.
+ */
+export function previousUtcDay(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  return new Date(date.getTime() - 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/**
+ * Decides which earlier day a request may open to finish a game: only yesterday, so a
+ * player can finish the puzzle the day change interrupted but cannot browse old puzzles.
+ * @param requested - The `day` search parameter as the router gives it.
+ * @param today - Today's UTC day, `YYYY-MM-DD`.
+ * @returns Yesterday when it was requested, otherwise null.
+ */
+export function resumableDay(
+  requested: string | string[] | undefined,
+  today: string,
+): string | null {
+  return requested === previousUtcDay(today) ? requested : null;
 }
 
 /**
@@ -135,25 +170,32 @@ export function parsePlayedPuzzle(raw: string | null): PlayedPuzzle | null {
     value !== null &&
     "challengeId" in value &&
     typeof value.challengeId === "string" &&
+    "date" in value &&
+    typeof value.date === "string" &&
     "inProgress" in value &&
     typeof value.inProgress === "boolean"
   ) {
-    return { challengeId: value.challengeId, inProgress: value.inProgress };
+    return {
+      challengeId: value.challengeId,
+      date: value.date,
+      inProgress: value.inProgress,
+    };
   }
   return null;
 }
 
 /**
- * Tells whether the daily puzzle changed while the player was in the middle of a game.
+ * Finds the game the player left unfinished on a puzzle that is not the one on screen.
  * @param previous - The puzzle last played in this browser, if any.
  * @param currentChallengeId - The puzzle on screen now.
- * @returns True when an unfinished game of another puzzle was left behind.
+ * @returns That unfinished puzzle, or null.
  */
-export function puzzleChangedMidGame(
+export function unfinishedPreviousPuzzle(
   previous: PlayedPuzzle | null,
   currentChallengeId: string,
-): boolean {
-  return (
-    previous?.inProgress === true && previous.challengeId !== currentChallengeId
-  );
+): PlayedPuzzle | null {
+  return previous?.inProgress === true &&
+    previous.challengeId !== currentChallengeId
+    ? previous
+    : null;
 }

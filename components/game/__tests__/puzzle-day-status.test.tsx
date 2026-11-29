@@ -1,4 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PLAYED_PUZZLE_STORAGE_KEY } from "@/lib/game/puzzle-day";
@@ -38,6 +39,7 @@ const storedPuzzle = () =>
 
 describe("puzzle day status", () => {
   beforeEach(() => {
+    vi.stubGlobal("location", { assign: vi.fn(), pathname: "/pl" });
     vi.useFakeTimers();
     localStorage.clear();
     gameState.attempts = [];
@@ -45,6 +47,7 @@ describe("puzzle day status", () => {
     gameState.puzzle = NOV_29;
   });
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
     vi.clearAllMocks();
   });
@@ -115,21 +118,49 @@ describe("puzzle day status", () => {
     );
   });
 
-  it("explains the change when an unfinished game of another puzzle was left", () => {
+  it("offers to finish yesterday's unfinished game outside the ranking", () => {
     at("2026-11-30T00:05:00Z");
     gameState.puzzle = NOV_30;
     localStorage.setItem(
       PLAYED_PUZZLE_STORAGE_KEY,
-      JSON.stringify({ challengeId: NOV_29.id, inProgress: true }),
+      JSON.stringify({
+        challengeId: NOV_29.id,
+        date: NOV_29.date,
+        inProgress: true,
+      }),
     );
     render(<PuzzleDayNote />);
 
     expect(toast.info).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(toast.info).mock.calls[0]?.[0]).toMatch(/^changedNotice /);
+    const [message, options] = vi.mocked(toast.info).mock.calls[0] ?? [];
+    expect(message).toMatch(/^changedNoticeResumable /);
+    expect(options?.action).toMatchObject({ label: "finishPrevious" });
+    const action = options?.action as { onClick: () => void } | undefined;
+    action?.onClick();
+    expect(location.assign).toHaveBeenCalledWith("?day=2026-11-29");
     expect(storedPuzzle()).toEqual({
       challengeId: NOV_30.id,
+      date: NOV_30.date,
       inProgress: false,
     });
+  });
+
+  it("only explains the change for an older unfinished game", () => {
+    at("2026-11-30T00:05:00Z");
+    gameState.puzzle = NOV_30;
+    localStorage.setItem(
+      PLAYED_PUZZLE_STORAGE_KEY,
+      JSON.stringify({
+        challengeId: "c-0",
+        date: "2026-11-27",
+        inProgress: true,
+      }),
+    );
+    render(<PuzzleDayNote />);
+
+    expect(vi.mocked(toast.info).mock.calls).toEqual([
+      [expect.stringMatching(/^changedNotice /)],
+    ]);
   });
 
   it("stays silent after a finished game and remembers a game in progress", () => {
@@ -137,7 +168,11 @@ describe("puzzle day status", () => {
     gameState.puzzle = NOV_30;
     localStorage.setItem(
       PLAYED_PUZZLE_STORAGE_KEY,
-      JSON.stringify({ challengeId: NOV_29.id, inProgress: false }),
+      JSON.stringify({
+        challengeId: NOV_29.id,
+        date: NOV_29.date,
+        inProgress: false,
+      }),
     );
     gameState.attempts = [{}];
     render(<PuzzleDayNote />);
@@ -145,7 +180,24 @@ describe("puzzle day status", () => {
     expect(toast.info).not.toHaveBeenCalled();
     expect(storedPuzzle()).toEqual({
       challengeId: NOV_30.id,
+      date: NOV_30.date,
       inProgress: true,
     });
+  });
+
+  it("tells a game going on past its day that it is unranked and leads to today's puzzle", async () => {
+    at("2026-11-30T00:05:00Z");
+    render(
+      <>
+        <PuzzleDayNote />
+        <PuzzleDayAlert />
+      </>,
+    );
+
+    expect(screen.getByTestId("puzzle-day-note")).toHaveTextContent("unranked");
+    // The clock was read at mount; user-event's own waits need real timers.
+    vi.useRealTimers();
+    await userEvent.setup().click(screen.getByRole("button", { name: "show" }));
+    expect(location.assign).toHaveBeenCalledWith("/pl");
   });
 });

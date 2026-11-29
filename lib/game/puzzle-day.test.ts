@@ -6,10 +6,12 @@ import {
   msUntilPhaseChange,
   nextPuzzleChangeAt,
   parsePlayedPuzzle,
-  puzzleChangedMidGame,
+  previousUtcDay,
   puzzleDayPhase,
   puzzleEndsAt,
   PUZZLE_DAY_CONFIG,
+  resumableDay,
+  unfinishedPreviousPuzzle,
 } from "@/lib/game/puzzle-day";
 
 const MIDNIGHT = Date.parse("2026-11-30T00:00:00.000Z");
@@ -107,33 +109,51 @@ describe("formatClockTime", () => {
   });
 });
 
+describe("previousUtcDay and resumableDay", () => {
+  it("steps back one UTC day across a month and a year", () => {
+    expect(previousUtcDay("2026-12-01")).toBe("2026-11-30");
+    expect(previousUtcDay("2027-01-01")).toBe("2026-12-31");
+  });
+
+  it("accepts only yesterday as a day to finish", () => {
+    expect(resumableDay("2026-11-29", "2026-11-30")).toBe("2026-11-29");
+    expect(resumableDay("2026-11-28", "2026-11-30")).toBeNull();
+    expect(resumableDay("2026-11-30", "2026-11-30")).toBeNull();
+    expect(resumableDay(["2026-11-29"], "2026-11-30")).toBeNull();
+    expect(resumableDay(undefined, "2026-11-30")).toBeNull();
+  });
+});
+
+const PLAYED = { challengeId: "c-1", date: "2026-11-29", inProgress: true };
+
 describe("parsePlayedPuzzle", () => {
   it("reads a stored puzzle", () => {
-    expect(
-      parsePlayedPuzzle('{"challengeId":"c-1","inProgress":true}'),
-    ).toEqual({ challengeId: "c-1", inProgress: true });
+    expect(parsePlayedPuzzle(JSON.stringify(PLAYED))).toEqual(PLAYED);
   });
 
   it("ignores missing, broken and foreign values", () => {
     expect(parsePlayedPuzzle(null)).toBeNull();
     expect(parsePlayedPuzzle("{")).toBeNull();
     expect(parsePlayedPuzzle("null")).toBeNull();
-    expect(parsePlayedPuzzle('{"challengeId":1,"inProgress":true}')).toBeNull();
-    expect(parsePlayedPuzzle('{"challengeId":"c-1"}')).toBeNull();
+    expect(
+      parsePlayedPuzzle(JSON.stringify({ ...PLAYED, challengeId: 1 })),
+    ).toBeNull();
+    expect(
+      parsePlayedPuzzle('{"challengeId":"c-1","inProgress":true}'),
+    ).toBeNull();
   });
 });
 
-describe("puzzleChangedMidGame", () => {
-  it("is true only for an unfinished game of another puzzle", () => {
+describe("unfinishedPreviousPuzzle", () => {
+  it("returns an unfinished game of another puzzle", () => {
+    expect(unfinishedPreviousPuzzle(PLAYED, "c-2")).toEqual(PLAYED);
+  });
+
+  it("ignores a finished game, the same puzzle and nothing stored", () => {
     expect(
-      puzzleChangedMidGame({ challengeId: "c-1", inProgress: true }, "c-2"),
-    ).toBe(true);
-    expect(
-      puzzleChangedMidGame({ challengeId: "c-1", inProgress: false }, "c-2"),
-    ).toBe(false);
-    expect(
-      puzzleChangedMidGame({ challengeId: "c-2", inProgress: true }, "c-2"),
-    ).toBe(false);
-    expect(puzzleChangedMidGame(null, "c-2")).toBe(false);
+      unfinishedPreviousPuzzle({ ...PLAYED, inProgress: false }, "c-2"),
+    ).toBeNull();
+    expect(unfinishedPreviousPuzzle(PLAYED, "c-1")).toBeNull();
+    expect(unfinishedPreviousPuzzle(null, "c-2")).toBeNull();
   });
 });

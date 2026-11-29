@@ -89,7 +89,10 @@
     "countdown": "New puzzle in {time}",
     "changed": "A new puzzle is ready.",
     "show": "Show it",
-    "changedNotice": "This is a new daily puzzle. The previous one ended at {time}."
+    "changedNotice": "This is a new daily puzzle. The previous one ended at {time}.",
+    "changedNoticeResumable": "This is a new daily puzzle. The previous one ended at {time}; you can still finish it outside the ranking.",
+    "finishPrevious": "Finish it",
+    "unranked": "This puzzle's day is over, so this game does not count for the ranking."
   },
   "WhatsNewModal": {
     "title": "What's new",

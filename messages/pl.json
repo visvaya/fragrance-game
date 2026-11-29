@@ -89,7 +89,10 @@
     "countdown": "Nowa zagadka za {time}",
     "changed": "Nowa zagadka już czeka.",
     "show": "Pokaż",
-    "changedNotice": "To nowa zagadka dnia. Poprzednia skończyła się o {time}."
+    "changedNotice": "To nowa zagadka dnia. Poprzednia skończyła się o {time}.",
+    "changedNoticeResumable": "To nowa zagadka dnia. Poprzednia skończyła się o {time}; możesz ją jeszcze dokończyć poza rankingiem.",
+    "finishPrevious": "Dokończ ją",
+    "unranked": "Dzień tej zagadki już minął, więc ta gra nie liczy się do rankingu."
   },
   "WhatsNewModal": {
     "title": "Co nowego",
