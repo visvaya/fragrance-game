@@ -49,10 +49,8 @@ def _gender_rarity(gender_ratings: dict[str, Any], gender: str, rating: int) -> 
 def _average_note_rarity(notes: "pd.Series[Any]") -> "pd.Series[float]":
     """Mean of (1 - share of the note among all note occurrences) per perfume; 0 without notes."""
     all_notes = [note for row in notes for note in row]
-    shares = pd.Series(all_notes, dtype=object).value_counts() / max(len(all_notes), 1)
-    return notes.apply(
-        lambda row: float(np.mean([1.0 - shares.get(n, 0.0) for n in row])) if row else 0.0
-    )
+    shares = pd.Series(all_notes, dtype=object).value_counts() / len(all_notes)
+    return notes.apply(lambda row: float(np.mean([1.0 - shares[n] for n in row])) if row else 0.0)
 
 
 def xsolve_scores(perfumes: pd.DataFrame) -> "pd.Series[float]":
@@ -67,7 +65,7 @@ def xsolve_scores(perfumes: pd.DataFrame) -> "pd.Series[float]":
     genders = perfumes["Gender"].apply(normalize_text)
     notes = _note_lists(perfumes)
 
-    p99 = max(np.percentile(scored, 99), 1)
+    p99 = np.percentile(scored, 99)  # at least ELIGIBLE_MIN_RATINGS, so never 0
     obscurity = 1.0 - np.log1p(np.minimum(scored, p99)) / np.log1p(p99)
 
     gender_ratings = {g: np.sort(ratings[eligible & (genders == g)].to_numpy()) for g in GENDERS}
@@ -85,12 +83,13 @@ def xsolve_scores(perfumes: pd.DataFrame) -> "pd.Series[float]":
 
     average_rarity = _average_note_rarity(notes)
     p95 = np.percentile(average_rarity, 95)
-    note_rarity = (average_rarity[eligible] / p95).clip(0, 1) if p95 > 0 else 0.0
+    note_rarity = (average_rarity[eligible] / p95).clip(upper=1) if p95 > 0 else 0.0
 
+    # Each part is between 0 and 1 and the weights add up to 1, so the score is too.
     score = (
         obscurity * OBSCURITY_WEIGHT
         + gender_rarity * GENDER_WEIGHT
         + note_count_factor * NOTE_COUNT_WEIGHT
         + note_rarity * NOTE_RARITY_WEIGHT
     )
-    return pd.Series(score, dtype=float).clip(0.0, 1.0).reindex(perfumes.index)
+    return pd.Series(score, dtype=float).reindex(perfumes.index)
