@@ -111,7 +111,7 @@ jobs:
       - uses: ./.github/actions/local-supabase # zizmor: ignore[self-repository]
         if: github.event_name != 'push' || github.ref != 'refs/heads/main'
         with:
-          captcha: "false"
+          captcha: "true"
       - name: Use the production database
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
