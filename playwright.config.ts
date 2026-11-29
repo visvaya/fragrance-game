@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  // The player-path specs need a stack that requires a captcha (see their project below).
+  testIgnore: ["**/player-path/**"],
   globalSetup: "./e2e/global-setup.ts",
   globalTeardown: "./e2e/global-teardown.ts",
   fullyParallel: true,
@@ -46,6 +48,14 @@ export default defineConfig({
     {
       name: "smoke",
       testDir: "./e2e/smoke",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // A first visit without a session, through Turnstile: needs a local stack started with
+      // the local-supabase action's captcha option (Cloudflare's always-pass test keys).
+      name: "player-path",
+      testDir: "./e2e/player-path",
+      testIgnore: [],
       use: { ...devices["Desktop Chrome"] },
     },
     {

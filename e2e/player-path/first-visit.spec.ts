@@ -1,0 +1,108 @@
+import { expect, test } from "@playwright/test";
+import { z } from "zod";
+
+import { loadSupabaseAdminConfig } from "../global-setup";
+import { createE2eAdminClient, deleteTestUser } from "../support/admin";
+
+// The path of a real first visit: no session, so the game gets a Turnstile token and signs in
+// anonymously with it, as on production. The other specs start with a session from the Admin
+// API, which skips the captcha. Runs on a local stack that requires a captcha, with Cloudflare's
+// always-pass test keys (the local-supabase action with captcha: "true").
+
+const signUpRequestSchema = z.looseObject({
+  gotrue_meta_security: z.looseObject({ captcha_token: z.string().min(1) }),
+});
+const signUpResponseSchema = z.looseObject({
+  user: z.looseObject({ id: z.string() }),
+});
+const authErrorSchema = z.looseObject({
+  error_code: z.string().optional(),
+  msg: z.string().optional(),
+});
+
+/** Admin API configuration, or an error naming what is missing. */
+function requireAdminConfig(): { serviceRoleKey: string; supabaseUrl: string } {
+  const config = loadSupabaseAdminConfig();
+  if (!config) {
+    throw new Error(
+      "Player-path tests need NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY",
+    );
+  }
+  return config;
+}
+
+/** Players the tests signed up through the browser, deleted after each test. */
+const createdUserIds: string[] = [];
+
+/** Notes the user of a sign-up that should have failed, so the test does not leave it behind. */
+function rememberCreatedUser(body: unknown): void {
+  const accepted = signUpResponseSchema.safeParse(body);
+  if (accepted.success) createdUserIds.push(accepted.data.user.id);
+}
+
+test.afterEach(async () => {
+  const admin = createE2eAdminClient(requireAdminConfig());
+  for (const userId of createdUserIds.splice(0)) {
+    await deleteTestUser(admin, userId);
+  }
+});
+
+test("A first-time player passes Turnstile, signs in and makes a guess", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const signUp = page.waitForResponse(
+    (response) =>
+      response.url().includes("/auth/v1/signup") &&
+      response.request().method() === "POST",
+    { timeout: 45_000 },
+  );
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const input = page.getByTestId("game-input");
+  await expect(input).toBeVisible({ timeout: 15_000 });
+
+  const response = await signUp;
+  expect(
+    signUpRequestSchema.safeParse(response.request().postDataJSON()).success,
+    "the sign-up carried no Turnstile token",
+  ).toBe(true);
+  expect(response.status(), "the auth server refused the sign-up").toBe(200);
+  const { user } = signUpResponseSchema.parse(await response.json());
+  createdUserIds.push(user.id);
+
+  // The attempt counter ("Attempt: 1 / 6") is rendered twice (two layouts), one of them hidden.
+  const firstAttempt = page
+    .getByText(/\b1\s*\/\s*6\b/)
+    .filter({ visible: true });
+  await expect(firstAttempt, "a new player starts at attempt 1").toHaveCount(1);
+
+  await input.fill("Chanel");
+  const suggestions = page.locator('[role="option"]');
+  await expect(
+    suggestions.first(),
+    "autocomplete returned no suggestions",
+  ).toBeVisible({ timeout: 15_000 });
+  await suggestions.first().click();
+
+  await expect(firstAttempt, "the guess was not recorded").toHaveCount(0, {
+    timeout: 15_000,
+  });
+});
+
+test("The auth server refuses an anonymous sign-up without a Turnstile token", async () => {
+  const { supabaseUrl } = requireAdminConfig();
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  expect(anonKey, "NEXT_PUBLIC_SUPABASE_ANON_KEY is not set").toBeTruthy();
+
+  const response = await fetch(`${supabaseUrl}/auth/v1/signup`, {
+    body: "{}",
+    headers: { apikey: anonKey ?? "", "Content-Type": "application/json" },
+    method: "POST",
+  });
+  const body = authErrorSchema.parse(await response.json());
+  rememberCreatedUser(body);
+
+  expect(response.status, JSON.stringify(body)).toBe(400);
+  expect(`${body.error_code ?? ""} ${body.msg ?? ""}`).toMatch(/captcha/i);
+});
