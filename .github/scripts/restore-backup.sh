@@ -1,48 +1,29 @@
 #!/usr/bin/env bash
-# Restores a data dump of production (auth.sql and public.sql from `supabase db dump --data-only
-# --use-copy`) into the local stack, whose schema comes from supabase/migrations, and checks that
-# every table holds as many rows as its COPY block. The schema is never restored from a dump: a dump
-# leaves out the triggers on auth tables and the revoked client grants.
-# Usage: .github/scripts/restore-backup.sh <directory with auth.sql and public.sql>
+# Restores a data dump of production (data.sql from `supabase db dump --data-only --use-copy
+# -s auth,public`, one snapshot) into the local stack, whose schema comes from supabase/migrations,
+# then checks what loading in replica mode skips: foreign keys, and that accounts and perfumes exist.
+# The schema is never restored from a dump: a dump leaves out the triggers on auth tables and the
+# revoked client grants. psql reports only the SQLSTATE of an error, because its usual context
+# quotes the failing row (player emails and password hashes) into the public job log.
+# Usage: .github/scripts/restore-backup.sh <directory with data.sql>
 set -euo pipefail
 
 DIR=$1
 DB_URL=${LOCAL_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}
+QUIET_ERRORS=(-v VERBOSITY=sqlstate -v SHOW_CONTEXT=never)
 
-# Tables a dump fills, as a comma-separated list of quoted names.
-tables_of() { grep -oE '^COPY "[a-z_]+"\."[a-z_]+"' "$1" | sed -E 's/^COPY //' | paste -sd, -; }
+# Tables the dump fills, as a comma-separated list of quoted names.
+TABLES=$(grep -oE '^COPY "[a-z_]+"\."[a-z_]+"' "$DIR/data.sql" | sed -E 's/^COPY //' | sort -u | paste -sd, -)
+if [ -z "$TABLES" ]; then echo "::error::The dump fills no table"; exit 1; fi
 
-# "schema.table rows" for every COPY block of a dump; a block ends with a line of a backslash and a dot.
-# The marker goes through the environment, because awk -v would turn the backslash into an escape.
-copy_counts() {
-  COPY_END="$(printf '\134')." awk '
-    /^COPY "/ { split($2, name, "\""); table = name[2] "." name[4]; rows = 0; inside = 1; next }
-    inside && $0 == ENVIRON["COPY_END"] { print table, rows; inside = 0; next }
-    inside { rows++ }
-  ' "$1"
-}
-
-# One transaction: empty the tables the dumps fill (the migrations and seed add rows of their own),
-# then load auth before public, whose player tables refer to auth.users. Replica mode keeps the
-# triggers on auth.users from creating players a second time.
+# One transaction: empty the tables the dump fills (the migrations and seed add rows of their own),
+# then load it. The dump sets replica mode itself, which keeps the triggers on auth.users from
+# creating players a second time and also skips foreign key checks; they are checked below.
 {
-  echo "set session_replication_role = replica;"
-  echo "truncate $(tables_of "$DIR/auth.sql"), $(tables_of "$DIR/public.sql") cascade;"
-  cat "$DIR/auth.sql" "$DIR/public.sql"
+  echo "truncate $TABLES cascade;"
+  cat "$DIR/data.sql"
 } > "$DIR/restore.sql"
-psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction -f "$DIR/restore.sql" > /dev/null
-psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -c "select public.refresh_autocomplete_cache()" > /dev/null
-
-counted=$( { copy_counts "$DIR/auth.sql"; copy_counts "$DIR/public.sql"; } | wc -l)
-if [ "$counted" -eq 0 ]; then echo "::error::No COPY block found in the dump"; exit 1; fi
-
-failed=0
-while read -r table expected; do
-  actual=$(psql "$DB_URL" -X -q -A -t -v ON_ERROR_STOP=1 -c "select count(*) from $table")
-  if [ "$actual" != "$expected" ]; then
-    echo "::error::$table holds $actual rows after the restore, the dump has $expected"
-    failed=1
-  fi
-done < <(copy_counts "$DIR/auth.sql"; copy_counts "$DIR/public.sql")
-[ "$failed" -eq 0 ] || exit 1
-echo "Restored $(copy_counts "$DIR/auth.sql" | wc -l) auth and $(copy_counts "$DIR/public.sql" | wc -l) public tables; row counts match the dump."
+psql "$DB_URL" -X -q "${QUIET_ERRORS[@]}" -v ON_ERROR_STOP=1 --single-transaction -f "$DIR/restore.sql" > /dev/null
+# The checks raise messages that name a constraint, never a row, so their text may be shown.
+psql "$DB_URL" -X -q -v VERBOSITY=terse -v SHOW_CONTEXT=never -v ON_ERROR_STOP=1 -f "$(dirname "$0")/restore-backup-checks.sql" > /dev/null
+echo "Restored $(echo "$TABLES" | tr ',' '\n' | wc -l) tables; foreign keys hold and accounts and perfumes exist."

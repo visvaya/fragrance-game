@@ -1,8 +1,8 @@
 name: Database backup
 
-# Daily backup of production: data of the auth and public schemas, restored into a local stack built
-# from supabase/migrations before anything is stored, then encrypted with age to the owner's public
-# key and uploaded to a private R2 bucket in the EU jurisdiction. The bucket deletes objects after 31
+# Daily backup of production: data of the auth and public schemas (one snapshot), restored into a
+# local stack built from supabase/migrations before anything is stored, then encrypted with age to
+# the owner's public key and uploaded to a private R2 bucket in the EU jurisdiction. The bucket deletes objects after 31
 # days and locks each one against deletion and overwrite for 30. The schema itself is
 # supabase/migrations, so the backup holds data only. The runner never holds the decryption key, and
 # the plain dump never leaves it (no artifact, nothing printed).
@@ -70,13 +70,13 @@ jobs:
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
         run: pnpm exec supabase link --project-ref "$SUPABASE_PROJECT_ID"
       - name: Dump production data
-        # The CLI signs in with a temporary login role, so no database password is needed.
+        # The CLI signs in with a temporary login role, so no database password is needed. One call
+        # reads both schemas from one snapshot, so no player row points to an account the dump lacks.
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           mkdir -m 700 "$RUNNER_TEMP/backup"
-          pnpm exec supabase db dump --remote --data-only --use-copy -s auth -f "$RUNNER_TEMP/backup/auth.sql"
-          pnpm exec supabase db dump --remote --data-only --use-copy -s public -f "$RUNNER_TEMP/backup/public.sql"
+          pnpm exec supabase db dump --remote --data-only --use-copy -s auth,public -f "$RUNNER_TEMP/backup/data.sql"
       - uses: ./.github/actions/local-supabase # zizmor: ignore[self-repository]
       - name: Restore the dump into the local stack
         run: .github/scripts/restore-backup.sh "$RUNNER_TEMP/backup"
@@ -93,7 +93,7 @@ jobs:
         run: |
           set -o pipefail
           key="daily/$(date -u +%Y-%m-%dT%H%M%SZ).tar.gz.age"
-          tar -czf - -C "$RUNNER_TEMP/backup" auth.sql public.sql | age -r "$AGE_RECIPIENT" > "$RUNNER_TEMP/backup.tar.gz.age"
+          tar -czf - -C "$RUNNER_TEMP/backup" data.sql | age -r "$AGE_RECIPIENT" > "$RUNNER_TEMP/backup.tar.gz.age"
           aws s3 cp --only-show-errors "$RUNNER_TEMP/backup.tar.gz.age" "s3://$BUCKET/$key" \
             --endpoint-url "https://$R2_ACCOUNT_ID.eu.r2.cloudflarestorage.com"
           echo "Uploaded $key ($(stat -c %s "$RUNNER_TEMP/backup.tar.gz.age") bytes)."
