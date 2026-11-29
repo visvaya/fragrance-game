@@ -6,11 +6,8 @@
  * PostgREST do when two requests race, so these run on a local stack only (they create and delete
  * a user): `VITEST_INTEGRATION=true` and a database on localhost.
  */
-import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, expect, it } from "vitest";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-
-import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/server";
 
 import {
@@ -21,40 +18,25 @@ import {
   updateGameSession,
 } from "../session-writes";
 
-const isLocalDatabase = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(
-  env.NEXT_PUBLIC_SUPABASE_URL,
-);
-const runOnLocalStack =
-  // eslint-disable-next-line no-restricted-properties -- integration test switch, not app configuration
-  process.env.VITEST_INTEGRATION === "true" && isLocalDatabase
-    ? describe
-    : describe.skip;
+import {
+  anyChallengeId,
+  createRegisteredUser,
+  deleteUsers,
+  describeOnLocalStack,
+} from "./local-stack";
 
-runOnLocalStack("game session writes under concurrency", () => {
+describeOnLocalStack("game session writes under concurrency", () => {
   const admin = createAdminClient();
   let playerId = "";
   let challengeId = "";
 
   beforeAll(async () => {
-    const { data: user, error } = await admin.auth.admin.createUser({
-      email: `race-${randomUUID()}@example.test`,
-      email_confirm: true,
-    });
-    if (error) throw error;
-    playerId = user.user.id;
-
-    const { data: challenge } = await admin
-      .from("daily_challenges")
-      .select("id")
-      .limit(1)
-      .single();
-    if (!challenge) throw new Error("The local stack has no daily challenge");
-    challengeId = challenge.id;
+    playerId = await createRegisteredUser();
+    challengeId = await anyChallengeId();
   });
 
   afterAll(async () => {
-    // The player row and its sessions go with the user (ON DELETE CASCADE).
-    if (playerId) await admin.auth.admin.deleteUser(playerId);
+    if (playerId) await deleteUsers([playerId]);
   });
 
   const newSession = (nonce: string) => ({

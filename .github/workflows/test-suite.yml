@@ -45,10 +45,10 @@ jobs:
       - uses: ./.github/actions/local-supabase # zizmor: ignore[self-repository]
       - name: Run the RLS tests
         run: pnpm exec vitest run lib/supabase/__tests__/rls-security.test.ts
-      # Writes and deletes a user, so it runs only here, on the local stack (the file skips any
+      # Write and delete users, so they run only here, on the local stack (the files skip any
       # database that is not on localhost).
       - name: Run the concurrent session write tests
-        run: pnpm exec vitest run lib/game/__tests__/session-writes.race.test.ts
+        run: pnpm exec vitest run lib/game/__tests__/session-writes.race.test.ts lib/game/__tests__/guest-transfer.race.test.ts
       # Last: the suite empties the catalogue and challenge tables of the local stack.
       - name: Run the daily challenge generation suite
         env:
