@@ -6,6 +6,7 @@ import createMiddleware from "next-intl/middleware";
 
 import { env } from "@/lib/env";
 import { resolveAssetsHost } from "@/lib/game/asset-url";
+import { SECURITY_HEADERS } from "@/lib/security-headers";
 
 import { routing } from "./i18n/routing-config";
 
@@ -146,19 +147,9 @@ export async function proxy(request: NextRequest) {
 
   response.headers.set("Content-Security-Policy", contentSecurityPolicy);
 
-  // Additional security headers
-  response.headers.set("X-Frame-Options", "DENY");
-  response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("X-XSS-Protection", "1; mode=block");
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  response.headers.set(
-    "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=()",
-  );
-  response.headers.set(
-    "Strict-Transport-Security",
-    "max-age=31536000; includeSubDomains; preload",
-  );
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    response.headers.set(name, value);
+  }
 
   return response;
 }
