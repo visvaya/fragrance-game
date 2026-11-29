@@ -12,7 +12,7 @@ import { GameInput } from "@/components/game/game-input";
 import { GameProvider } from "@/components/game/game-provider";
 import { PuzzleDayNote } from "@/components/game/puzzle-day-status";
 import { toUtcDateString } from "@/lib/game/challenge-availability";
-import { resumableDay } from "@/lib/game/puzzle-day";
+import { choosePuzzleDay } from "@/lib/game/puzzle-day";
 
 import { hasUnfinishedSession } from "./unfinished-session";
 
@@ -21,20 +21,14 @@ import { hasUnfinishedSession } from "./unfinished-session";
 // This route is now fully dynamic, but challenge queries are still cached via
 // unstable_cache inside getDailyChallengeSSR / getDailyStep1ImageUrl.
 
-/**
- * The day whose puzzle the page shows: today, or yesterday when the request asks for it
- * (`?day=YYYY-MM-DD`) and the player left that game unfinished. A finished, untouched or
- * older puzzle falls back to today, so the parameter cannot open the archive.
- */
-async function puzzleDayFor(
-  requested: string | string[] | undefined,
-): Promise<string> {
-  const today = toUtcDateString(new Date());
-  const day = resumableDay(requested, today);
-  if (day === null) return today;
-  const challenge = await getDailyChallengeSSR(day);
-  return challenge && (await hasUnfinishedSession(challenge.id)) ? day : today;
-}
+/** Puzzle and session reads for {@link choosePuzzleDay}. */
+const PUZZLE_DAY_READS = {
+  challengeIdFor: async (day: string) => {
+    const challenge = await getDailyChallengeSSR(day);
+    return challenge?.id ?? null;
+  },
+  hasUnfinishedSession,
+};
 
 /** Root page – renders the daily fragrance game. Challenge data is SSR-cached; player session is per-request. */
 export default async function Home({
@@ -48,7 +42,12 @@ export default async function Home({
   // Date is passed as an argument so Next.js cache key is scoped to the day,
   // preventing stale SSR data after midnight.
   const { day: requestedDay } = await searchParams;
-  const day = await puzzleDayFor(requestedDay);
+  // Today, or yesterday (`?day=YYYY-MM-DD`) when the player left that game unfinished.
+  const day = await choosePuzzleDay(
+    requestedDay,
+    toUtcDateString(new Date()),
+    PUZZLE_DAY_READS,
+  );
   const [initialImageUrl, initialChallenge] = await Promise.all([
     getDailyStep1ImageUrl(day),
     getDailyChallengeSSR(day),

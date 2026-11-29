@@ -138,11 +138,42 @@ describe("puzzle day status", () => {
     const action = options?.action as { onClick: () => void } | undefined;
     action?.onClick();
     expect(location.assign).toHaveBeenCalledWith("?day=2026-11-29");
+  });
+
+  it("keeps offering yesterday's game until a move in today's", () => {
+    at("2026-11-30T00:05:00Z");
+    gameState.puzzle = NOV_30;
+    const left = {
+      challengeId: NOV_29.id,
+      date: NOV_29.date,
+      inProgress: true,
+    };
+    localStorage.setItem(PLAYED_PUZZLE_STORAGE_KEY, JSON.stringify(left));
+    const { rerender } = render(<PuzzleDayNote />);
+
+    expect(storedPuzzle()).toEqual(left);
+
+    gameState.attempts = [{}];
+    rerender(<PuzzleDayNote />);
     expect(storedPuzzle()).toEqual({
       challengeId: NOV_30.id,
       date: NOV_30.date,
-      inProgress: false,
+      inProgress: true,
     });
+  });
+
+  it("explains the change without an offer for a record without its day", () => {
+    at("2026-11-30T00:05:00Z");
+    gameState.puzzle = NOV_30;
+    localStorage.setItem(
+      PLAYED_PUZZLE_STORAGE_KEY,
+      JSON.stringify({ challengeId: NOV_29.id, inProgress: true }),
+    );
+    render(<PuzzleDayNote />);
+
+    expect(vi.mocked(toast.info).mock.calls).toEqual([
+      [expect.stringMatching(/^changedNotice /)],
+    ]);
   });
 
   it("only explains the change for an older unfinished game", () => {

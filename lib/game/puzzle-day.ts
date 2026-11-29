@@ -29,8 +29,17 @@ export type PuzzleDayPhase =
  */
 export type PlayedPuzzle = {
   challengeId: string;
-  date: string;
+  /** Missing in records written before the day was stored. */
+  date?: string;
   inProgress: boolean;
+};
+
+/** Reads the day choice needs; passed in, so the decision is tested without a database. */
+export type PuzzleDayReads = {
+  /** Id of the puzzle of a UTC day, or null when that day has none. */
+  challengeIdFor: (day: string) => Promise<string | null>;
+  /** Whether the player left that puzzle's game active with at least one move. */
+  hasUnfinishedSession: (challengeId: string) => Promise<boolean>;
 };
 
 /**
@@ -77,6 +86,41 @@ export function resumableDay(
   today: string,
 ): string | null {
   return requested === previousUtcDay(today) ? requested : null;
+}
+
+/**
+ * Chooses the day whose puzzle the page shows: today, or yesterday when the request asks for
+ * it and the player left that game unfinished. Anything else gives today, so the parameter
+ * neither opens older puzzles nor leads to a new session for an earlier day.
+ * @param requested - The `day` search parameter as the router gives it.
+ * @param today - Today's UTC day, `YYYY-MM-DD`.
+ * @param reads - The puzzle and session reads the decision needs.
+ * @returns The UTC day to show.
+ */
+export async function choosePuzzleDay(
+  requested: string | string[] | undefined,
+  today: string,
+  reads: PuzzleDayReads,
+): Promise<string> {
+  const day = resumableDay(requested, today);
+  if (day === null) return today;
+  const challengeId = await reads.challengeIdFor(day);
+  if (challengeId === null) return today;
+  return (await reads.hasUnfinishedSession(challengeId)) ? day : today;
+}
+
+/**
+ * Tells whether an unfinished game can still be finished from the puzzle on screen: only
+ * when it belongs to the day right before it.
+ * @param left - The unfinished game left in this browser.
+ * @param puzzleDate - UTC day of the puzzle on screen.
+ * @returns The day to open, or null when the game is older or its day is unknown.
+ */
+export function finishableDay(
+  left: PlayedPuzzle,
+  puzzleDate: string,
+): string | null {
+  return left.date === previousUtcDay(puzzleDate) ? left.date : null;
 }
 
 /**
@@ -170,16 +214,17 @@ export function parsePlayedPuzzle(raw: string | null): PlayedPuzzle | null {
     value !== null &&
     "challengeId" in value &&
     typeof value.challengeId === "string" &&
-    "date" in value &&
-    typeof value.date === "string" &&
     "inProgress" in value &&
     typeof value.inProgress === "boolean"
   ) {
-    return {
+    const base = {
       challengeId: value.challengeId,
-      date: value.date,
       inProgress: value.inProgress,
     };
+    if (!("date" in value)) return base;
+    return typeof value.date === "string"
+      ? { ...base, date: value.date }
+      : null;
   }
   return null;
 }

@@ -295,7 +295,7 @@
     },
     "forgotPassword": {
       "title": "Zresetuj hasło",
-      "description": "Wpisz swój adres email, a wyślemy Ci link do resetowania hasła",
+      "description": "Wpisz swój adres email, a wyślemy ci link do resetowania hasła",
       "emailLabel": "Email",
       "emailPlaceholder": "mail@przyklad.pl",
       "submit": "Wyślij link",

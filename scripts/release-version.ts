@@ -118,12 +118,21 @@ export function expectedVersion(pr: PullRequest): string {
 }
 
 /**
- * Whether two change lists are the same, entry by entry.
+ * Whether an entry is the same published release: version, date and number of notes. The wording of
+ * published notes may be corrected (a typo, a style rule for player-facing text); nothing else may change.
+ * @param a - First entry.
+ * @param b - Second entry.
+ */
+const sameRelease = (a: ChangelogEntry, b: ChangelogEntry): boolean =>
+  a.version === b.version && a.date === b.date && a.notes.length === b.notes.length;
+
+/**
+ * Whether two change lists hold the same releases in the same order, wording of notes aside.
  * @param a - First list.
  * @param b - Second list.
  */
-const sameEntries = (a: readonly ChangelogEntry[], b: readonly ChangelogEntry[]): boolean =>
-  JSON.stringify(a) === JSON.stringify(b);
+const sameReleases = (a: readonly ChangelogEntry[], b: readonly ChangelogEntry[]): boolean =>
+  a.length === b.length && a.every((entry, index) => b[index] !== undefined && sameRelease(entry, b[index]));
 
 /**
  * What is wrong with a pull request's version, or undefined when it is right. The change list must be the
@@ -142,7 +151,7 @@ export function versionProblems(
   }
   const moved = expected !== pr.basePackage.version;
   const published = moved ? pr.headChangelog.slice(1) : pr.headChangelog;
-  if (!sameEntries(published, pr.baseChangelog) || (moved && pr.headChangelog[0]?.version !== expected)) {
+  if (!sameReleases(published, pr.baseChangelog) || (moved && pr.headChangelog[0]?.version !== expected)) {
     return `${CHANGELOG_FILE} must be the base's list${moved ? ` with one new entry, ${expected}, on top` : ""}: ${fix}`;
   }
   if (moved && bumpOfTitle(pr.title) !== "patch" && pr.headChangelog[0]?.notes.length === 0) {
@@ -152,8 +161,8 @@ export function versionProblems(
 }
 
 /**
- * The change list for a pull request that moves the base version to `version`: the base's list, with a new
- * entry on top. The branch's own entry is the first one of its list that the base does not have, whatever
+ * The change list for a pull request that moves the base version to `version`: the base's list (with the
+ * branch's wording of its notes), with a new entry on top. The branch's own entry is the first one of its list that the base does not have, whatever
  * its version; the new entry keeps its notes. A new entry is technical (no notes) until someone writes them.
  * @param head - Change list of the working tree, newest first.
  * @param base - Change list of the base, newest first.
@@ -166,10 +175,12 @@ export function nextChangelog(
   base: readonly ChangelogEntry[],
   move: { date: string; version: string },
 ): ChangelogEntry[] {
-  const own = head.find((entry) => !base.some((published) => sameEntries([published], [entry])));
+  const own = head.find((entry) => !base.some((published) => sameRelease(published, entry)));
+  // Published entries keep the branch's wording, so a correction of their notes survives a bump.
+  const releases = base.map((published) => head.find((entry) => sameRelease(entry, published)) ?? published);
   return move.version === base[0]?.version
-    ? [...base]
-    : [{ date: move.date, notes: own?.notes ?? [], version: move.version }, ...base];
+    ? releases
+    : [{ date: move.date, notes: own?.notes ?? [], version: move.version }, ...releases];
 }
 
 /**
