@@ -1,8 +1,8 @@
 // @vitest-environment node
 // Node, not jsdom: createAdminClient reads server-side env vars that the browser context blocks.
 /**
- * Concurrent writes of one player's game session on a real database: two parallel starts and two
- * parallel moves from the same state. The mocked unit tests cannot show what Postgres and
+ * Concurrent writes of one player's game session on a real database: two parallel starts, two
+ * parallel moves from the same state and two parallel finishes of one session. The mocked unit tests cannot show what Postgres and
  * PostgREST do when two requests race, so these run on a local stack only (they create and delete
  * a user): `VITEST_INTEGRATION=true` and a database on localhost.
  */
@@ -17,6 +17,7 @@ import {
   insertGameSession,
   isNoRowMatched,
   isUniqueViolation,
+  recordGameResult,
   updateGameSession,
 } from "../session-writes";
 
@@ -115,5 +116,34 @@ runOnLocalStack("game session writes under concurrency", () => {
       attempts_count: 1,
       last_nonce: applied[0]?.data?.last_nonce,
     });
+  });
+
+  it("stores one result when two finishes of the same session race", async () => {
+    const { data: session } = await admin
+      .from("game_sessions")
+      .select("id")
+      .eq("player_id", playerId)
+      .limit(1)
+      .single();
+    if (!session) throw new Error("The session from the first test is missing");
+    const result = {
+      attempts: 1,
+      challenge_id: challengeId,
+      score: 1000,
+      session_id: session.id,
+      status: "won",
+      time_seconds: 30,
+    };
+
+    await Promise.all([
+      recordGameResult(playerId, result),
+      recordGameResult(playerId, result),
+    ]);
+
+    const { count } = await admin
+      .from("game_results")
+      .select("id", { count: "exact", head: true })
+      .eq("session_id", session.id);
+    expect(count).toBe(1);
   });
 });
