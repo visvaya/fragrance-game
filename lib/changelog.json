@@ -2,14 +2,19 @@
   {
     "date": "2026-11-29",
     "notes": [],
+    "version": "0.12.2"
+  },
+  {
+    "date": "2026-11-29",
+    "notes": [],
     "version": "0.12.1"
   },
   {
     "date": "2026-11-29",
     "notes": [
       {
-        "en": "If the daily puzzle changes while you are in the middle of a game, you can still finish yesterday's puzzle. That game does not count for the ranking.",
-        "pl": "Jeśli zagadka dnia zmieni się w trakcie twojej gry, możesz jeszcze dokończyć wczorajszą. Ta gra nie liczy się do rankingu."
+        "en": "If the daily puzzle changes while you are in the middle of a game, you can still finish yesterday's puzzle. A puzzle solved after its day does not count for the ranking, though.",
+        "pl": "Jeśli zagadka dnia zmieni się w trakcie twojej gry, możesz jeszcze dokończyć wczorajszą. Zagadka rozwiązana po czasie nie liczy się jednak do rankingu."
       }
     ],
     "version": "0.12.0"
