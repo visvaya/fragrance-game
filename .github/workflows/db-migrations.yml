@@ -50,11 +50,8 @@ jobs:
           mapfile -d '' -t files < "$RUNNER_TEMP/migrations"
           if [ "${#files[@]}" -eq 0 ]; then echo "No changed migrations."; exit 0; fi
           pnpm exec squawk --reporter=gcc "${files[@]}"
-      # Port 54322 lies in Linux's ephemeral range; same reason as in .github/actions/local-supabase.
-      - name: Keep outgoing connections off the database port
-        run: sudo sysctl -w net.ipv4.ip_local_port_range="55000 65000"
       - name: Start a local database from the migrations
-        run: pnpm exec supabase db start
+        run: .github/scripts/start-local-stack.sh db start
       - name: Check PL/pgSQL functions with plpgsql_check
         # Runs before the fingerprint, so a function error is reported even when the schema changed.
         run: psql "postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres" -X -q -v ON_ERROR_STOP=1 -f supabase/checks/plpgsql-functions.sql
