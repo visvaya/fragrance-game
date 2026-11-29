@@ -84,3 +84,4 @@ e2e/.auth/
 
 # Python environment created by uv sync
 .venv/
+/mutants/

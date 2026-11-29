@@ -17,6 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
   "import-linter==2.16",
+  "mutmut==3.8.1",
   "mypy==2.4.1",
   "pandas-stubs==3.1.0.261029",
   "pip-audit==2.10.1",
@@ -70,7 +71,7 @@ ignore_names = ["Bucket", "side_effect"]
 # The image-pipeline modules are not a package: scripts/assets is analysed as the namespace package
 # 'assets' (run with PYTHONPATH=scripts), and their own top-level imports such as r2_client appear
 # as external modules, so each pure module is listed as a source and the I/O modules by name.
-root_packages = ["assets"]
+root_packages = ["assets", "catalogue"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -97,6 +98,31 @@ forbidden_modules = [
   "requests",
   "dotenv",
 ]
+
+[[tool.importlinter.contracts]]
+# urllib stays allowed: the rules decode addresses with urllib.parse, and import-linter sees the
+# standard library only as whole top-level packages.
+name = "Pure catalogue import rules perform no I/O"
+type = "forbidden"
+source_modules = ["catalogue.text"]
+forbidden_modules = [
+  "etl",
+  "supabase",
+  "dotenv",
+  "pandas",
+  "numpy",
+  "tqdm",
+  "http",
+  "requests",
+]
+
+[tool.mutmut]
+# Mutation tests of the pure catalogue import rules (weekly in .github/workflows/mutation.yml;
+# mutmut needs fork, so locally it runs in the WSL sandbox). The tests import scripts/etl.py and
+# the asset modules by path, so the whole scripts/ directory is copied next to the mutants.
+paths_to_mutate = ["scripts/catalogue/"]
+tests_dir = ["tests/python/"]
+also_copy = ["scripts/"]
 
 [tool.uv]
 package = false
