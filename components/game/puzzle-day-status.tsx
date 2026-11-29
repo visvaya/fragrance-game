@@ -96,7 +96,7 @@ function PhaseText({
 }
 
 /**
- * Line under the board: when the puzzle changes in the player's time zone, and after a
+ * Line under the guess input: when the puzzle changes in the player's time zone, and after a
  * finished game also the countdown and the change itself. During a game those two show in
  * the input bar instead ({@link PuzzleDayAlert}), so they are not repeated here. Shows the
  * notice when the player left an unfinished game of a puzzle that is no longer the daily one,
@@ -136,7 +136,7 @@ export function PuzzleDayNote() {
   const pastItsDay = playing && day?.phase.kind === "changed";
   return (
     <p
-      className="min-h-[1rem] px-4 pb-4 text-center text-xs text-muted-foreground"
+      className="min-h-[1rem] p-4 text-center text-xs text-muted-foreground"
       data-testid="puzzle-day-note"
     >
       {pastItsDay ? t("unranked") : null}

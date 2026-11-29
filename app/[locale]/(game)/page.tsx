@@ -97,8 +97,9 @@ export default async function Home({
           <div className="flex w-full flex-1 flex-col items-center px-0 pb-6">
             <GameBoard />
           </div>
-          <PuzzleDayNote />
           <GameInput />
+          {/* Below the input: the first-visit hint above the input would cover it. */}
+          <PuzzleDayNote />
         </main>
         <GameFooter />
       </div>
