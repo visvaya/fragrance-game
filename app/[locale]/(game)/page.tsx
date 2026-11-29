@@ -11,25 +11,46 @@ import { GameHeader } from "@/components/game/game-header";
 import { GameInput } from "@/components/game/game-input";
 import { GameProvider } from "@/components/game/game-provider";
 import { PuzzleDayNote } from "@/components/game/puzzle-day-status";
+import { toUtcDateString } from "@/lib/game/challenge-availability";
+import { choosePuzzleDay } from "@/lib/game/puzzle-day";
+
+import { hasUnfinishedSession } from "./unfinished-session";
 
 // Challenge data is served from Next.js cache (updated daily via revalidate tag).
 // Player session (initialSession) is dynamic per-request – no ISR compatible.
 // This route is now fully dynamic, but challenge queries are still cached via
 // unstable_cache inside getDailyChallengeSSR / getDailyStep1ImageUrl.
 
+/** Puzzle and session reads for {@link choosePuzzleDay}. */
+const PUZZLE_DAY_READS = {
+  challengeIdFor: async (day: string) => {
+    const challenge = await getDailyChallengeSSR(day);
+    return challenge?.id ?? null;
+  },
+  hasUnfinishedSession,
+};
+
 /** Root page – renders the daily fragrance game. Challenge data is SSR-cached; player session is per-request. */
 export default async function Home({
   params: _params,
+  searchParams,
 }: {
   readonly params: Promise<{ locale: string }>;
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   // Fetch challenge data (cached 24h) and player session (per-request) in parallel
   // Date is passed as an argument so Next.js cache key is scoped to the day,
   // preventing stale SSR data after midnight.
-  const today = new Date().toISOString().slice(0, 10);
+  const { day: requestedDay } = await searchParams;
+  // Today, or yesterday (`?day=YYYY-MM-DD`) when the player left that game unfinished.
+  const day = await choosePuzzleDay(
+    requestedDay,
+    toUtcDateString(new Date()),
+    PUZZLE_DAY_READS,
+  );
   const [initialImageUrl, initialChallenge] = await Promise.all([
-    getDailyStep1ImageUrl(today),
-    getDailyChallengeSSR(today),
+    getDailyStep1ImageUrl(day),
+    getDailyChallengeSSR(day),
   ]);
 
   // Pre-fetch the player's existing game session server-side.

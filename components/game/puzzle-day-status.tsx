@@ -8,12 +8,16 @@ import { useLocale, useTranslations } from "next-intl";
 import {
   formatClockTime,
   formatCountdown,
+  finishableDay,
   nextPuzzleChangeAt,
   parsePlayedPuzzle,
   PLAYED_PUZZLE_STORAGE_KEY,
-  puzzleChangedMidGame,
+  type PlayedPuzzle,
+  PUZZLE_DAY_CONFIG,
   type PuzzleDayPhase,
+  unfinishedPreviousPuzzle,
 } from "@/lib/game/puzzle-day";
+import type { PuzzleOnScreen } from "@/lib/game/game-session-state";
 import { toast } from "@/lib/toast";
 
 import { useGameState } from "./contexts";
@@ -22,34 +26,47 @@ import { usePuzzleDay } from "./use-puzzle-day";
 /**
  * Remembers in this browser which puzzle the player is on and whether the game is
  * unfinished; on the first run, tells the player when the puzzle they left unfinished is
- * no longer the daily one. Storage can be unavailable (private modes, blocked site data);
- * then nothing is remembered and nothing is shown.
+ * no longer the daily one, with the day they can still finish it, if any. Yesterday's
+ * unfinished game stays on record until the first move here, so the offer comes back on
+ * the next visit. Storage can be unavailable (private modes, blocked site data); then
+ * nothing is remembered and nothing is shown.
  */
 function usePlayedPuzzleNotice(
-  challengeId: string | null,
-  inProgress: boolean,
-  notify: () => void,
+  puzzle: PuzzleOnScreen | null,
+  { moves, playing }: { moves: number; playing: boolean },
+  notify: (finishDay: string | null) => void,
 ) {
   const checked = useRef(false);
+  const keepFinishable = useRef(false);
   useEffect(() => {
-    if (challengeId === null) return;
+    if (puzzle === null) return;
     try {
       if (!checked.current) {
         checked.current = true;
-        const previous = parsePlayedPuzzle(
-          localStorage.getItem(PLAYED_PUZZLE_STORAGE_KEY),
+        const left = unfinishedPreviousPuzzle(
+          parsePlayedPuzzle(localStorage.getItem(PLAYED_PUZZLE_STORAGE_KEY)),
+          puzzle.id,
         );
-        if (puzzleChangedMidGame(previous, challengeId)) notify();
+        const finishDay = left && finishableDay(left, puzzle.date);
+        keepFinishable.current = finishDay !== null;
+        if (left) notify(finishDay);
       }
-      localStorage.setItem(
-        PLAYED_PUZZLE_STORAGE_KEY,
-        JSON.stringify({ challengeId, inProgress }),
-      );
+      if (keepFinishable.current && moves === 0) return;
+      const played: PlayedPuzzle = {
+        challengeId: puzzle.id,
+        date: puzzle.date,
+        inProgress: playing && moves > 0,
+      };
+      localStorage.setItem(PLAYED_PUZZLE_STORAGE_KEY, JSON.stringify(played));
     } catch {
       // Storage unavailable: the notice is a convenience, the game works without it.
     }
-  }, [challengeId, inProgress, notify]);
+  }, [puzzle, moves, playing, notify]);
 }
+
+/** Opens today's puzzle: the game page without the `day` parameter of an earlier one. */
+const openTodaysPuzzle = () =>
+  globalThis.location.assign(globalThis.location.pathname);
 
 /** Text of one phase; the calm phase names the clock time of the change. */
 function PhaseText({
@@ -69,7 +86,7 @@ function PhaseText({
       {t("changed")}{" "}
       <button
         className="font-medium text-primary underline underline-offset-2"
-        onClick={() => globalThis.location.reload()}
+        onClick={openTodaysPuzzle}
         type="button"
       >
         {t("show")}
@@ -82,7 +99,8 @@ function PhaseText({
  * Line under the board: when the puzzle changes in the player's time zone, and after a
  * finished game also the countdown and the change itself. During a game those two show in
  * the input bar instead ({@link PuzzleDayAlert}), so they are not repeated here. Shows the
- * notice when the player left an unfinished game of a puzzle that is no longer the daily one.
+ * notice when the player left an unfinished game of a puzzle that is no longer the daily one,
+ * with a button to finish it outside the ranking when it is yesterday's.
  */
 export function PuzzleDayNote() {
   const t = useTranslations("PuzzleDay");
@@ -92,24 +110,37 @@ export function PuzzleDayNote() {
   const playing = gameState === "playing";
 
   usePlayedPuzzleNotice(
-    puzzle?.id ?? null,
-    playing && attempts.length > 0,
-    () => {
+    puzzle,
+    { moves: attempts.length, playing },
+    (finishDay) => {
       // The change happens at the same clock time every day, so the next one names it too.
       const changeTime = formatClockTime(
         nextPuzzleChangeAt(new Date()),
         locale,
       );
-      toast.info(t("changedNotice", { time: changeTime }));
+      if (finishDay === null) {
+        toast.info(t("changedNotice", { time: changeTime }));
+        return;
+      }
+      toast.info(t("changedNoticeResumable", { time: changeTime }), {
+        action: {
+          label: t("finishPrevious"),
+          onClick: () => globalThis.location.assign(`?day=${finishDay}`),
+        },
+        duration: PUZZLE_DAY_CONFIG.finishOfferDurationMs,
+      });
     },
   );
 
+  // A game still going after its day ended: the change itself shows in the input bar.
+  const pastItsDay = playing && day?.phase.kind === "changed";
   return (
     <p
       className="min-h-[1rem] px-4 pb-4 text-center text-xs text-muted-foreground"
       data-testid="puzzle-day-note"
     >
-      {day ? (
+      {pastItsDay ? t("unranked") : null}
+      {day && !pastItsDay ? (
         <PhaseText
           changeAt={day.changeAt}
           phase={playing ? { kind: "calm" } : day.phase}

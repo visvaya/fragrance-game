@@ -5,11 +5,15 @@ import {
   formatCountdown,
   msUntilPhaseChange,
   nextPuzzleChangeAt,
+  choosePuzzleDay,
+  finishableDay,
   parsePlayedPuzzle,
-  puzzleChangedMidGame,
+  previousUtcDay,
   puzzleDayPhase,
   puzzleEndsAt,
   PUZZLE_DAY_CONFIG,
+  resumableDay,
+  unfinishedPreviousPuzzle,
 } from "@/lib/game/puzzle-day";
 
 const MIDNIGHT = Date.parse("2026-11-30T00:00:00.000Z");
@@ -107,33 +111,113 @@ describe("formatClockTime", () => {
   });
 });
 
+describe("previousUtcDay and resumableDay", () => {
+  it("steps back one UTC day across a month and a year", () => {
+    expect(previousUtcDay("2026-12-01")).toBe("2026-11-30");
+    expect(previousUtcDay("2027-01-01")).toBe("2026-12-31");
+  });
+
+  it("accepts only yesterday as a day to finish", () => {
+    expect(resumableDay("2026-11-29", "2026-11-30")).toBe("2026-11-29");
+    expect(resumableDay("2026-11-28", "2026-11-30")).toBeNull();
+    expect(resumableDay("2026-11-30", "2026-11-30")).toBeNull();
+    expect(resumableDay(["2026-11-29"], "2026-11-30")).toBeNull();
+    expect(resumableDay(undefined, "2026-11-30")).toBeNull();
+  });
+});
+
+const PLAYED = { challengeId: "c-1", date: "2026-11-29", inProgress: true };
+
 describe("parsePlayedPuzzle", () => {
   it("reads a stored puzzle", () => {
-    expect(
-      parsePlayedPuzzle('{"challengeId":"c-1","inProgress":true}'),
-    ).toEqual({ challengeId: "c-1", inProgress: true });
+    expect(parsePlayedPuzzle(JSON.stringify(PLAYED))).toEqual(PLAYED);
   });
 
   it("ignores missing, broken and foreign values", () => {
     expect(parsePlayedPuzzle(null)).toBeNull();
     expect(parsePlayedPuzzle("{")).toBeNull();
     expect(parsePlayedPuzzle("null")).toBeNull();
-    expect(parsePlayedPuzzle('{"challengeId":1,"inProgress":true}')).toBeNull();
-    expect(parsePlayedPuzzle('{"challengeId":"c-1"}')).toBeNull();
+    expect(
+      parsePlayedPuzzle(JSON.stringify({ ...PLAYED, challengeId: 1 })),
+    ).toBeNull();
+    expect(
+      parsePlayedPuzzle(JSON.stringify({ ...PLAYED, date: 29 })),
+    ).toBeNull();
+  });
+
+  it("reads a record written before the day was stored", () => {
+    expect(
+      parsePlayedPuzzle('{"challengeId":"c-1","inProgress":true}'),
+    ).toEqual({ challengeId: "c-1", inProgress: true });
   });
 });
 
-describe("puzzleChangedMidGame", () => {
-  it("is true only for an unfinished game of another puzzle", () => {
+describe("unfinishedPreviousPuzzle", () => {
+  it("returns an unfinished game of another puzzle", () => {
+    expect(unfinishedPreviousPuzzle(PLAYED, "c-2")).toEqual(PLAYED);
+  });
+
+  it("ignores a finished game, the same puzzle and nothing stored", () => {
     expect(
-      puzzleChangedMidGame({ challengeId: "c-1", inProgress: true }, "c-2"),
-    ).toBe(true);
+      unfinishedPreviousPuzzle({ ...PLAYED, inProgress: false }, "c-2"),
+    ).toBeNull();
+    expect(unfinishedPreviousPuzzle(PLAYED, "c-1")).toBeNull();
+    expect(unfinishedPreviousPuzzle(null, "c-2")).toBeNull();
+  });
+});
+
+describe("finishableDay", () => {
+  it("offers only the day right before the puzzle on screen", () => {
+    expect(finishableDay(PLAYED, "2026-11-30")).toBe("2026-11-29");
+    expect(finishableDay(PLAYED, "2026-12-01")).toBeNull();
     expect(
-      puzzleChangedMidGame({ challengeId: "c-1", inProgress: false }, "c-2"),
-    ).toBe(false);
-    expect(
-      puzzleChangedMidGame({ challengeId: "c-2", inProgress: true }, "c-2"),
-    ).toBe(false);
-    expect(puzzleChangedMidGame(null, "c-2")).toBe(false);
+      finishableDay({ challengeId: "c-1", inProgress: true }, "2026-11-30"),
+    ).toBeNull();
+  });
+});
+
+describe("choosePuzzleDay", () => {
+  const TODAY = "2026-11-30";
+  const reads = (unfinished: boolean, hasPuzzle = true) => {
+    const checked: string[] = [];
+    return {
+      checked,
+      reads: {
+        challengeIdFor: async (day: string) => {
+          await Promise.resolve();
+          return hasPuzzle ? `id-${day}` : null;
+        },
+        hasUnfinishedSession: async (id: string) => {
+          await Promise.resolve();
+          checked.push(id);
+          return unfinished;
+        },
+      },
+    };
+  };
+
+  it("opens yesterday when the player left that game unfinished", async () => {
+    const { checked, reads: r } = reads(true);
+    await expect(choosePuzzleDay("2026-11-29", TODAY, r)).resolves.toBe(
+      "2026-11-29",
+    );
+    expect(checked).toEqual(["id-2026-11-29"]);
+  });
+
+  it("shows today without an unfinished game or a puzzle for yesterday", async () => {
+    await expect(
+      choosePuzzleDay("2026-11-29", TODAY, reads(false).reads),
+    ).resolves.toBe(TODAY);
+    await expect(
+      choosePuzzleDay("2026-11-29", TODAY, reads(true, false).reads),
+    ).resolves.toBe(TODAY);
+  });
+
+  it("never reads a session for other days", async () => {
+    const { checked, reads: r } = reads(true);
+    for (const requested of [undefined, "2026-11-28", TODAY, ["2026-11-29"]]) {
+      await expect(choosePuzzleDay(requested, TODAY, r)).resolves.toBe(TODAY);
+    }
+    expect(checked).toEqual([]);
   });
 });

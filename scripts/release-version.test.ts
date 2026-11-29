@@ -155,6 +155,22 @@ describe("versionProblems", () => {
     expect(check([entry("0.9.1", []), entry("0.9.1", []), ...baseChangelog])).toMatch(/must be the base's list/);
     expect(check([entry("0.9.2", []), ...baseChangelog])).toMatch(/must be the base's list/);
   });
+
+  it("accepts corrected wording of published notes but not a changed number of notes", () => {
+    const published = [entry("0.9.0", [note])];
+    const check = (headChangelog: ChangelogEntry[]) =>
+      versionProblems({
+        baseChangelog: published,
+        basePackage: base,
+        changedPaths: ["app/page.tsx"],
+        headChangelog,
+        headPackage: pkg("0.9.1"),
+        title: "fix(ui): x",
+      });
+    const corrected = { en: note.en, pl: `${note.pl} (poprawione)` };
+    expect(check([entry("0.9.1", []), entry("0.9.0", [corrected])])).toBeUndefined();
+    expect(check([entry("0.9.1", []), entry("0.9.0", [])])).toMatch(/must be the base's list/);
+  });
 });
 
 describe("nextChangelog", () => {
@@ -174,6 +190,23 @@ describe("nextChangelog", () => {
   it("drops the branch's own entry when the version goes back to the base one", () => {
     const own = [{ date: "2026-11-20", notes: [], version: "0.9.1" }, ...published];
     expect(move(own, "0.9.0")).toEqual(published);
+  });
+
+  it("keeps the branch's corrected wording of a published entry", () => {
+    const base: ChangelogEntry[] = [{ date: "2026-11-23", notes: [note], version: "0.9.1" }, ...published];
+    const corrected = { en: note.en, pl: `${note.pl} (poprawione)` };
+    const head: ChangelogEntry[] = [{ date: "2026-11-23", notes: [corrected], version: "0.9.1" }, ...published];
+    expect(move(head, "0.9.2", base)).toEqual([{ date: "2026-11-24", notes: [], version: "0.9.2" }, ...head]);
+  });
+
+  it("does not take a same-day draft for the published entry of the same version", () => {
+    const main: ChangelogEntry = { date: "2026-11-24", notes: [note], version: "0.9.1" };
+    const draft: ChangelogEntry = { date: "2026-11-24", notes: [{ en: "Draft", pl: "Szkic" }], version: "0.9.1" };
+    expect(move([draft, main, ...published], "0.10.0", [main, ...published])).toEqual([
+      { date: "2026-11-24", notes: draft.notes, version: "0.10.0" },
+      main,
+      ...published,
+    ]);
   });
 
   it("leaves the published entries alone when nothing moves", () => {

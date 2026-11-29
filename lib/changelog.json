@@ -3,8 +3,18 @@
     "date": "2026-11-29",
     "notes": [
       {
+        "en": "If the daily puzzle changes while you are in the middle of a game, you can still finish yesterday's puzzle. That game does not count for the ranking.",
+        "pl": "Jeśli zagadka dnia zmieni się w trakcie twojej gry, możesz jeszcze dokończyć wczorajszą. Ta gra nie liczy się do rankingu."
+      }
+    ],
+    "version": "0.12.0"
+  },
+  {
+    "date": "2026-11-29",
+    "notes": [
+      {
         "en": "The game now shows when the next puzzle arrives in your time, counts down the last 15 minutes and tells you when the puzzle has changed while you were playing.",
-        "pl": "Gra pokazuje, o której Twojego czasu pojawi się nowa zagadka, odlicza ostatnie 15 minut i informuje, gdy zagadka zmieniła się w trakcie gry."
+        "pl": "Gra pokazuje, o której twojego czasu pojawi się nowa zagadka, odlicza ostatnie 15 minut i informuje, gdy zagadka zmieniła się w trakcie gry."
       }
     ],
     "version": "0.11.0"
