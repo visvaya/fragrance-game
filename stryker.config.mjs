@@ -17,6 +17,9 @@ const config = {
   mutate: [
     "lib/game/scoring.ts",
     "lib/game/clue-reveal.ts",
+    "lib/game/guess-feedback.ts",
+    "lib/game/game-result.ts",
+    "lib/game/game-session-state.ts",
     "lib/auth/guest-ticket-token.ts",
   ],
   plugins: ["@stryker-mutator/vitest-runner"],
