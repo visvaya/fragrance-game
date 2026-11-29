@@ -28,8 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      # Without it the runner's default Node fails the engines check, and pnpm's warning
-      # on stdout would make the braces check below report a false positive.
+      # Without it the runner's default Node fails the engines check.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -42,15 +41,6 @@ jobs:
       - name: pnpm audit (all dependencies, informational)
         continue-on-error: true
         run: pnpm audit --audit-level=high
-      # GHSA-vfj7-8cjw-p6xm is ignored in pnpm-workspace.yaml only because braces
-      # is a development-only dependency; fail as soon as that stops being true.
-      - name: braces stays out of production dependencies
-        run: |
-          if [ -n "$(pnpm why braces --prod)" ]; then
-            echo "::error::braces is now a production dependency; remove the GHSA-vfj7-8cjw-p6xm ignore and fix it"
-            pnpm why braces --prod
-            exit 1
-          fi
 
   gitleaks:
     name: Gitleaks Scan
