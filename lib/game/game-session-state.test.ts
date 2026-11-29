@@ -298,6 +298,37 @@ describe("gameSessionReducer", () => {
     ]);
   });
 
+  it("lazySessionStarted: keeps the board when the session had no earlier moves", () => {
+    const before = gameSessionReducer(playing(), {
+      guess: GUESS,
+      result: guessResult(),
+      type: "guessResolved",
+    });
+    const state = gameSessionReducer(before, {
+      session: { imageUrl: null, nonce: "n", priorGuesses: [], sessionId: "s" },
+      type: "lazySessionStarted",
+    });
+
+    expect(state.attempts).toEqual(before.attempts);
+  });
+
+  it("guessResolved: records a guess whose perfume details are missing", () => {
+    const { guessedPerfumeDetails: _details, ...withoutDetails } =
+      guessResult();
+    const state = gameSessionReducer(playing(), {
+      guess: GUESS,
+      result: withoutDetails,
+      type: "guessResolved",
+    });
+
+    expect(state.attempts.at(-1)).toMatchObject({
+      concentration: undefined,
+      gender: undefined,
+      guess: GUESS.perfumeName,
+      year: undefined,
+    });
+  });
+
   it("lazySessionStarted: keeps the image when the session has none", () => {
     const state = gameSessionReducer(playing({ imageUrl: "/before.jpg" }), {
       session: { imageUrl: null, nonce: "n", sessionId: "s" },

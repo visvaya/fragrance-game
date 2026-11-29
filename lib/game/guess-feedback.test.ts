@@ -35,6 +35,23 @@ describe("cleanNote", () => {
     expect(cleanNote("Rose Otto,")).toBe("rose");
   });
 
+  it.each([
+    ["Oakmoss Scenttrek", "oakmoss"],
+    ["Iris Orpur", "iris"],
+    ["Oakmoss Concrete", "oakmoss"],
+    ["Peach Nectar", "peach"],
+    ["Ambergris Material", "ambergris"],
+    ["Benzoin Resinoid", "benzoin"],
+    ["Rose Oxide", "rose"],
+  ])("drops the qualifier in %j", (note, expected) => {
+    expect(cleanNote(note)).toBe(expected);
+  });
+
+  it("collapses inner spaces and keeps a hyphen inside the name", () => {
+    expect(cleanNote("Rose   de    Mai")).toBe("rose de mai");
+    expect(cleanNote("Ylang-Ylang")).toBe("ylang-ylang");
+  });
+
   it("keeps a qualifier that is part of a longer word", () => {
     expect(cleanNote("Ottoman Spice")).toBe("ottoman spice");
   });
@@ -87,6 +104,11 @@ describe("calculatePerfumerMatch", () => {
   it("is partial when some perfumers are shared", () => {
     expect(calculatePerfumerMatch(["A"], ["A", "B"])).toBe("partial");
     expect(calculatePerfumerMatch(["A", "C"], ["A"])).toBe("partial");
+  });
+
+  it("ignores empty perfumer entries", () => {
+    expect(calculatePerfumerMatch(["Polge", ""], ["Polge"])).toBe("full");
+    expect(calculatePerfumerMatch([""], [null])).toBe("none");
   });
 
   it("is none without a shared perfumer or without data", () => {
