@@ -10,6 +10,7 @@ import { GameFooter } from "@/components/game/game-footer";
 import { GameHeader } from "@/components/game/game-header";
 import { GameInput } from "@/components/game/game-input";
 import { GameProvider } from "@/components/game/game-provider";
+import { PuzzleDayNote } from "@/components/game/puzzle-day-status";
 
 // Challenge data is served from Next.js cache (updated daily via revalidate tag).
 // Player session (initialSession) is dynamic per-request – no ISR compatible.
@@ -75,6 +76,7 @@ export default async function Home({
           <div className="flex w-full flex-1 flex-col items-center px-0 pb-6">
             <GameBoard />
           </div>
+          <PuzzleDayNote challengeId={initialChallenge?.id ?? null} />
           <GameInput />
         </main>
         <GameFooter />

@@ -84,6 +84,13 @@
     "answerWas": "The answer was...",
     "by": "by"
   },
+  "PuzzleDay": {
+    "next": "New puzzle every day at {time}",
+    "countdown": "New puzzle in {time}",
+    "changed": "A new puzzle is ready.",
+    "show": "Show it",
+    "changedNotice": "This is a new daily puzzle. The previous one ended at {time}."
+  },
   "WhatsNewModal": {
     "title": "What's new",
     "description": "The latest changes to the game, newest first.",

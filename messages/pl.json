@@ -84,6 +84,13 @@
     "answerWas": "Odpowiedź to...",
     "by": "Marka:"
   },
+  "PuzzleDay": {
+    "next": "Nowa zagadka codziennie o {time}",
+    "countdown": "Nowa zagadka za {time}",
+    "changed": "Nowa zagadka już czeka.",
+    "show": "Pokaż",
+    "changedNotice": "To nowa zagadka dnia. Poprzednia skończyła się o {time}."
+  },
   "WhatsNewModal": {
     "title": "Co nowego",
     "description": "Najnowsze zmiany w grze, od najnowszych.",

@@ -20,6 +20,7 @@ import { cn, normalizeText } from "@/lib/utils";
 
 import { useGameState, useGameActions, useUIPreferences } from "./contexts";
 import { HighlightedText } from "./highlighted-text";
+import { PuzzleDayAlert } from "./puzzle-day-status";
 import { GameInputSkeleton } from "./skeletons";
 import { SkipAttemptButton } from "./skip-attempt-button";
 import { UnplayableInputBar } from "./unplayable-input-bar";
@@ -670,6 +671,8 @@ export function GameInput() {
               {t("connectingHint")}
             </p>
           ) : null}
+
+          <PuzzleDayAlert />
 
           {/* Status bar */}
           <div className="relative mt-2" ref={statusBarContainerReference}>

@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-11-29",
+    "notes": [
+      {
+        "en": "The game now shows when the next puzzle arrives in your time, counts down the last 15 minutes and tells you when the puzzle has changed while you were playing.",
+        "pl": "Gra pokazuje, o której Twojego czasu pojawi się nowa zagadka, odlicza ostatnie 15 minut i informuje, gdy zagadka zmieniła się w trakcie gry."
+      }
+    ],
+    "version": "0.11.0"
+  },
+  {
     "date": "2026-11-28",
     "notes": [],
     "version": "0.10.21"
