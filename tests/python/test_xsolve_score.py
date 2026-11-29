@@ -1,91 +1,111 @@
-import os
-import sys
-from unittest.mock import MagicMock, patch
+import math
+from typing import Any
 
 import pandas as pd
 import pytest
 
-# Mock environment
-os.environ["SUPABASE_URL"] = "http://mock"
-os.environ["SUPABASE_SERVICE_ROLE_KEY"] = "mock"
+from scripts.catalogue.xsolve import xsolve_scores
 
-# Mock Supabase before importing
-with patch("supabase.create_client") as mock_create:
-    mock_create.return_value = MagicMock()
-    sys.path.append(os.path.join(os.path.dirname(__file__), "../../scripts"))
-    from etl import EtlPipeline
-
-
-@pytest.fixture
-def etl() -> EtlPipeline:
-    pipeline = EtlPipeline("dummy.csv")
-    # Mock a dataframe with minimal columns
-    data = {
-        "Brand": ["A", "B", "A", "C"],
-        "Name": ["P1", "P2", "P3", "P4"],
-        "Concentration": ["EDP", "EDT", "EDP", "Parfum"],
-        "Release Year": [2020, 2021, 2020, 2022],
-        "Rating Count": [1000, 50, 500, 10],  # Eligible from 400 ratings
-        "Gender": ["Unisex", "Male", "Female", "Unisex"],
-        "Top Notes": ["Bergamot, Lemon", "Orange", "Rose", "Lemon"],
-        "Middle Notes": ["Rose", "Cedar", "Jasmine", "Rose"],
-        "Base Notes": ["Musk", "Amber", "Musk", "Musk"],
-        "Main Accords": ["", "", "", ""],
-        "URL": ["http://x", "http://x", "http://x", "http://x"],
-        "Is Uncertain": [False, False, False, False],
-        "Is Linear": [False, False, False, False],
-    }
-    pipeline.df = pd.DataFrame(data)
-    # Basic cleaning that calculate_xsolve_score expects
-    pipeline.df["fingerprint_strict"] = "fp"
-    pipeline.df["fingerprint_loose"] = "fp"
-    return pipeline
+COLUMNS = [
+    "Name",
+    "Rating Count",
+    "Gender",
+    "Top Notes",
+    "Middle Notes",
+    "Base Notes",
+    "Main Accords",
+]
 
 
-def frame(pipeline: EtlPipeline) -> pd.DataFrame:
-    assert pipeline.df is not None
-    return pipeline.df
+def catalogue(rows: list[tuple[Any, ...]]) -> pd.DataFrame:
+    return pd.DataFrame(rows, columns=COLUMNS).set_index("Name", drop=False)
 
 
-def test_xsolve_scoring_components(etl: EtlPipeline) -> None:
-    # Only 2 of the 4 perfumes are eligible: the real threshold stays, with a warning
-    with patch("logging.Logger.warning"):
-        etl.calculate_xsolve_score()
+# Genders, a perfume with only main accords (P6), one without a gender (P8), note qualifiers and
+# spellings, and perfumes on both sides of the 400-rating threshold (P6 at 400, P9 at 399).
+SOURCE = catalogue(
+    [
+        ("P1", 1000, "Unisex", "Bergamot, Lemon", "Rose", "Musk", ""),
+        ("P2", 50, "Male", "Orange", "Cedar", "Amber", ""),
+        ("P3", 500, "Female", "Rose Absolute", "Jasmine", "Musk", ""),
+        ("P4", 10, "Unisex", "Lemon", "Rose", "Musk", ""),
+        ("P5", 2400, "Male", "Lavender", "Geranium, Sage", "Tonka Bean, Vetiver", ""),
+        ("P6", 400, "Male", None, None, None, "Citrus, Woody"),
+        ("P7", 7000, "Female", "Pear", "Iris (Orris)", "Patchouli, Musk", ""),
+        ("P8", 650, None, "Saffron", "Oud", "Ambergris", ""),
+        ("P9", 399, "Female", "Waterlily", "Rose", "Musk", ""),
+        ("P10", 900, "Unisex", "Pink Pepper", "Rose", "Leather, Musk", ""),
+    ]
+)
 
-    assert "xsolve_score" in frame(etl).columns
-
-    # High population/rating should have LOWER obscurity score (more popular)
-    # P1 (1000) vs P3 (500), both eligible
-    p1_score = frame(etl)[frame(etl)["Name"] == "P1"]["obscurity_raw"].iloc[0]
-    p3_score = frame(etl)[frame(etl)["Name"] == "P3"]["obscurity_raw"].iloc[0]
-    assert p1_score < p3_score
-    assert pd.isna(frame(etl)[frame(etl)["Name"] == "P4"]["obscurity_raw"].iloc[0])
-
-    # Note count factor
-    # P1 has 4 unique notes (Bergamot, Lemon, Rose, Musk)
-    # Check if notes were extracted correctly
-    p1_notes = frame(etl)[frame(etl)["Name"] == "P1"]["notes_list"].iloc[0]
-    assert "Bergamot" in p1_notes
-    assert len(p1_notes) >= 4
-
-
-def test_note_extraction_robustness(etl: EtlPipeline) -> None:
-    # Test fallback to Main Accords if pyramid is empty
-    frame(etl).loc[0, "Top Notes"] = None
-    frame(etl).loc[0, "Middle Notes"] = None
-    frame(etl).loc[0, "Base Notes"] = None
-    frame(etl).loc[0, "Main Accords"] = "Citrus, Woody"
-
-    etl.calculate_xsolve_score()
-
-    p1_notes = frame(etl).iloc[0]["notes_list"]
-    assert "Citrus" in p1_notes
-    assert "Woody" in p1_notes
+# Computed by the import's earlier implementation (a method on the whole pipeline frame) before
+# it moved into this module; the move must not change a single score.
+EXPECTED = {
+    "P1": 0.5098228373884928,
+    "P3": 0.6702820942039521,
+    "P5": 0.49674358280480485,
+    "P6": 0.6699393055048466,
+    "P7": 0.42905484207377087,
+    "P8": 0.5220321039620277,
+    "P10": 0.665735894975465,
+}
 
 
-def test_perfume_below_the_rating_threshold_gets_no_score(etl: EtlPipeline) -> None:
-    etl.calculate_xsolve_score()
+def test_scores_match_the_earlier_implementation() -> None:
+    scores = xsolve_scores(SOURCE)
 
-    scores = frame(etl).set_index("Name")["xsolve_score"]
-    assert scores[["P1", "P3"]].notna().all()
-    assert scores[["P2", "P4"]].isna().all()
+    assert scores.index.equals(SOURCE.index)
+    for name, expected in EXPECTED.items():
+        assert scores[name] == pytest.approx(expected, rel=1e-12), name
+
+
+def test_perfumes_below_the_rating_threshold_get_no_score() -> None:
+    scores = xsolve_scores(SOURCE)
+
+    assert scores[["P2", "P4", "P9"]].isna().all()
+    assert scores.notna().sum() == len(EXPECTED)
+
+
+def test_fewer_ratings_make_a_perfume_harder() -> None:
+    # Same gender and pyramid: only the rating count differs.
+    scores = xsolve_scores(
+        catalogue(
+            [
+                ("Popular", 9000, "Male", "Lemon", "Rose", "Musk", ""),
+                ("Obscure", 450, "Male", "Lemon", "Rose", "Musk", ""),
+            ]
+        )
+    )
+
+    assert scores["Obscure"] > scores["Popular"]
+    assert 0.0 <= scores["Popular"] < scores["Obscure"] <= 1.0
+
+
+def test_main_accords_stand_in_for_a_missing_pyramid() -> None:
+    with_accords = catalogue(
+        [
+            ("A", 1000, "Male", "Lemon", "Rose", "Musk", ""),
+            ("B", 1000, "Male", None, None, None, "Citrus, Woody"),
+        ]
+    )
+    without_accords = with_accords.assign(**{"Main Accords": ["", ""]})
+
+    assert xsolve_scores(with_accords)["B"] > xsolve_scores(without_accords)["B"]
+
+
+def test_a_catalogue_without_notes_scores_on_ratings_and_gender_only() -> None:
+    # No note statistics exist, so note count and note rarity add nothing (the earlier
+    # implementation scored every perfume 1.0 here).
+    scores = xsolve_scores(
+        catalogue(
+            [
+                ("A", 1000, "Male", None, None, None, None),
+                ("B", 500, "Male", None, None, None, None),
+            ]
+        )
+    )
+
+    p99 = 1000 - 0.01 * 500  # 99th percentile of the scored rating counts
+    obscurity_b = 1.0 - math.log1p(500) / math.log1p(p99)
+    assert scores["A"] == pytest.approx(0.0 * 0.4 + 0.5 * 0.3)
+    assert scores["B"] == pytest.approx(obscurity_b * 0.4 + 1.0 * 0.3)

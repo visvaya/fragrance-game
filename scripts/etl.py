@@ -8,18 +8,20 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
-from catalogue.text import (
+from dotenv import load_dotenv
+from tqdm import tqdm
+
+from scripts.catalogue.text import (
     MISSING_CONCENTRATION,
+    extract_list,
+    normalize_text,
     repair_text,
     restore_broken_name,
     restore_variant,
     year_from_address,
 )
-from dotenv import load_dotenv
-from tqdm import tqdm
-
+from scripts.catalogue.xsolve import ELIGIBLE_MIN_RATINGS, xsolve_scores
 from supabase import Client, create_client
 
 # Setup Logging
@@ -33,20 +35,11 @@ logger = logging.getLogger(__name__)
 # Constants
 XSOLVE_MODEL_VERSION = 1
 BATCH_SIZE = 100
-ELIGIBLE_MIN_RATINGS = 400
 KEPT_FIELDS = ["Brand", "Name", "Concentration", "Release Year", "Rating Count"]
 LOOKUP_PAGE_SIZE = 1000  # PostgREST returns at most 1000 rows per request
 
 # Brands the source lists under a former name (exact names only; owner review 2026-11-26).
 BRAND_RENAMES = {"Hamidi": "Hamidi Oud & Perfumes"}
-
-# One spelling per note and perfumer: guess feedback compares them across perfumes (measured on
-# the 2026-11 catalogue; spellings that differ only in case are already equal there).
-ITEM_SPELLINGS = {
-    "Waterlily": "Water lily",
-    "Nathalie Lawson": "Nathalie Lorson",
-    "Nelly Hachem Ruiz": "Nelly Hachem-Ruiz",
-}
 
 
 # Load Environment Variables
@@ -96,16 +89,12 @@ def _catalogue_key(
     brand: Any, name: Any, concentration: Any, year: Any
 ) -> tuple[str, str, str, int]:
     """The upsert key (brand, name, concentration, year), compared the way the import matches it."""
-
-    def text(value: Any) -> str:
-        return re.sub(r"\s+", " ", value.lower().strip()) if isinstance(value, str) else ""
-
     # The import finds a concentration label by its slug too ("After-Shave Lotion" is the stored
     # "After Shave Lotion"), so labels compare by slug.
-    concentration_slug = re.sub(r"[^a-z0-9]+", "-", text(concentration)).strip("-")
+    concentration_slug = re.sub(r"[^a-z0-9]+", "-", normalize_text(concentration)).strip("-")
     return (
-        text(brand),
-        text(name),
+        normalize_text(brand),
+        normalize_text(name),
         "" if concentration_slug == MISSING_CONCENTRATION.lower() else concentration_slug,
         int(year) if year else 0,
     )
@@ -172,20 +161,13 @@ class EtlPipeline:
         self.catalog_version = ""
         self.duplicates: list[tuple[pd.Series[Any], pd.Series[Any]]] = []
 
-    def normalize_text(self, text: Any) -> str:
-        """Lowercase, strip, single internal spaces."""
-        if not isinstance(text, str):
-            return ""
-        text = text.lower().strip()
-        return re.sub(r"\s+", " ", text)
-
     def generate_fingerprint_strict(
         self, brand: str, name: str, concentration: str, year: Any
     ) -> str:
         """SHA256(norm(Brand)|norm(Name)|norm(Concentration)|Year)"""
-        norm_brand = self.normalize_text(brand)
-        norm_name = self.normalize_text(name)
-        norm_conc = self.normalize_text(concentration)
+        norm_brand = normalize_text(brand)
+        norm_name = normalize_text(name)
+        norm_conc = normalize_text(concentration)
 
         # Handle Year
         try:
@@ -198,14 +180,14 @@ class EtlPipeline:
 
     def generate_fingerprint_loose(self, brand: str, name: str) -> str:
         """SHA256(norm(Brand)|norm(Name))"""
-        norm_brand = self.normalize_text(brand)
-        norm_name = self.normalize_text(name)
+        norm_brand = normalize_text(brand)
+        norm_name = normalize_text(name)
         raw_str = f"{norm_brand}|{norm_name}"
         return hashlib.sha256(raw_str.encode("utf-8")).hexdigest()
 
     def slugify(self, text: str) -> str:
         """Simple slugify: lowercase, strip, replace non-alphanum with -"""
-        text = self.normalize_text(text)
+        text = normalize_text(text)
         text = re.sub(r"[^a-z0-9]+", "-", text)
         return text.strip("-")
 
@@ -298,232 +280,8 @@ class EtlPipeline:
             f"Current count: {len(self.df)}"
         )
 
-    def _clean_note(self, note_text: str) -> str:
-        """Clean individual note text removing marketing terms."""
-        if not note_text:
-            return ""
-        t = str(note_text).strip()
-
-        # 1. Remove Special Characters
-        t = re.sub(r"[™®]", "", t)
-
-        # 2. Remove Specific Prefixes
-        t = re.sub(r"\bLa Réunion\b", "", t, flags=re.IGNORECASE)
-
-        # 3. Remove marketing qualifiers / Suffixes
-        # List merging User findings + Standard noise
-        remove_words = [
-            # User defined
-            "absolute",
-            "scenttrek",
-            "orpur",
-            "co2",
-            "concrete",
-            "otto",
-            "nectar",
-            "material",
-            "resinoid",
-            "oxide",
-        ]
-
-        # Sort by length to ensure longer phrases match first
-        remove_words.sort(key=len, reverse=True)
-
-        # Compiled pattern
-        pattern = re.compile(
-            r"\b(" + "|".join(map(re.escape, remove_words)) + r")\b", re.IGNORECASE
-        )
-        t = pattern.sub("", t)
-
-        # Remove parentheses content
-        t = re.sub(r"\(.*?\)", "", t)
-
-        # Collapse spaces and remove punctuation
-        t = re.sub(r"\s+", " ", t).strip()
-        t = re.sub(r"[,\-]$", "", t).strip()
-        return t
-
-    def _extract_list_cleaned(self, text_blob: Any) -> list[str]:
-        """Extract lists from CSV string and clean each item."""
-        if pd.isna(text_blob) or text_blob == "":
-            return []
-        # Split by comma
-        items = [s.strip() for s in str(text_blob).split(",") if s.strip()]
-        # Clean each item using the robust cleaner, then use one spelling per note or person
-        cleaned = [ITEM_SPELLINGS.get(c, c) for c in (self._clean_note(i) for i in items)]
-        # Remove empty strings and duplicates while preserving order
-        final: list[str] = []
-        seen: set[str] = set()
-        for c in cleaned:
-            if c and c not in seen:
-                final.append(c)
-                seen.add(c)
-        return final
-
-    def calculate_xsolve_score(self) -> None:
-        logger.info("Calculating xSolve scores...")
-
-        # Helper for note cleaning
-
-        # Prepare columns required for stats
-        self.df["gender_norm"] = self.df["Gender"].apply(self.normalize_text)
-
-        # --- 0. Construct Full Note Pyramid for Stats ---
-        # User Rule: Use notes (Top/Mid/Base) for stats, not just Main Accords.
-        # Compute this for ALL perfumes first.
-
-        def get_all_notes(row: "pd.Series[Any]") -> list[str]:
-            # Combine Top, Middle, Base
-            all_n: list[str] = []
-            for col in ["Top Notes", "Middle Notes", "Base Notes"]:
-                val = row.get(col)
-                if pd.notnull(val):
-                    all_n.extend(self._extract_list_cleaned(val))
-            return all_n
-
-        logger.info("Extracting note pyramids...")
-        self.df["notes_list"] = self.df.apply(get_all_notes, axis=1)
-
-        # Fallback to Main Accords if pyramid is empty
-        mask_no_notes = self.df["notes_list"].apply(len) == 0
-        if mask_no_notes.any():
-            self.df.loc[mask_no_notes, "notes_list"] = (
-                self.df.loc[mask_no_notes, "Main Accords"]
-                .fillna("")
-                .astype(str)
-                .apply(lambda x: [self._clean_note(s) for s in x.split(",") if self._clean_note(s)])
-            )
-
-        self.df["note_count"] = self.df["notes_list"].apply(len)
-
-        # --- Base Population for Difficulty (Eligible Only) ---
-        # User Rule: "Obliczaj xSolve tylko dla eligible (Rating >= 400)"
-        eligible_mask = self.df["Rating Count"] >= ELIGIBLE_MIN_RATINGS
-
-        if eligible_mask.sum() < 50:
-            logger.warning(
-                f"Only {eligible_mask.sum()} eligible perfumes (>={ELIGIBLE_MIN_RATINGS} ratings)."
-            )
-
-        df_stats = self.df[eligible_mask]
-        logger.info(f"Eligible population for xSolve scoring: {len(df_stats)} perfumes")
-
-        # --- Component 1: Obscurity Bonus (Global Rarity) ---
-        # Log-scale rarity
-        p99_rating = max(np.percentile(df_stats["Rating Count"], 99), 1)  # Avoid div 0
-
-        # Calculate for ELIGIBLE rows only (others will be NULL)
-
-        # Initialize column with NaN
-        self.df["obscurity_raw"] = np.nan
-
-        # Apply score only to eligible rows
-        self.df.loc[eligible_mask, "obscurity_raw"] = 1.0 - (
-            np.log1p(np.minimum(self.df.loc[eligible_mask, "Rating Count"], p99_rating))
-            / np.log1p(p99_rating)
-        )
-
-        # --- Component 2: Gender Adjustment (Contextual Rarity) ---
-
-        # Calculate ranks based ONLY on eligible stats
-        # Create a mapping of {gender: list_of_ratings} to compute rank
-        # This is strictly approximation if we want to apply to ALL rows
-        # but using only eligible distribution.
-        # Simpler approach: Calculate rank percentile on ALL data but strictly?
-        # User said "okreslajmy on eligible".
-
-        # Let's compute p_ranks for the eligible set boundaries
-        # We can assign a percentile to each rating *as if* it was in the eligible distribution
-        # For simplicity/speed in MVP: We will stick to global rank for Gender adjustment
-        # (as gender distribution is roughly similar in head vs tail), OR:
-        # We calculate the percentile score of each perfume's rating against the Eligible
-        # distribution of that gender.
-
-        gender_ratings: dict[str, np.ndarray[Any, Any]] = {}
-        for g in ["Male", "Female", "Unisex"]:
-            g_norm = self.normalize_text(g)
-            # Get ratings of eligible perfumes for this gender
-            # Note: df_stats is the eligible subset
-            ratings = df_stats[df_stats["gender_norm"] == g_norm]["Rating Count"].to_numpy()
-            gender_ratings[g_norm] = np.sort(ratings)
-
-        def get_gender_rarity(row: "pd.Series[Any]") -> float:
-            g = row["gender_norm"]
-            r = row["Rating Count"]
-            if g not in gender_ratings or len(gender_ratings[g]) == 0:
-                return 0.5  # Default
-
-            # Find position of r in sorted eligible ratings
-            # If r is smaller than all eligible (e.g. 1 vote), it's index 0 -> rarity 1.0
-            # (very obscure)
-            # If r is larger than all, it's index len -> rarity 0.0 (very popular)
-            idx = np.searchsorted(gender_ratings[g], r)
-            n = len(gender_ratings[g])
-            pct = idx / n
-            return float(1.0 - pct)
-
-        self.df["gender_adj_raw"] = np.nan
-        self.df.loc[eligible_mask, "gender_adj_raw"] = self.df.loc[eligible_mask].apply(
-            get_gender_rarity, axis=1
-        )
-
-        # Note: Note Count is calculated for ALL, but we only score eligible
-        max_notes = self.df["note_count"].max()
-        if max_notes == 0:
-            max_notes = 1
-
-        self.df["note_count_factor_raw"] = np.nan
-        self.df.loc[eligible_mask, "note_count_factor_raw"] = np.log1p(
-            self.df.loc[eligible_mask, "note_count"]
-        ) / np.log1p(max_notes)
-
-        # --- Component 4: Note Rarity (Complexity) ---
-        # Calculated on ALL data (as requested)
-        all_notes = [note for sublist in self.df["notes_list"] for note in sublist]
-        total_occurrences = len(all_notes)
-        if total_occurrences > 0:
-            note_counts = pd.Series(all_notes).value_counts()
-            note_freqs = note_counts / total_occurrences
-
-            # Calculate average rarity
-            def get_avg_rarity(notes: list[str]) -> float:
-                if not notes:
-                    return 0.0
-                rarities = [1.0 - note_freqs.get(n, 0.0) for n in notes]
-                return float(np.mean(rarities))
-
-            # Calculate average rarity for ALL (metrics) but score only for ELIGIBLE
-            self.df["avg_note_rarity"] = self.df["notes_list"].apply(get_avg_rarity)
-
-            # Normalize against p95 of ALL data (owner rule: the whole dataset counts in this
-            # calculation)
-            p95_rarity = np.percentile(self.df["avg_note_rarity"], 95)
-
-            self.df["note_rarity_raw"] = np.nan
-            # Vectorized operation instead of apply with lambda
-            if p95_rarity > 0:
-                normalized_values = self.df.loc[eligible_mask, "avg_note_rarity"] / p95_rarity
-                self.df.loc[eligible_mask, "note_rarity_raw"] = normalized_values.clip(0, 1)
-            else:
-                self.df.loc[eligible_mask, "note_rarity_raw"] = 0.0
-        else:
-            self.df["note_rarity_raw"] = np.nan
-
-        # Weights
-        W_OBSCURITY = 0.40
-        W_GENDER = 0.30
-        W_COUNT = 0.15
-        W_RARITY = 0.15
-
-        def clamp(x: Any) -> float:
-            return max(0.0, min(1.0, float(x)))
-
-        # --- Set is_active ---
-        # Rule: Technical validity only (Name + Brand + URL exists)
-        # Eligibility for the game (verified, image, notes, score) is checked by the daily cron
-
-        # We need to ensure Name and Brand are not 'Unknown' or empty, and URL is present
-        # Normalize first to check for 'unknown'
+        # Technical validity only (name, brand and address present); the daily cron checks whether
+        # a perfume can be a puzzle (verified, image, notes, score).
         self.df["is_active"] = (
             (self.df["Name"].str.lower() != "unknown")
             & (self.df["Name"].str.strip() != "")
@@ -533,30 +291,15 @@ class EtlPipeline:
             & (self.df["URL"].str.strip() != "")
         )
 
-        self.df["xsolve_score"] = np.nan
-
-        # Calculate Final Score for ELIGIBLE rows
-        # Weighted Sum
-        score_series = (
-            self.df.loc[eligible_mask, "obscurity_raw"] * W_OBSCURITY
-            + self.df.loc[eligible_mask, "gender_adj_raw"] * W_GENDER
-            + self.df.loc[eligible_mask, "note_count_factor_raw"] * W_COUNT
-            + (
-                "note_rarity_raw" in self.df.columns
-                and self.df.loc[eligible_mask, "note_rarity_raw"]
-            )
-            * W_RARITY
-        )
-
-        # Normalize to 0-1 range if needed, but components are 0-1 already (mostly)
-        self.df.loc[eligible_mask, "xsolve_score"] = score_series.apply(clamp)
-
-        # Log check
-        logger.info(f"Calculated xSolve scores for {eligible_mask.sum()} eligible perfumes.")
+    def calculate_xsolve_score(self) -> None:
+        eligible = int((self.df["Rating Count"] >= ELIGIBLE_MIN_RATINGS).sum())
+        if eligible < 50:
+            logger.warning(f"Only {eligible} eligible perfumes (>={ELIGIBLE_MIN_RATINGS} ratings).")
+        self.df["xsolve_score"] = xsolve_scores(self.df)
         logger.info(
-            f"Mean Score (Eligible): {self.df.loc[eligible_mask, 'xsolve_score'].mean():.4f}"
+            f"Calculated xSolve scores for {eligible} eligible perfumes, "
+            f"mean {self.df['xsolve_score'].mean():.4f}; {len(self.df) - eligible} set to NULL."
         )
-        logger.info(f"Non-eligible set to NULL: {(~eligible_mask).sum()} rows.")
 
     def _get_or_create_lookup(
         self, table: str, column: str, value: str, has_slug: bool = False
@@ -565,7 +308,7 @@ class EtlPipeline:
         if not value or str(value).lower() == "unknown":
             return None
 
-        norm_val = self.normalize_text(str(value))  # Ensure string
+        norm_val = normalize_text(str(value))  # Ensure string
         if not norm_val:
             return None
 
@@ -617,7 +360,7 @@ class EtlPipeline:
             ("manufacturers", "name"),
         ]:
             for row in _fetch_pages(table, f"id, {col}"):
-                self.db_cache[table][self.normalize_text(row[col])] = row["id"]
+                self.db_cache[table][normalize_text(row[col])] = row["id"]
 
     def _record_import(self) -> None:
         """Store the run and the duplicates that keep-first deduplication dropped."""
@@ -718,10 +461,10 @@ class EtlPipeline:
                 "release_year": int(row["Release Year"]) if row["Release Year"] > 0 else None,
                 "gender": row["Gender"] if row["Gender"] in ["Male", "Female", "Unisex"] else None,
                 # NEW SCHEMA COLUMNS (Cleaned Lists)
-                "top_notes": self._extract_list_cleaned(row["Top Notes"]),
-                "middle_notes": self._extract_list_cleaned(row["Middle Notes"]),
-                "base_notes": self._extract_list_cleaned(row["Base Notes"]),
-                "perfumers": self._extract_list_cleaned(row["Perfumers"]),
+                "top_notes": extract_list(row["Top Notes"]),
+                "middle_notes": extract_list(row["Middle Notes"]),
+                "base_notes": extract_list(row["Base Notes"]),
+                "perfumers": extract_list(row["Perfumers"]),
                 # EXCLUDED BY USER REQUEST:
                 # 'image_url': row['Image URL'],
                 # 'rating_count': row['Rating Count'],
@@ -748,7 +491,7 @@ class EtlPipeline:
                 # CRITICAL: Must include concentration for uniqueness (same brand/name/year with
                 # different concentrations)
                 "source_record_slug": "-".join(
-                    self.normalize_text(value)
+                    normalize_text(value)
                     for value in (
                         row["Brand"],
                         row["Name"],

@@ -190,3 +190,45 @@ def restore_variant(name: str, concentration: str, year: int, url: Any) -> tuple
     if joins_concentration:
         return name, f"{concentration} {variant}"
     return f"{name} {variant}", concentration
+
+
+def normalize_text(text: Any) -> str:
+    """Lowercase, strip, single internal spaces; anything that is not a string becomes empty."""
+    if not isinstance(text, str):
+        return ""
+    return re.sub(r"\s+", " ", text.lower().strip())
+
+
+# Marketing qualifiers the source appends to note names ("Bergamot Absolute", "Rose CO2").
+_NOTE_QUALIFIERS = re.compile(
+    r"\b(scenttrek|absolute|resinoid|material|concrete|nectar|orpur|oxide|otto|co2)\b",
+    re.IGNORECASE,
+)
+
+# One spelling per note and perfumer: guess feedback compares them across perfumes (measured on
+# the 2026-11 catalogue; spellings that differ only in case are already equal there).
+ITEM_SPELLINGS = {
+    "Waterlily": "Water lily",
+    "Nathalie Lawson": "Nathalie Lorson",
+    "Nelly Hachem Ruiz": "Nelly Hachem-Ruiz",
+}
+
+
+def clean_note(note_text: str) -> str:
+    """A note name without trademark signs, marketing qualifiers and parenthesised remarks."""
+    if not note_text:
+        return ""
+    t = re.sub(r"[™®]", "", str(note_text).strip())
+    t = re.sub(r"\bLa Réunion\b", "", t, flags=re.IGNORECASE)
+    t = _NOTE_QUALIFIERS.sub("", t)
+    t = re.sub(r"\(.*?\)", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return re.sub(r"[,\-]$", "", t).strip()
+
+
+def extract_list(text_blob: Any) -> list[str]:
+    """Items of a comma-separated source cell, cleaned, in one spelling, without repeats."""
+    if not isinstance(text_blob, str) or text_blob == "":
+        return []
+    items = (clean_note(s.strip()) for s in text_blob.split(",") if s.strip())
+    return list(dict.fromkeys(ITEM_SPELLINGS.get(c, c) for c in items if c))

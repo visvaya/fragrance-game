@@ -18,7 +18,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "../../scripts/assets"))
 
 # The scripts live outside a package, so they load after the path setup above.
 with patch("supabase.create_client", return_value=MagicMock()):
-    etl = importlib.import_module("etl")
+    etl = importlib.import_module("scripts.etl")
 generate_asset_list = importlib.import_module("generate_asset_list")
 process_game_assets = importlib.import_module("process_game_assets")
 

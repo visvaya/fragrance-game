@@ -17,6 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
   "import-linter==2.16",
+  "mutmut==3.8.1",
   "mypy==2.4.1",
   "pandas-stubs==3.1.0.261029",
   "pip-audit==2.10.1",
@@ -42,8 +43,10 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "S"]
 python_version = "3.12"
 strict = true
 files = ["scripts", "tests/python"]
-# The scripts are not a package: each directory is put on the import path as tests do.
-mypy_path = ["scripts", "scripts/assets"]
+# The ETL and its pure rules are imported by their full names (scripts.etl, scripts.catalogue.*),
+# as mutation testing names modules by file path; the image scripts import each other as top-level
+# modules, so their directory is on the path.
+mypy_path = ["scripts/assets"]
 explicit_package_bases = true
 
 # boto3 ships no type information; the scripts use it only to build an S3 client for R2.
@@ -51,12 +54,26 @@ explicit_package_bases = true
 module = ["boto3", "botocore.*"]
 ignore_missing_imports = true
 
+[tool.pytest.ini_options]
+# The repository root, so tests import the ETL as scripts.etl and scripts.catalogue.*.
+pythonpath = ["."]
+
 [tool.coverage.run]
 source = ["scripts"]
 
 [tool.coverage.report]
-# Ratchet: the measured coverage of scripts/ (2026-11-24: 85.63%; was 58.35% on 2026-11-19), raised with tests, never lowered.
-fail_under = 85
+# Ratchet: the measured coverage of scripts/ (2026-11-29: 88.23%; was 58.35% on 2026-11-19), raised with tests, never lowered.
+fail_under = 88
+
+[tool.mutmut]
+# Mutation tests of the pure import rules, run weekly in CI (.github/workflows/mutation.yml); mutmut
+# needs fork, so it does not run on Windows. Only the tests of these rules run against the mutants.
+source_paths = ["scripts/catalogue/"]
+also_copy = ["scripts/etl.py"]
+pytest_add_cli_args_test_selection = [
+  "tests/python/test_etl_utils.py",
+  "tests/python/test_xsolve_score.py",
+]
 
 [tool.vulture]
 # Dead code in the scripts and their tests, at vulture's default confidence (measured 2026-11-19:
@@ -114,6 +131,13 @@ forbidden_modules = [
   "http",
   "requests",
 ]
+
+[[tool.importlinter.contracts]]
+# The score is computed on a pandas frame; only I/O is forbidden (urllib as in the text rules).
+name = "Pure xSolve score performs no I/O"
+type = "forbidden"
+source_modules = ["catalogue.xsolve"]
+forbidden_modules = ["etl", "supabase", "dotenv", "tqdm", "http", "requests"]
 
 [tool.uv]
 package = false
