@@ -199,6 +199,16 @@ describe("nextChangelog", () => {
     expect(move(head, "0.9.2", base)).toEqual([{ date: "2026-11-24", notes: [], version: "0.9.2" }, ...head]);
   });
 
+  it("does not take a same-day draft for the published entry of the same version", () => {
+    const main: ChangelogEntry = { date: "2026-11-24", notes: [note], version: "0.9.1" };
+    const draft: ChangelogEntry = { date: "2026-11-24", notes: [{ en: "Draft", pl: "Szkic" }], version: "0.9.1" };
+    expect(move([draft, main, ...published], "0.10.0", [main, ...published])).toEqual([
+      { date: "2026-11-24", notes: draft.notes, version: "0.10.0" },
+      main,
+      ...published,
+    ]);
+  });
+
   it("leaves the published entries alone when nothing moves", () => {
     expect(move(published, "0.9.0")).toEqual(published);
   });

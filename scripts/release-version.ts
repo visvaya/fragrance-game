@@ -161,9 +161,28 @@ export function versionProblems(
 }
 
 /**
- * The change list for a pull request that moves the base version to `version`: the base's list (with the
- * branch's wording of its notes), with a new entry on top. The branch's own entry is the first one of its list that the base does not have, whatever
- * its version; the new entry keeps its notes. A new entry is technical (no notes) until someone writes them.
+ * Splits a branch's change list into its own entry and the published releases; see {@link nextChangelog}.
+ * @param head - Change list of the working tree, newest first.
+ * @param base - Change list of the base, newest first.
+ */
+function splitChangelog(
+  head: readonly ChangelogEntry[],
+  base: readonly ChangelogEntry[],
+): { own: ChangelogEntry | undefined; releases: readonly ChangelogEntry[] } {
+  const rest = head.slice(1);
+  if (head.length === base.length + 1 && sameReleases(rest, base)) return { own: head[0], releases: rest };
+  if (sameReleases(head, base)) return { own: undefined, releases: head };
+  const exact = (entry: ChangelogEntry) => base.some((published) => JSON.stringify(published) === JSON.stringify(entry));
+  return { own: head.find((entry) => !exact(entry)), releases: base };
+}
+
+/**
+ * The change list for a pull request that moves the base version to `version`: the base's list, with a new
+ * entry on top. The branch's own entry keeps its notes; a new entry is technical (no notes) until someone
+ * writes them. When the branch's list is the base's releases in the same order, with or without one own
+ * entry on top, the published entries keep the branch's wording, so a correction of their notes survives a
+ * bump. Any other list (an update from main that doubled or lost entries) falls back to an exact match: the
+ * own entry is the first one the base does not have, and the published entries are the base's.
  * @param head - Change list of the working tree, newest first.
  * @param base - Change list of the base, newest first.
  * @param move - The move to make.
@@ -175,11 +194,9 @@ export function nextChangelog(
   base: readonly ChangelogEntry[],
   move: { date: string; version: string },
 ): ChangelogEntry[] {
-  const own = head.find((entry) => !base.some((published) => sameRelease(published, entry)));
-  // Published entries keep the branch's wording, so a correction of their notes survives a bump.
-  const releases = base.map((published) => head.find((entry) => sameRelease(entry, published)) ?? published);
+  const { own, releases } = splitChangelog(head, base);
   return move.version === base[0]?.version
-    ? releases
+    ? [...releases]
     : [{ date: move.date, notes: own?.notes ?? [], version: move.version }, ...releases];
 }
 
