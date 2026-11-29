@@ -71,12 +71,13 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      # Scope and test selection: [tool.mutmut] in pyproject.toml. The surviving mutants go to the
-      # log; the summary counts are in the last step.
+      # Scope and test selection: [tool.mutmut] in pyproject.toml. The diff of every surviving
+      # mutant goes to the log; the summary counts are in the last step.
       - name: Run mutation tests
         run: |
           uv run mutmut run --max-children 4
-          uv run mutmut results
+          uv run mutmut results | sed -n 's/^ *\([^ :]*\): survived$/\1/p' > survivors.txt
+          while read -r mutant; do uv run mutmut show "$mutant"; done < survivors.txt
 
       - name: Summary
         if: always()
