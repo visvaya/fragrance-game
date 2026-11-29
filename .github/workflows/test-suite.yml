@@ -152,9 +152,9 @@ jobs:
         # The full chromium and a11y suites run nightly in e2e-nightly.yml.
         run: pnpm exec playwright test --project=smoke
       - name: Run Accessibility Checks
-        # The two axe scans of e2e/a11y/wcag.spec.ts that pass reliably; the login modal scan
-        # still runs only nightly.
-        run: pnpm exec playwright test --project=chromium --grep "accessibility violations" e2e/a11y/wcag.spec.ts
+        # All axe scans of e2e/a11y/wcag.spec.ts: home page, game page and the open login modal
+        # (the modal scan passed 12 nightly runs in a row without a retry before it joined).
+        run: pnpm exec playwright test --project=chromium e2e/a11y/wcag.spec.ts
       # Artifacts are public and not masked like logs: upload only what passed the secret scan.
       - name: Scan the artifact for secrets
         id: secret-scan
