@@ -41,14 +41,16 @@ function configuredSetting(): string {
   }
 }
 
-function main(): number {
-  const identities = [
+const currentIdentities = (): Identity[] =>
+  [
     { role: "author", variable: "GIT_AUTHOR_IDENT" },
     { role: "committer", variable: "GIT_COMMITTER_IDENT" },
   ].map(({ role, variable }) => ({ ident: git(["var", variable]).replace(/\s+\d+\s+[+-]\d{4}$/, ""), role }));
-  const problems = identityProblems(identities, ownerEmails(configuredSetting()));
-  for (const problem of problems) console.error(problem);
-  return problems.length > 0 ? 1 : 0;
-}
 
-if (isMainModule(import.meta.url, process.argv[1])) process.exitCode = main();
+if (isMainModule(import.meta.url, process.argv[1])) {
+  const problems = identityProblems(currentIdentities(), ownerEmails(configuredSetting()));
+  if (problems.length > 0) {
+    console.error(problems.join("\n"));
+    process.exitCode = 1;
+  }
+}
