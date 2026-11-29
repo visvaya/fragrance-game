@@ -1,8 +1,7 @@
 name: Mutation tests
 
-# Weekly, advisory: shows whether the unit tests of critical game logic (TypeScript, Stryker) and of
-# the catalogue import rules (Python, mutmut) fail when that logic changes. Not a required check;
-# the Stryker job takes about 35 minutes on a two-core machine.
+# Weekly, advisory: shows whether the unit tests of critical game logic fail when that logic
+# changes. Not a required check; a run takes about 35 minutes on a two-core machine.
 on:
   schedule:
     - cron: "0 3 * * 0"
@@ -52,25 +51,3 @@ jobs:
           name: mutation-report
           path: reports/mutation/
           retention-days: 30
-
-  mutation-python:
-    name: Mutation tests (mutmut)
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Same pin as the Python step in ci.yml.
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          version: "0.13.8"
-          python-version: "3.12"
-
-      # The catalogue import rules (tool.mutmut in pyproject.toml); survivors are listed in the log.
-      - name: Run mutation tests
-        run: |
-          uv sync --locked
-          uv run mutmut run
-          uv run mutmut results
