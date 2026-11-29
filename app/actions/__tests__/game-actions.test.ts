@@ -252,6 +252,16 @@ function createPublicViewChain(
   };
 }
 
+/** Image keys of all six steps of a perfume. */
+const STEP_ASSETS = {
+  image_key_step_1: "step1.jpg",
+  image_key_step_2: "step2.jpg",
+  image_key_step_3: "step3.jpg",
+  image_key_step_4: "step4.jpg",
+  image_key_step_5: "step5.jpg",
+  image_key_step_6: "step6.jpg",
+};
+
 describe("game-actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -728,102 +738,108 @@ describe("game-actions", () => {
     const mockUserId = "user-test-456";
 
     describe("new session creation", () => {
-      it("creates new game session for authenticated user", async () => {
-        const mockNonce = "test-nonce-123";
+      it.each([
+        [
+          "the first step's image",
+          STEP_ASSETS,
+          expect.stringContaining("step1.jpg"),
+        ],
+        ["the local placeholder without assets", undefined, "/placeholder.svg"],
+      ])(
+        "creates new game session for authenticated user with %s",
+        async (_label, perfumeAssets, imageUrl) => {
+          const mockNonce = "test-nonce-123";
 
-        const mockSupabaseClient = {
-          auth: {
-            getUser: vi.fn().mockResolvedValue({
-              data: { user: { id: mockUserId } },
-              error: null,
-            }),
-          },
-          from: vi.fn((table: string) => {
-            if (table === "game_sessions") {
-              return {
-                eq: vi.fn().mockReturnThis(),
-                insert: vi.fn().mockReturnThis(),
-                limit: vi.fn().mockReturnThis(),
-                maybeSingle: vi.fn().mockResolvedValue({ data: null }),
-                order: vi.fn().mockReturnThis(),
-                select: vi.fn().mockReturnThis(),
-                single: vi.fn().mockResolvedValue({
-                  data: {
-                    attempts_count: 0,
-                    challenge_id: mockChallengeId,
-                    id: "123e4567-e89b-12d3-a456-426614174000",
-                    last_nonce: mockNonce,
-                    player_id: mockUserId,
-                    start_time: new Date().toISOString(),
-                    status: "active",
-                  },
-                  error: null,
-                }),
-              };
-            } else if (table === "daily_challenges_public") {
-              return {
-                eq: vi.fn().mockReturnThis(),
-                select: vi.fn().mockReturnThis(),
-                single: vi.fn().mockResolvedValue({
-                  data: {
-                    grace_deadline_at_utc: "2026-02-13T00:00:00Z",
-                    mode: "daily",
-                  },
-                  error: null,
-                }),
-              };
-            }
-            return {};
-          }),
-        };
-
-        // Mock admin client for getImageUrlForStep
-        const mockAdminClient = createAdminClientMock({
-          dailyChallenges: {
-            challenge_date: "2026-02-12",
-            perfume_id: "f47ac10b-58cc-4372-a567-0e02b2c3d479",
-          },
-          perfumeAssets: {
-            image_key_step_1: "step1.jpg",
-            image_key_step_2: "step2.jpg",
-            image_key_step_3: "step3.jpg",
-            image_key_step_4: "step4.jpg",
-            image_key_step_5: "step5.jpg",
-            image_key_step_6: "step6.jpg",
-          },
-          perfumes: createMockPerfume(),
-        });
-
-        vi.mocked(createClient).mockResolvedValue(mockSupabaseClient as never);
-
-        vi.mocked(createAdminClient).mockReturnValue(
-          withGameWrites(
-            withPublicView(
-              mockAdminClient,
-              createPublicViewChain({
-                challenge_date: "2026-02-12",
-                grace_deadline_at_utc: "2026-02-13T00:00:00Z",
-                mode: "daily",
+          const mockSupabaseClient = {
+            auth: {
+              getUser: vi.fn().mockResolvedValue({
+                data: { user: { id: mockUserId } },
+                error: null,
               }),
-            ),
-            {
-              data: {
-                attempts_count: 0,
-                id: "123e4567-e89b-12d3-a456-426614174000",
-                last_nonce: mockNonce,
-                status: "active",
-              },
-              error: null,
             },
-          ) as never,
-        );
+            from: vi.fn((table: string) => {
+              if (table === "game_sessions") {
+                return {
+                  eq: vi.fn().mockReturnThis(),
+                  insert: vi.fn().mockReturnThis(),
+                  limit: vi.fn().mockReturnThis(),
+                  maybeSingle: vi.fn().mockResolvedValue({ data: null }),
+                  order: vi.fn().mockReturnThis(),
+                  select: vi.fn().mockReturnThis(),
+                  single: vi.fn().mockResolvedValue({
+                    data: {
+                      attempts_count: 0,
+                      challenge_id: mockChallengeId,
+                      id: "123e4567-e89b-12d3-a456-426614174000",
+                      last_nonce: mockNonce,
+                      player_id: mockUserId,
+                      start_time: new Date().toISOString(),
+                      status: "active",
+                    },
+                    error: null,
+                  }),
+                };
+              } else if (table === "daily_challenges_public") {
+                return {
+                  eq: vi.fn().mockReturnThis(),
+                  select: vi.fn().mockReturnThis(),
+                  single: vi.fn().mockResolvedValue({
+                    data: {
+                      grace_deadline_at_utc: "2026-02-13T00:00:00Z",
+                      mode: "daily",
+                    },
+                    error: null,
+                  }),
+                };
+              }
+              return {};
+            }),
+          };
 
-        const result = await startGame(mockChallengeId);
+          // Mock admin client for getImageUrlForStep
+          const mockAdminClient = createAdminClientMock({
+            dailyChallenges: {
+              challenge_date: "2026-02-12",
+              perfume_id: "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+            },
+            ...(perfumeAssets === undefined ? {} : { perfumeAssets }),
+            perfumes: createMockPerfume(),
+          });
 
-        expect(result).toHaveProperty("sessionId");
-        expect(result).toHaveProperty("nonce");
-        expect(result.guesses).toEqual([]);
-      });
+          vi.mocked(createClient).mockResolvedValue(
+            mockSupabaseClient as never,
+          );
+
+          vi.mocked(createAdminClient).mockReturnValue(
+            withGameWrites(
+              withPublicView(
+                mockAdminClient,
+                createPublicViewChain({
+                  challenge_date: "2026-02-12",
+                  grace_deadline_at_utc: "2026-02-13T00:00:00Z",
+                  mode: "daily",
+                }),
+              ),
+              {
+                data: {
+                  attempts_count: 0,
+                  id: "123e4567-e89b-12d3-a456-426614174000",
+                  last_nonce: mockNonce,
+                  status: "active",
+                },
+                error: null,
+              },
+            ) as never,
+          );
+
+          const result = await startGame(mockChallengeId);
+
+          expect(result).toHaveProperty("sessionId");
+          expect(result).toHaveProperty("nonce");
+          expect(result.guesses).toEqual([]);
+          expect(result.imageUrl).toEqual(imageUrl);
+        },
+      );
 
       it("throws error when user not authenticated", async () => {
         const mockSupabaseClient = {
@@ -974,14 +990,7 @@ describe("game-actions", () => {
               }
               case "perfume_assets": {
                 chain["single"] = vi.fn().mockResolvedValue({
-                  data: {
-                    image_key_step_1: "step1.jpg",
-                    image_key_step_2: "step2.jpg",
-                    image_key_step_3: "step3.jpg",
-                    image_key_step_4: "step4.jpg",
-                    image_key_step_5: "step5.jpg",
-                    image_key_step_6: "step6.jpg",
-                  },
+                  data: STEP_ASSETS,
                   error: null,
                 });
 
@@ -1078,14 +1087,7 @@ describe("game-actions", () => {
               }
               case "perfume_assets": {
                 chain["single"] = vi.fn().mockResolvedValue({
-                  data: {
-                    image_key_step_1: "step1.jpg",
-                    image_key_step_2: "step2.jpg",
-                    image_key_step_3: "step3.jpg",
-                    image_key_step_4: "step4.jpg",
-                    image_key_step_5: "step5.jpg",
-                    image_key_step_6: "step6.jpg",
-                  },
+                  data: STEP_ASSETS,
                   error: null,
                 });
 
@@ -1527,14 +1529,7 @@ describe("game-actions", () => {
               }
               case "perfume_assets": {
                 chain["single"] = vi.fn().mockResolvedValue({
-                  data: {
-                    image_key_step_1: "step1.jpg",
-                    image_key_step_2: "step2.jpg",
-                    image_key_step_3: "step3.jpg",
-                    image_key_step_4: "step4.jpg",
-                    image_key_step_5: "step5.jpg",
-                    image_key_step_6: "step6.jpg",
-                  },
+                  data: STEP_ASSETS,
                   error: null,
                 });
 
@@ -1703,14 +1698,7 @@ describe("game-actions", () => {
               }
               case "perfume_assets": {
                 chain["single"] = vi.fn().mockResolvedValue({
-                  data: {
-                    image_key_step_1: "step1.jpg",
-                    image_key_step_2: "step2.jpg",
-                    image_key_step_3: "step3.jpg",
-                    image_key_step_4: "step4.jpg",
-                    image_key_step_5: "step5.jpg",
-                    image_key_step_6: "step6.jpg",
-                  },
+                  data: STEP_ASSETS,
                   error: null,
                 });
 

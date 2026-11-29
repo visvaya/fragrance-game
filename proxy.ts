@@ -39,7 +39,7 @@ function buildContentSecurityPolicy(nonce: string): string {
     "worker-src 'self' blob:",
     "child-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' blob: data: https://*.r2.dev https://${assetsHost} https://placehold.co https://*.posthog.com`,
+    `img-src 'self' blob: data: https://*.r2.dev https://${assetsHost} https://*.posthog.com`,
     "connect-src 'self' https://*.supabase.co https://*.upstash.io https://*.posthog.com https://*.sentry.io https://sentry.io https://challenges.cloudflare.com",
     "font-src 'self' data:",
     "frame-src 'self' https://challenges.cloudflare.com https://vercel.live https://vercel.com",

@@ -2087,7 +2087,7 @@
       "rules": {
         "max-lines": [
           "error",
-          { "max": 1813, "skipBlankLines": true, "skipComments": true }
+          { "max": 1795, "skipBlankLines": true, "skipComments": true }
         ]
       }
     },
