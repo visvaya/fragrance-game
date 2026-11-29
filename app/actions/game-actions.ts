@@ -22,21 +22,22 @@ import {
   isChallengeAvailable,
   toUtcDateString,
 } from "@/lib/game/challenge-availability";
-import type { RevealedClues } from "@/lib/game/clue-reveal";
-import {
-  calculateFeedback,
-  type AttemptFeedback,
-} from "@/lib/game/guess-feedback";
+import { calculateFeedback } from "@/lib/game/guess-feedback";
 import {
   buildSessionClues,
   skipHistoryItem,
   toClueAnswer,
-  type GuessHistoryItem,
   type StoredGuess,
   UNKNOWN_VALUE,
   getArrayName,
   mapPerfumeDetails,
 } from "@/lib/game/guess-history";
+import type {
+  DailyChallenge,
+  SkipAttemptResult,
+  StartGameResponse,
+  SubmitGuessResult,
+} from "@/lib/game/move-results";
 import { gameResultValues } from "@/lib/game/game-result";
 import { challengeXsolve } from "@/lib/game/challenge-snapshot";
 import { calculateBaseScore, calculateFinalScore } from "@/lib/game/scoring";
@@ -57,60 +58,9 @@ import type { TablesUpdate } from "@/types/supabase";
 
 // --- Types ---
 
-export type DailyChallenge = {
-  challenge_date: string;
-  grace_deadline_at_utc: string;
-  id: string;
-  mode: string;
-  /** Level-1 clues computed on the server (no guesses yet). */
-  revealed: RevealedClues;
-  /** Difficulty score of the answer, used for the score multiplier. */
-  xsolve: number;
-};
-
-export type StartGameResponse = {
-  answerConcentration?: string | undefined;
-  answerName?: string | undefined;
-  graceDeadline: string;
-  guesses: GuessHistoryItem[];
-  imageUrl: string | null;
-  nonce: string;
-  revealed: RevealedClues;
-  sessionId: string;
-};
-
 type InitializeGameResponse = {
   challenge: DailyChallenge | null;
   session: StartGameResponse | null;
-};
-
-export type SubmitGuessResult = {
-  answerConcentration?: string | undefined;
-  answerName?: string | undefined;
-  feedback: AttemptFeedback;
-  finalScore?: number | undefined;
-  gameStatus: "active" | "won" | "lost";
-  guessedPerfumeDetails?: {
-    concentration: string;
-    gender: string;
-    year: number;
-  };
-  guessedPerfumers?: string[];
-  hasGuessedNotes: boolean;
-  imageUrl?: string | null;
-  message?: string;
-  newNonce: string;
-  result: "correct" | "incorrect";
-  revealed: RevealedClues;
-};
-
-export type SkipAttemptResult = {
-  answerConcentration?: string | undefined;
-  answerName?: string | undefined;
-  gameStatus: "active" | "won" | "lost";
-  imageUrl?: string | null;
-  newNonce: string;
-  revealed: RevealedClues;
 };
 
 // --- Helpers ---

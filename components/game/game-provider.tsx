@@ -12,16 +12,15 @@ import {
 
 import dynamic from "next/dynamic";
 
-import {
-  initializeGame,
-  startGame,
-  type DailyChallenge,
-  type StartGameResponse,
-} from "@/app/actions/game-actions";
+import { initializeGame, startGame } from "@/app/actions/game-actions";
 import { captureAnalyticsEvent } from "@/components/providers/posthog-provider";
 import { useRouter } from "@/i18n/routing";
 import { shouldReloadOnAuthChange } from "@/lib/auth/auth-change-reload";
 import type { TurnstileErrorKind } from "@/lib/auth/turnstile-error";
+import type {
+  DailyChallenge,
+  StartGameResponse,
+} from "@/lib/game/move-results";
 import { MAX_GUESSES } from "@/lib/constants";
 import {
   gameSessionReducer,
