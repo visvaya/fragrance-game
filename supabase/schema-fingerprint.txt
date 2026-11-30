@@ -8,6 +8,7 @@
 02 relation | daily_challenges kind=r owner=postgres rls=true force=false options=-
 02 relation | daily_challenges_challenge_number_seq kind=S owner=postgres rls=false force=false options=-
 02 relation | daily_challenges_public kind=v owner=postgres rls=false force=false options={security_invoker=true}
+02 relation | eligible_puzzle_perfumes kind=v owner=postgres rls=false force=false options={security_invoker=true}
 02 relation | game_results kind=r owner=postgres rls=true force=false options=-
 02 relation | game_sessions kind=r owner=postgres rls=true force=false options=-
 02 relation | import_conflicts kind=r owner=postgres rls=true force=false options=-
@@ -48,6 +49,10 @@
 03 column | daily_challenges_public.003 mode text
 03 column | daily_challenges_public.004 grace_deadline_at_utc timestamp with time zone
 03 column | daily_challenges_public.005 snapshot_metadata jsonb
+03 column | eligible_puzzle_perfumes.001 perfume_id uuid
+03 column | eligible_puzzle_perfumes.002 brand_id uuid
+03 column | eligible_puzzle_perfumes.003 xsolve_score double precision
+03 column | eligible_puzzle_perfumes.004 last_used date
 03 column | game_results.001 id uuid not null default gen_random_uuid()
 03 column | game_results.002 challenge_id uuid not null
 03 column | game_results.003 player_id uuid not null
@@ -303,9 +308,11 @@
 05 index | CREATE UNIQUE INDEX unique_perfume ON public.perfumes USING btree (brand_id, name, concentration_id, release_year) NULLS NOT DISTINCT
 05 index | CREATE UNIQUE INDEX user_sessions_pkey ON public.user_sessions USING btree (id)
 06 view | daily_challenges_public md5=467d5cf24cb97d9c69f655b0c24ee74f
+06 view | eligible_puzzle_perfumes md5=d0eb2a5bd0c8089a4c9dd6857cac091f
 06 view | perfume_autocomplete_cache md5=acac2d875f4b37206e958fb68ba08fcf
 06 view | perfumes_public md5=dc156a929c1480b3a78f9de912b6cbcb
 07 function | public.auto_create_player() returns trigger lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, auth"} owner=postgres rows=0 cost=100 leakproof=false args= md5=974900a0128a409524edbe0a8a46b3d8
+07 function | public.choose_daily_perfume(date,integer) returns TABLE(perfume_id uuid, xsolve_score double precision, unused_for_a_year bigint) lang=sql secdef=false vol=v strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=1000 cost=100 leakproof=false args=puzzle_date date, brand_gap_days integer DEFAULT 7 md5=e07d6a2f7f5ba0530ec9e6a4360fcb3f
 07 function | public.delete_auth_session(uuid) returns void lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args=session_id uuid md5=a4f37582e257754288395d448ead7a6a
 07 function | public.f_unaccent(text) returns text lang=sql secdef=true vol=i strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args=text md5=5755b3ccb0752ce5bde5a8d6dda00431
 07 function | public.generate_unique_slug() returns trigger lang=plpgsql secdef=false vol=v strict=false parallel=u config={search_path=public} owner=postgres rows=0 cost=100 leakproof=false args= md5=4b7ddbfc59e13183ff207d614dc3a69f
@@ -339,6 +346,7 @@
 09 policy | raw_import_rows "Enable service_role access" PERMISSIVE ALL to=service_role using=true check=true
 09 policy | user_sessions "Users can view own sessions" PERMISSIVE SELECT to=public using=(( SELECT auth.uid() AS uid) = user_id) check=-
 10 acl | function public.auto_create_player() service_role=EXECUTE
+10 acl | function public.choose_daily_perfume(date,integer) service_role=EXECUTE
 10 acl | function public.delete_auth_session(uuid) service_role=EXECUTE
 10 acl | function public.f_unaccent(text) service_role=EXECUTE
 10 acl | function public.generate_unique_slug() PUBLIC=EXECUTE
@@ -375,6 +383,7 @@
 10 acl | relation daily_challenges_challenge_number_seq authenticated=SELECT
 10 acl | relation daily_challenges_challenge_number_seq service_role=SELECT,UPDATE,USAGE
 10 acl | relation daily_challenges_public service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+10 acl | relation eligible_puzzle_perfumes service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation game_results authenticated=SELECT
 10 acl | relation game_results service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation game_sessions authenticated=SELECT
