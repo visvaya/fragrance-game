@@ -83,6 +83,9 @@ jobs:
         # Includes the a11y specs (e2e/a11y belongs to the chromium project). Visual snapshots stay
         # excluded: the Linux renderer differs from the Windows baselines.
         run: pnpm exec playwright test --project=chromium --project=player-path --grep-invert "visual"
+      - name: Check the skipped-test budget
+        # A skipped test proves nothing; the nightly suite has none (budget 0, scripts/check-skipped-tests.ts).
+        run: pnpm test:skip-budget 0 reports/playwright/results.json
       # Artifacts are public and not masked like logs: upload only what passed the secret scan.
       - name: Scan the artifact for secrets
         id: secret-scan
