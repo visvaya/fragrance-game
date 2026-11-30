@@ -25,8 +25,10 @@ export type AnswerPerfumeRow = {
   brands: { name: string } | null;
   gender: string | null;
   is_linear: boolean | null;
+  main_accords: string[] | null;
   middle_notes: string[] | null;
   name: string;
+  perfume_assets: { perfume_id: string } | null;
   perfumers: string[] | null;
   release_year: number | null;
   top_notes: string[] | null;
@@ -49,7 +51,7 @@ export async function fetchChallengeAnswer(
   const { data: perfume } = (await adminSupabase
     .from("perfumes")
     .select(
-      "name, release_year, gender, is_linear, top_notes, middle_notes, base_notes, perfumers, brands(name)",
+      "name, release_year, gender, is_linear, top_notes, middle_notes, base_notes, perfumers, brands(name), main_accords, perfume_assets(perfume_id)",
     )
     .eq("id", challenge.perfume_id)
     .limit(1)

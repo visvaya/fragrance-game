@@ -1,6 +1,16 @@
 [
   {
     "date": "2026-11-30",
+    "notes": [
+      {
+        "en": "Some puzzles will show the main accords of the perfume on test strips instead of a picture. Each attempt uncovers one more.",
+        "pl": "Niektóre zagadki zamiast obrazka pokażą na paskach testowych główne akordy perfum. Każda próba odkrywa kolejny."
+      }
+    ],
+    "version": "0.13.0"
+  },
+  {
+    "date": "2026-11-30",
     "notes": [],
     "version": "0.12.10"
   },

@@ -77,7 +77,10 @@ export type ClueSourceRow = {
   brands?: { name: string } | null;
   gender?: string | null;
   is_linear?: boolean | null;
+  main_accords?: string[] | null;
   middle_notes: string[] | null;
+  /** The picture's row; null when the perfume has no picture. */
+  perfume_assets?: { perfume_id: string } | null;
   perfumers: string[] | null;
   release_year: number | null;
   top_notes: string[] | null;
@@ -85,7 +88,9 @@ export type ClueSourceRow = {
 
 /** Maps an answer perfume row to the clue source, with "Unknown", 0 and empty-list fallbacks. */
 export function toClueAnswer(perfume: ClueSourceRow): ClueAnswer {
+  const accords = perfume.main_accords ?? [];
   return {
+    accords: perfume.perfume_assets || accords.length === 0 ? null : accords,
     brand: perfume.brands?.name ?? UNKNOWN_VALUE,
     gender: perfume.gender || UNKNOWN_VALUE,
     isLinear: perfume.is_linear ?? false,

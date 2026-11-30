@@ -13,6 +13,7 @@ import { RevealImageSquareSkeleton } from "@/components/game/skeletons";
 import { useScaleOnTap } from "@/hooks/use-scale-on-tap";
 import { cn } from "@/lib/utils";
 
+import { AccordStrips } from "./accord-strips";
 import { useGameState } from "./contexts";
 import { InfoPopover } from "./info-popover";
 
@@ -38,6 +39,36 @@ type ImageDisplayProperties = {
   onToggleZoom: () => void;
   pendingSource: string | null;
 };
+
+/** Corner marks of the clue frame. */
+function FrameCorners() {
+  return (
+    <>
+      <div className="pointer-events-none absolute top-2 left-2 size-4 border-t-2 border-l-2 border-foreground/20 dark:border-foreground" />
+      <div className="pointer-events-none absolute top-2 right-2 size-4 border-t-2 border-r-2 border-foreground/20 dark:border-foreground" />
+      <div className="pointer-events-none absolute bottom-2 left-2 size-4 border-b-2 border-l-2 border-foreground/20 dark:border-foreground" />
+      <div className="pointer-events-none absolute right-2 bottom-2 size-4 border-r-2 border-b-2 border-foreground/20 dark:border-foreground" />
+    </>
+  );
+}
+
+/** The clue frame of a puzzle without a picture: its accords as test strips. */
+function AccordDisplay({
+  accords,
+  imageSize,
+}: Readonly<{ accords: readonly (string | null)[]; imageSize: string }>) {
+  return (
+    <div
+      className={cn(
+        "relative aspect-square overflow-hidden rounded-md border border-border bg-muted",
+        imageSize,
+      )}
+    >
+      <AccordStrips accords={accords} />
+      <FrameCorners />
+    </div>
+  );
+}
 
 /**
  * Inner component handling zoom interaction and the crossfade between two image layers.
@@ -118,21 +149,22 @@ function ImageDisplay({
         />
       ) : null}
 
-      <div className="pointer-events-none absolute top-2 left-2 size-4 border-t-2 border-l-2 border-foreground/20 dark:border-foreground" />
-      <div className="pointer-events-none absolute top-2 right-2 size-4 border-t-2 border-r-2 border-foreground/20 dark:border-foreground" />
-      <div className="pointer-events-none absolute bottom-2 left-2 size-4 border-b-2 border-l-2 border-foreground/20 dark:border-foreground" />
-      <div className="pointer-events-none absolute right-2 bottom-2 size-4 border-r-2 border-b-2 border-foreground/20 dark:border-foreground" />
+      <FrameCorners />
     </div>
   );
 }
 
 /**
- * Displays the perfume image (visual evidence) with a progressive reveal system.
+ * Displays the perfume image (visual evidence) with a progressive reveal system, or the
+ * accords of a perfume without one.
  * Uses a crossfade technique: the incoming image loads invisibly behind the active one,
  * then both fade simultaneously – no blank-state flicker between stages.
  */
 export function RevealImage() {
-  const { dailyPerfume } = useGameState();
+  const {
+    clues: { accords },
+    dailyPerfume,
+  } = useGameState();
   const t = useTranslations("RevealImage");
   const { handlePointerDown: handleIconTap, scaled: iconScaled } =
     useScaleOnTap();
@@ -210,9 +242,9 @@ export function RevealImage() {
             <h2 className="font-[family-name:var(--font-playfair)] text-lg tracking-wide whitespace-nowrap text-foreground lowercase">
               <InfoPopover
                 className="max-w-full min-w-0"
-                content={t("titleTooltip")}
+                content={t(accords ? "accordsTooltip" : "titleTooltip")}
               >
-                {t("visualEvidence")}
+                {t(accords ? "accordsTitle" : "visualEvidence")}
               </InfoPopover>
             </h2>
           </ScrollableRow>
@@ -231,6 +263,8 @@ export function RevealImage() {
         {/* Image area – skeleton or real */}
         {isSkeleton ? (
           <RevealImageSquareSkeleton />
+        ) : accords ? (
+          <AccordDisplay accords={accords} imageSize={imageSize} />
         ) : (
           <ImageDisplay
             activeSource={activeSource}

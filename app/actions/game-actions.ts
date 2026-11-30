@@ -330,7 +330,9 @@ export async function getDailyChallenge(): Promise<DailyChallenge | null> {
             middle_notes,
             base_notes,
             perfumers,
-            brands (name)
+            brands (name),
+            main_accords,
+            perfume_assets (perfume_id)
         `,
     )
     .eq("id", perfumeId)
@@ -624,10 +626,8 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
     .eq("perfume_id", perfumeId)
     .single();
 
-  if (!assets) {
-    console.warn(`No assets found for perfume ${perfumeId}`);
-    return MISSING_IMAGE_URL;
-  }
+  // A puzzle without a picture shows its accords instead.
+  if (!assets) return MISSING_IMAGE_URL;
 
   const isRevealed = session.status === "won" || session.status === "lost";
   const step = isRevealed
@@ -705,8 +705,10 @@ export async function submitGuess(
     concentrations: { name: string } | { name: string }[] | null;
     gender?: string | null;
     is_linear?: boolean | null;
+    main_accords?: string[] | null;
     middle_notes: string[] | null;
     name?: string;
+    perfume_assets?: { perfume_id: string } | null;
     perfumers: string[] | null; // FIX: Array of strings, not objects
     release_year: number | null;
     top_notes: string[] | null;
@@ -724,7 +726,7 @@ export async function submitGuess(
     adminSupabase
       .from("perfumes")
       .select(
-        "name, brand_id, release_year, top_notes, middle_notes, base_notes, perfumers, concentrations(name), gender, is_linear, brands(name)",
+        "name, brand_id, release_year, top_notes, middle_notes, base_notes, perfumers, concentrations(name), gender, is_linear, brands(name), main_accords, perfume_assets(perfume_id)",
       )
       .eq("id", challenge.perfume_id)
       .limit(1)
@@ -1084,7 +1086,7 @@ export const getDailyChallengeSSR = cacheFound(
         `
         release_year, gender, is_linear, xsolve_score,
         top_notes, middle_notes, base_notes, perfumers,
-        brands (name)
+        brands (name), main_accords, perfume_assets (perfume_id)
       `,
       )
       .eq("id", perfumeId)
@@ -1102,8 +1104,8 @@ export const getDailyChallengeSSR = cacheFound(
       xsolve,
     };
   },
-  // v3: entries cached under v2 still carry the snapshot.
-  ["daily-challenge-ssr-v3"],
+  // v4: entries cached under v3 have no accords.
+  ["daily-challenge-ssr-v4"],
   { revalidate: 86_400, tags: ["daily-challenge"] },
 );
 

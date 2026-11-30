@@ -45,7 +45,7 @@ const cacheKeys = vi.mocked(unstable_cache).mock.calls.map(([, key]) => key);
 
 // The year needs digit boundaries: responses carry a numeric nonce that can contain it.
 const LEAK_PATTERN =
-  /Zyxwvut|Qwertyuiop|(?<!\d)1987(?!\d)|Feminine|Unobtainium|Plughwood|Snorkelmusk/;
+  /Zyxwvut|Qwertyuiop|(?<!\d)1987(?!\d)|Feminine|Unobtainium|Plughwood|Snorkelmusk|Zibetic/;
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const CHALLENGE_ID = "550e8400-e29b-41d4-a716-446655440000";
@@ -65,8 +65,11 @@ const ANSWER_ROW = {
   concentrations: { name: "Eau de Parfum" },
   gender: "Feminine",
   is_linear: false,
+  // The strongest accord stays hidden until the fifth attempt.
+  main_accords: ["Zibetic", "Fresh", "Citrus", "Green", "Spicy"],
   middle_notes: ["Plughwood"],
   name: "Secret Answer",
+  perfume_assets: null,
   perfumers: ["Qwertyuiop Perfumer"],
   release_year: 1987,
   top_notes: ["Unobtainium"],
@@ -237,6 +240,7 @@ describe("game responses never contain the unrevealed answer", () => {
     expect(result).not.toHaveProperty("snapshot_metadata");
     expect(result?.xsolve).toBe(0.9);
     expect(result?.revealed.brand).toBe(BRAND_LEVEL_1);
+    expect(result?.revealed.accords).toEqual([null, null, null, null, "Spicy"]);
     expect(JSON.stringify(result)).not.toMatch(LEAK_PATTERN);
   });
 
@@ -283,7 +287,7 @@ describe("game responses never contain the unrevealed answer", () => {
 
 describe("getDailyChallengeSSR cache key", () => {
   it("uses a key that does not reuse entries cached with the full answer or the snapshot", () => {
-    expect(cacheKeys).toContainEqual(["daily-challenge-ssr-v3"]);
+    expect(cacheKeys).toContainEqual(["daily-challenge-ssr-v4"]);
     expect(cacheKeys).not.toContainEqual(["daily-challenge-ssr"]);
     expect(cacheKeys).not.toContainEqual(["daily-challenge-ssr-v2"]);
   });

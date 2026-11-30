@@ -3,6 +3,8 @@ import { revealLetters } from "@/lib/game/scoring";
 
 /** Answer fields needed to compute clues; missing values are normalised by the caller. */
 export type ClueAnswer = {
+  /** Main accords, strongest first, of a perfume without a picture; null when it has one. */
+  accords: string[] | null;
   brand: string;
   gender: string;
   isLinear: boolean;
@@ -36,6 +38,8 @@ type RevealedNotes =
 
 /** Clues safe to send to the browser: hidden parts are already masked. */
 export type RevealedClues = {
+  /** Shown in place of the picture, strongest first, null for a hidden one; null when there is a picture. */
+  accords: (string | null)[] | null;
   answerHas: {
     brand: boolean;
     gender: boolean;
@@ -227,6 +231,18 @@ function revealNotes(
   return revealPyramidNotes(answer.notes, level);
 }
 
+/** One more accord per attempt, from the weakest up; all of them on the last attempt. */
+function revealAccords(
+  accords: ClueAnswer["accords"],
+  level: number,
+  isGameOver: boolean,
+): RevealedClues["accords"] {
+  if (accords === null) return null;
+  const hiddenCount =
+    isGameOver || level >= MAX_GUESSES ? 0 : accords.length - level;
+  return accords.map((accord, rank) => (rank < hiddenCount ? null : accord));
+}
+
 /**
  * Computes the clues the player may see for the given progress. Hidden parts never
  * contain answer letters, so the result is safe to send to the browser.
@@ -242,6 +258,7 @@ export function buildRevealedClues(
   const { base, heart, top } = answer.notes;
 
   return {
+    accords: revealAccords(answer.accords, level, isGameOver),
     answerHas: {
       brand: isKnown(answer.brand),
       gender: isKnown(answer.gender),
@@ -265,6 +282,7 @@ export function buildRevealedClues(
 
 /** Placeholder clues shown before the server has sent the real ones. */
 export const HIDDEN_CLUES: RevealedClues = {
+  accords: null,
   answerHas: {
     brand: true,
     gender: true,
