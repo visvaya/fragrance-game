@@ -29,7 +29,7 @@ runs:
     - name: Start the local stack
       shell: bash
       # Database, auth, REST API and gateway only: the app and its tests call nothing else.
-      run: .github/scripts/start-local-stack.sh start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,mailpit,postgres-meta,supavisor
+      run: pnpm exec supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,mailpit,postgres-meta,supavisor
     - name: Export the stack's URL and keys
       shell: bash
       # The keys belong to this throwaway stack and open nothing outside the runner.

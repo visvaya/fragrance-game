@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      LOCAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      LOCAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,10 +51,10 @@ jobs:
           if [ "${#files[@]}" -eq 0 ]; then echo "No changed migrations."; exit 0; fi
           pnpm exec squawk --reporter=gcc "${files[@]}"
       - name: Start a local database from the migrations
-        run: .github/scripts/start-local-stack.sh db start
+        run: pnpm exec supabase db start
       - name: Check PL/pgSQL functions with plpgsql_check
         # Runs before the fingerprint, so a function error is reported even when the schema changed.
-        run: psql "postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres" -X -q -v ON_ERROR_STOP=1 -f supabase/checks/plpgsql-functions.sql
+        run: psql "postgresql://supabase_admin:postgres@127.0.0.1:24322/postgres" -X -q -v ON_ERROR_STOP=1 -f supabase/checks/plpgsql-functions.sql
       - name: Check that unique keys cover no nullable column
         run: psql "$LOCAL_DB_URL" -X -q -v ON_ERROR_STOP=1 -f supabase/checks/unique-nulls.sql
       - name: Lint the schema with the Supabase linter (splinter)
@@ -83,4 +83,4 @@ jobs:
         run: pnpm exec supabase test db
       - name: Check the auth triggers on the local database
         # The local stack gives its platform roles the database password.
-        run: psql "postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres" -X -q -v ON_ERROR_STOP=1 -f supabase/checks/auth-triggers.sql
+        run: psql "postgresql://supabase_admin:postgres@127.0.0.1:24322/postgres" -X -q -v ON_ERROR_STOP=1 -f supabase/checks/auth-triggers.sql
