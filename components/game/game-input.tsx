@@ -174,6 +174,9 @@ function HiddenResultsHint({ id, text }: HiddenResultsHintProperties) {
  * Game input component handling perfume guessing, autocomplete, and skipping attempts.
  */
 export function GameInput() {
+  // The compiler skipped this component before, too; compiled, it adds 3 KB to the start-up JS.
+  "use no memo";
+
   const {
     attempts,
     authFailed,
