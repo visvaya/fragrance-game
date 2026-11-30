@@ -61,14 +61,14 @@ test.describe("Middleware Security Headers", () => {
     );
   });
 
-  test("static assets bypass the proxy and its security headers", async ({
+  test("static assets outside the proxy still carry the security headers", async ({
     request,
   }) => {
-    // The proxy matcher excludes /_next/static, so even a missing asset gets no proxy headers.
+    // The proxy matcher excludes /_next/static; next.config.ts sends the same headers there.
     const response = await request.get("/_next/static/test.js");
 
     expect(response.status()).toBeLessThan(500);
-    expect(response.headers()["x-frame-options"]).toBeUndefined();
+    expect(response.headers()["x-frame-options"]).toBe("DENY");
   });
 });
 

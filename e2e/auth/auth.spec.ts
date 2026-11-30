@@ -91,8 +91,12 @@ test("Login and Logout", async ({ page }) => {
 
   await page.goto("/auth/login");
   await expectHydrated(page.locator('form button[type="submit"]').first());
-  // With a Turnstile site key the form also needs a captcha token before it submits. The nightly
-  // job sets no site key, so the form has no widget and there is no token to wait for here.
+  // The nightly stack requires a captcha (Cloudflare's always-pass test keys), and the form
+  // refuses to submit without a token, so wait until the widget has put one in the form.
+  await expect(page.locator('input[name="cf-turnstile-response"]')).toHaveValue(
+    /.+/,
+    { timeout: 15_000 },
+  );
 
   // Fill credentials
   // Using placeholders from en.json: "emailPlaceholder": "mail@example.com"
