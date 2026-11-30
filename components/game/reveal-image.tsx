@@ -3,6 +3,7 @@
 // eslint-disable-next-line no-restricted-imports -- image crossfade: coordinates crossfade transitions on targetSource change + cleanup
 import { useState, useRef, useCallback, useEffect } from "react";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 
 import { ScanEye } from "lucide-react";
@@ -13,9 +14,14 @@ import { RevealImageSquareSkeleton } from "@/components/game/skeletons";
 import { useScaleOnTap } from "@/hooks/use-scale-on-tap";
 import { cn } from "@/lib/utils";
 
-import { AccordStrips } from "./accord-strips";
 import { useGameState } from "./contexts";
 import { InfoPopover } from "./info-popover";
+
+// Rendered on the server too; only its code stays out of the start-up JS of other puzzles.
+const AccordStrips = dynamic(async () => {
+  const strips = await import("./accord-strips");
+  return strips.AccordStrips;
+});
 
 // Low Quality Image Placeholder (LQIP) - 20x20px blurred perfume bottle
 // Improves LCP by providing instant visual feedback

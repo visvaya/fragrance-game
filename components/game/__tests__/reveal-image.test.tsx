@@ -44,9 +44,11 @@ describe("RevealImage", () => {
     expect(screen.queryByText("Main Accords")).not.toBeInTheDocument();
   });
 
-  it("shows the accords of a puzzle without a picture", () => {
+  it("shows the accords of a puzzle without a picture", async () => {
     renderClue([null, null, null, null, "Spicy"]);
-    expect(screen.getByRole("img", { name: /spicy$/ })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("img", { name: /spicy$/ }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Main Accords")).toBeInTheDocument();
     expect(
       screen.queryByAltText("Mystery perfume image"),
