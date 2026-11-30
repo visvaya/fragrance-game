@@ -45,7 +45,7 @@ const cacheKeys = vi.mocked(unstable_cache).mock.calls.map(([, key]) => key);
 
 // The year needs digit boundaries: responses carry a numeric nonce that can contain it.
 const LEAK_PATTERN =
-  /Zyxwvut|Qwertyuiop|(?<!\d)1987(?!\d)|Feminine|Unobtainium|Plughwood|Snorkelmusk|Zibetic/;
+  /Zyxwvut|Qwertyuiop|(?<!\d)1987(?!\d)|Feminine|Unobtainium|Plughwood|Snorkelmusk|Zibetic|Quillwood|Vortical/;
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const CHALLENGE_ID = "550e8400-e29b-41d4-a716-446655440000";
@@ -65,8 +65,8 @@ const ANSWER_ROW = {
   concentrations: { name: "Eau de Parfum" },
   gender: "Feminine",
   is_linear: false,
-  // The strongest accord stays hidden until the fifth attempt.
-  main_accords: ["Zibetic", "Fresh", "Citrus", "Green", "Spicy"],
+  // The three strongest accords stay hidden for the first two attempts.
+  main_accords: ["Zibetic", "Quillwood", "Vortical", "Green", "Spicy"],
   middle_notes: ["Plughwood"],
   name: "Secret Answer",
   perfume_assets: null,

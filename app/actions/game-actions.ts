@@ -619,7 +619,7 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
 
   if (perfumeId === undefined) throw new Error("Challenge not found");
 
-  const { data: assets } = await createAdminClient()
+  const { data: assets, error: assetsError } = await createAdminClient()
     .from("perfume_assets")
     .select(
       "image_key_step_1, image_key_step_2, image_key_step_3, image_key_step_4, image_key_step_5, image_key_step_6",
@@ -627,8 +627,13 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
     .eq("perfume_id", perfumeId)
     .single();
 
-  // A puzzle without a picture shows its accords instead.
-  if (!assets) return MISSING_IMAGE_URL;
+  if (!assets) {
+    // No row is expected: a puzzle without a picture shows its accords instead.
+    if (!isNoRowMatched(assetsError)) {
+      console.warn(`Reading the assets of perfume ${perfumeId} failed`);
+    }
+    return MISSING_IMAGE_URL;
+  }
 
   const isRevealed = session.status === "won" || session.status === "lost";
   const step = isRevealed

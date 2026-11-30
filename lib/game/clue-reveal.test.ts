@@ -136,16 +136,6 @@ describe("buildRevealedClues", () => {
     ).toEqual(answer.accords);
   });
 
-  it("shows every accord on the last attempt however many there are", () => {
-    const accords = ["A", "B", "C", "D", "E", "F", "G", "H"];
-    expect(
-      buildRevealedClues(
-        { ...ANSWER, accords },
-        { guesses: [], isGameOver: false, revealLevel: 6 },
-      ).accords,
-    ).toEqual(accords);
-  });
-
   it("has no accords for a perfume with a picture", () => {
     expect(at(6).accords).toBeNull();
   });

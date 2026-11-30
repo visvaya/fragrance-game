@@ -80,7 +80,7 @@ export type ClueSourceRow = {
   main_accords?: string[] | null;
   middle_notes: string[] | null;
   /** The picture's row; null when the perfume has no picture. */
-  perfume_assets?: { perfume_id: string } | null;
+  perfume_assets?: { perfume_id: string } | null | undefined;
   perfumers: string[] | null;
   release_year: number | null;
   top_notes: string[] | null;
@@ -89,8 +89,10 @@ export type ClueSourceRow = {
 /** Maps an answer perfume row to the clue source, with "Unknown", 0 and empty-list fallbacks. */
 export function toClueAnswer(perfume: ClueSourceRow): ClueAnswer {
   const accords = perfume.main_accords ?? [];
+  // A row read without its picture (undefined) must not count as one without a picture.
+  const hasAccords = perfume.perfume_assets === null && accords.length > 0;
   return {
-    accords: perfume.perfume_assets || accords.length === 0 ? null : accords,
+    accords: hasAccords ? accords : null,
     brand: perfume.brands?.name ?? UNKNOWN_VALUE,
     gender: perfume.gender || UNKNOWN_VALUE,
     isLinear: perfume.is_linear ?? false,

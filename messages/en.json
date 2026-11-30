@@ -144,7 +144,7 @@
     "altBase": "Mystery perfume image",
     "altReveal": "Mystery perfume",
     "accordsTitle": "Main Accords",
-    "accordsTooltip": "The main accords of the perfume, shown when it has no picture yet. A longer strip is a stronger accord. Each attempt uncovers one more, from the weakest to the strongest.",
+    "accordsTooltip": "The main accords of the perfume, shown when it has no picture yet. The further left and the longer the strip, the stronger the accord. Each attempt uncovers one more, from the weakest to the strongest.",
     "accordsAlt": "Main accords from the strongest: {accords}",
     "accordHidden": "hidden",
     "accords": {

@@ -174,6 +174,7 @@ describe("toClueAnswer", () => {
     ["no picture", null, ["Woody", "Fresh"], ["Woody", "Fresh"]],
     ["a picture", { perfume_id: "p" }, ["Woody", "Fresh"], null],
     ["neither a picture nor accords", null, [], null],
+    ["a picture that was not read", undefined, ["Woody", "Fresh"], null],
   ])("takes the accords of a perfume with %s", (_case, picture, row, taken) => {
     expect(
       toClueAnswer({

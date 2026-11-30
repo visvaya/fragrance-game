@@ -105,7 +105,7 @@ function Strip({ fill, label, rank }: StripProperties) {
             y={BOTTOM_Y - dipped}
           />
           <text
-            className="font-hand font-semibold"
+            className="font-hand"
             fill="var(--strip-ink)"
             fontSize={26}
             transform={`translate(${center + 8} ${BOTTOM_Y - 18}) rotate(-90)`}
@@ -129,7 +129,7 @@ export function AccordStrips({
   const strips = accords.map((accord) => {
     const key = accord === null ? undefined : accordKeyOf(accord);
     return {
-      fill: key ? `var(--accord-${key})` : "var(--strip-line)",
+      fill: key ? `var(--accord-${key})` : "var(--strip-paper)",
       label: key ? t(`accords.${key}`) : accord,
     };
   });
