@@ -46,6 +46,11 @@ jobs:
 
       - name: Run RLS security tests (read-only, safe on production DB)
         run: pnpm vitest run lib/supabase/__tests__/rls-security.test.ts
+      - name: Check that production requires a captcha for sign-ups
+        # A sign-up without a Turnstile token must be refused; one that is accepted is deleted at once.
+        if: ${{ !cancelled() }}
+        run: node scripts/check-captcha-required.ts
+
       # The daily-challenge algorithm suite truncates tables and needs a staging
       # database (TEST_SUPABASE_URL / TEST_SUPABASE_SERVICE_ROLE_KEY). There is none
       # yet, so it is not run here.
