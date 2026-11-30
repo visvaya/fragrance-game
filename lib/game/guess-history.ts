@@ -10,6 +10,7 @@ import {
   getYearMatch,
   notePyramidOf,
   type AttemptFeedback,
+  type NoteColumns,
 } from "@/lib/game/guess-feedback";
 
 /** Fallback shown for a missing brand, gender, concentration or perfumer. */
@@ -21,12 +22,15 @@ export type GuessHistoryItem = {
   concentration?: string | undefined;
   feedback: AttemptFeedback;
   gender?: string | undefined;
+  /** False when the catalogue has no notes for the guess; absent for skips. */
+  hasGuessedNotes?: boolean;
   isCorrect: boolean;
   isSkip?: boolean;
   perfumeId: string;
   perfumeName: string;
   perfumers?: string[] | undefined;
   timestamp: string;
+  /** 0 when the catalogue has no year for the guess, as in mapPerfumeDetails. */
   year?: number | undefined;
 };
 
@@ -40,7 +44,7 @@ export type StoredGuess = {
 };
 
 /** A guessed perfume row as the history reads it. */
-export type GuessedPerfumeRow = {
+export type GuessedPerfumeRow = NoteColumns & {
   brands: { name: string } | null;
   concentrations: { name: string } | null;
   gender: string | null;
@@ -49,6 +53,13 @@ export type GuessedPerfumeRow = {
   perfumers: string[] | null;
   release_year: number | null;
 };
+
+/** Whether the catalogue has any notes for a perfume. */
+export function hasNotes(perfume: NoteColumns): boolean {
+  return [perfume.top_notes, perfume.middle_notes, perfume.base_notes].some(
+    (notes) => (notes?.length ?? 0) > 0,
+  );
+}
 
 /** Feedback stored for skips: nothing matched. */
 export const SKIP_FEEDBACK: AttemptFeedback = {
@@ -151,12 +162,13 @@ export function buildGuessHistory(
         concentration: p.concentrations?.name,
         feedback: resolveFeedback(guess, p, answer),
         gender: p.gender ?? undefined,
+        hasGuessedNotes: hasNotes(p),
         isCorrect: guess.isCorrect,
         perfumeId: guess.perfumeId,
         perfumeName: p.name,
         perfumers: p.perfumers ?? [],
         timestamp: guess.timestamp,
-        year: p.release_year ?? undefined,
+        year: p.release_year ?? 0,
       },
     ];
   });
