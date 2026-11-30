@@ -1,5 +1,5 @@
--- pgTAP: choose_daily_perfume takes the eligible perfume used longest ago, keeps a brand apart,
--- follows the weekday difficulty and is callable by the service role only.
+-- pgTAP: choose_daily_perfume picks among the eligible perfumes that rested longest, keeps a brand
+-- apart, follows the weekday difficulty and is callable by the service role only.
 -- Takes every existing perfume out of the pool, then inserts probe brands, perfumes and challenges
 -- dated around 2001-01-01 (a Monday, long before the first real puzzle); all rolled back.
 BEGIN;
@@ -7,7 +7,7 @@ BEGIN;
 -- supabase test db installs pgTAP for the run; switch to postgres for this transaction.
 SET LOCAL ROLE postgres;
 SET LOCAL search_path = public, extensions;
-SELECT plan(29);
+SELECT plan(33);
 
 -- Privileges -------------------------------------------------------------------------------------
 
@@ -36,7 +36,6 @@ SELECT is_empty($$SELECT * FROM public.choose_daily_perfume('2001-01-01')$$, 'an
 INSERT INTO public.brands (name, slug)
 SELECT slug, slug FROM unnest(ARRAY['pgtap-choose-a', 'pgtap-choose-b', 'pgtap-choose-c', 'pgtap-choose-d']) AS slug;
 
--- Three eligible probes and one probe per broken rule.
 CREATE FUNCTION pg_temp.add_probes(brand text, slugs text[], uncertain boolean, active boolean,
   scores double precision[], notes text[], with_assets boolean) RETURNS void LANGUAGE sql AS $$
   INSERT INTO public.perfumes (brand_id, name, source_record_slug, is_uncertain, is_active, xsolve_score, top_notes)
@@ -61,16 +60,23 @@ CREATE FUNCTION pg_temp.use_perfume(probe_slug text, day date) RETURNS void LANG
   SELECT day, 0, p.id, 'pgtap-choose', '{}', day + time '23:59:59'
   FROM public.perfumes AS p WHERE p.source_record_slug = probe_slug;
 $$;
--- The slug of the chosen perfume.
-CREATE FUNCTION pg_temp.chosen(day date, gap integer DEFAULT 7) RETURNS text LANGUAGE sql AS $$
-  SELECT p.source_record_slug
-  FROM public.choose_daily_perfume(day, gap) AS choice
-  JOIN public.perfumes AS p ON p.id = choice.perfume_id;
+-- The distinct perfumes of 200 draws, as the sorted ends of their slugs. The draw number in the
+-- argument makes the planner call the function again for every draw. A perfume that is one of five
+-- equally likely ones is missed with a probability below 1e-19.
+CREATE FUNCTION pg_temp.drawn(day date, gap integer DEFAULT 7) RETURNS text LANGUAGE sql AS $$
+  SELECT string_agg(pick.slug, ' ' ORDER BY pick.slug)
+  FROM (
+    SELECT DISTINCT replace(p.source_record_slug, 'pgtap-choose-', '') AS slug
+    FROM generate_series(1, 200) AS draw
+    CROSS JOIN LATERAL public.choose_daily_perfume(day + 0 * draw, gap) AS choice
+    JOIN public.perfumes AS p ON p.id = choice.perfume_id
+  ) AS pick;
 $$;
 
-SELECT pg_temp.add_probes('pgtap-choose-a', '{pgtap-choose-never}', false, true, '{0.9}', '{Bergamot}', true);
-SELECT pg_temp.add_probes('pgtap-choose-b', '{pgtap-choose-old}', false, true, '{0.5}', '{Bergamot}', true);
-SELECT pg_temp.add_probes('pgtap-choose-c', '{pgtap-choose-recent}', false, true, '{0.1}', '{Bergamot}', true);
+-- Seven eligible probes, whose slugs sort by last use, and one probe per broken rule.
+SELECT pg_temp.add_probes('pgtap-choose-a',
+  (SELECT array_agg('pgtap-choose-' || n ORDER BY n) FROM generate_series(1, 7) AS n),
+  false, true, '{0.1,0.2,0.3,0.4,0.5,0.6,0.7}', '{Bergamot}', true);
 SELECT pg_temp.add_probes('pgtap-choose-b', '{pgtap-choose-uncertain}', true, true, '{0.5}', '{Bergamot}', true);
 SELECT pg_temp.add_probes('pgtap-choose-b', '{pgtap-choose-inactive}', false, false, '{0.5}', '{Bergamot}', true);
 SELECT pg_temp.add_probes('pgtap-choose-b', '{pgtap-choose-no-score}', false, true, '{NULL}', '{Bergamot}', true);
@@ -78,66 +84,86 @@ SELECT pg_temp.add_probes('pgtap-choose-b', '{pgtap-choose-empty-notes}', false,
 SELECT pg_temp.add_probes('pgtap-choose-b', '{pgtap-choose-null-notes}', false, true, '{0.5}', NULL, true);
 SELECT pg_temp.add_probes('pgtap-choose-b', '{pgtap-choose-no-assets}', false, true, '{0.5}', '{Bergamot}', false);
 -- 2000-01-02 is exactly 365 days before 2001-01-01.
-SELECT pg_temp.use_perfume('pgtap-choose-old', '1999-06-01');
-SELECT pg_temp.use_perfume('pgtap-choose-old', '2000-01-01');
-SELECT pg_temp.use_perfume('pgtap-choose-recent', '2000-01-02');
+SELECT pg_temp.use_perfume('pgtap-choose-2', '1999-06-01');
+SELECT pg_temp.use_perfume('pgtap-choose-2', '2000-01-01');
+SELECT pg_temp.use_perfume('pgtap-choose-3', '2000-01-02');
+SELECT pg_temp.use_perfume('pgtap-choose-4', '2000-03-01');
+SELECT pg_temp.use_perfume('pgtap-choose-5', '2000-04-01');
+SELECT pg_temp.use_perfume('pgtap-choose-6', '2000-05-01');
+SELECT pg_temp.use_perfume('pgtap-choose-7', '2000-06-01');
 
 SELECT is(
   (SELECT count(*) FROM public.perfumes AS p
    LEFT JOIN public.perfume_assets AS pa ON pa.perfume_id = p.id
    WHERE p.source_record_slug LIKE 'pgtap-choose-%'
      AND (pa.perfume_id IS NOT NULL OR p.source_record_slug = 'pgtap-choose-no-assets')),
-  9::bigint,
-  'the nine probe perfumes exist, each with assets except the image-less one'
+  13::bigint,
+  'the thirteen probe perfumes exist, each with assets except the image-less one'
 );
-SELECT is((SELECT count(*) FROM public.daily_challenges WHERE seed_hash = 'pgtap-choose'), 3::bigint,
-  'the three probe challenges exist');
+SELECT is((SELECT count(*) FROM public.daily_challenges WHERE seed_hash = 'pgtap-choose'), 7::bigint,
+  'the seven probe challenges exist');
 SELECT results_eq(
   $$SELECT p.source_record_slug, e.last_used, e.xsolve_score, e.brand_id = p.brand_id
     FROM public.eligible_puzzle_perfumes AS e JOIN public.perfumes AS p ON p.id = e.perfume_id
-    ORDER BY e.last_used NULLS FIRST$$,
-  $$VALUES ('pgtap-choose-never', NULL::date, 0.9::double precision, true),
-           ('pgtap-choose-old', '2000-01-01', 0.5, true),
-           ('pgtap-choose-recent', '2000-01-02', 0.1, true)$$,
+    ORDER BY p.source_record_slug$$,
+  $$VALUES ('pgtap-choose-1', NULL::date, 0.1::double precision, true),
+           ('pgtap-choose-2', '2000-01-01', 0.2, true),
+           ('pgtap-choose-3', '2000-01-02', 0.3, true),
+           ('pgtap-choose-4', '2000-03-01', 0.4, true),
+           ('pgtap-choose-5', '2000-04-01', 0.5, true),
+           ('pgtap-choose-6', '2000-05-01', 0.6, true),
+           ('pgtap-choose-7', '2000-06-01', 0.7, true)$$,
   'the pool holds only the eligible perfumes, each with the date of its latest challenge'
 );
 
--- Least recent use -------------------------------------------------------------------------------
+-- Longest rest -----------------------------------------------------------------------------------
 
-SELECT is(pg_temp.chosen('2001-01-01'), 'pgtap-choose-never', 'a never-used perfume comes before a used one');
-SELECT results_eq(
-  $$SELECT xsolve_score, unused_for_a_year FROM public.choose_daily_perfume('2001-01-01')$$,
-  $$VALUES (0.9::double precision, 2::bigint)$$,
-  'returns the score and counts the perfumes never used or used more than 365 days before'
+SELECT is(pg_temp.drawn('2001-01-01'), '1 2 3',
+  'of seven perfumes the three that rested longest are drawn, a never-used one among them');
+SELECT is((SELECT unused_for_a_year FROM public.choose_daily_perfume('2001-01-01')), 2::bigint,
+  'counts the perfumes never used or used more than 365 days before');
+SELECT is(
+  (SELECT count(*) FROM generate_series(1, 50) AS draw
+   CROSS JOIN LATERAL public.choose_daily_perfume('2001-01-01'::date + 0 * draw) AS choice
+   JOIN public.perfumes AS p ON p.id = choice.perfume_id AND p.xsolve_score = choice.xsolve_score),
+  50::bigint,
+  'every draw returns the perfume''s own difficulty score'
 );
-SELECT pg_temp.use_perfume('pgtap-choose-never', '2000-12-20');
-SELECT is(pg_temp.chosen('2001-01-01'), 'pgtap-choose-old', 'the perfume used longest ago is chosen');
+SELECT pg_temp.use_perfume('pgtap-choose-1', '2000-12-01');
+SELECT is(pg_temp.drawn('2001-01-01'), '2 3 4',
+  'of seven perfumes used on distinct dates only the three that rested longest are drawn, all of them');
 SELECT is((SELECT unused_for_a_year FROM public.choose_daily_perfume('2001-01-01')), 1::bigint,
   'a perfume used within the year leaves the count');
 
--- Brand gap: another perfume of the oldest perfume's brand gets the neighbouring puzzle ----------
+-- Brand gap: perfume 2 moves to brand c, and an ineligible perfume of brand c gets a neighbouring
+-- puzzle, so 2 leaves the draw whenever that puzzle is less than the gap away.
 
+UPDATE public.perfumes SET brand_id = (SELECT id FROM public.brands WHERE slug = 'pgtap-choose-c')
+WHERE source_record_slug IN ('pgtap-choose-2', 'pgtap-choose-inactive');
 SELECT pg_temp.use_perfume('pgtap-choose-inactive', '2000-12-31');
-SELECT is(pg_temp.chosen('2001-01-01'), 'pgtap-choose-recent', 'a brand used the day before is skipped');
-SELECT is(pg_temp.chosen('2001-01-01', 1), 'pgtap-choose-old', 'a gap of one day allows the brand again');
+SELECT is(pg_temp.drawn('2001-01-01'), '3 4 5', 'a brand used the day before is skipped');
+SELECT is(pg_temp.drawn('2001-01-01', 1), '2 3 4', 'a gap of one day allows the brand again');
 
 UPDATE public.daily_challenges SET challenge_date = '2000-12-26' WHERE challenge_date = '2000-12-31';
-SELECT is(pg_temp.chosen('2001-01-01'), 'pgtap-choose-recent', 'a brand used six days before is skipped');
+SELECT is(pg_temp.drawn('2001-01-01'), '3 4 5', 'a brand used six days before is skipped');
 UPDATE public.daily_challenges SET challenge_date = '2000-12-25' WHERE challenge_date = '2000-12-26';
-SELECT is(pg_temp.chosen('2001-01-01'), 'pgtap-choose-old', 'a brand used seven days before is allowed');
+SELECT is(pg_temp.drawn('2001-01-01'), '2 3 4', 'a brand used seven days before is allowed');
 UPDATE public.daily_challenges SET challenge_date = '2001-01-02' WHERE challenge_date = '2000-12-25';
-SELECT is(pg_temp.chosen('2001-01-01'), 'pgtap-choose-recent', 'a brand used the day after is skipped');
+SELECT is(pg_temp.drawn('2001-01-01'), '3 4 5', 'a brand used the day after is skipped');
 UPDATE public.daily_challenges SET challenge_date = '2001-01-07' WHERE challenge_date = '2001-01-02';
-SELECT is(pg_temp.chosen('2001-01-01'), 'pgtap-choose-recent', 'a brand used six days after is skipped');
+SELECT is(pg_temp.drawn('2001-01-01'), '3 4 5', 'a brand used six days after is skipped');
 UPDATE public.daily_challenges SET challenge_date = '2001-01-08' WHERE challenge_date = '2001-01-07';
-SELECT is(pg_temp.chosen('2001-01-01'), 'pgtap-choose-old', 'a brand used seven days after is allowed');
+SELECT is(pg_temp.drawn('2001-01-01'), '2 3 4', 'a brand used seven days after is allowed');
 
-SELECT is(pg_temp.chosen('2001-01-01', 400), 'pgtap-choose-old',
-  'when every brand was used too close, the gap is ignored and the oldest perfume is chosen');
+SELECT is(pg_temp.drawn('2001-01-01', 400), '2 3 4',
+  'when every brand was used too close, the gap is ignored and the longest rest decides');
 
--- Weekday difficulty: eight never-used perfumes, so the five closest are the easiest on Monday and
--- the hardest on Sunday. The draw number in the argument makes the planner call the function again
--- for every draw.
+-- With a gap of 60 days brand a (used on 2000-12-01) is out and brand c is not, which leaves 2.
+UPDATE public.daily_challenges SET challenge_date = '2000-10-01' WHERE challenge_date = '2001-01-08';
+SELECT is(pg_temp.drawn('2001-01-01', 60), '2', 'a single candidate is always chosen');
+
+-- Weekday difficulty: eight never-used perfumes share the first place, so all eight stay although
+-- a third of the pool is five; of the eight the five closest to the weekday are drawn.
 
 SELECT pg_temp.add_probes('pgtap-choose-d',
   (SELECT array_agg('pgtap-choose-level-' || n ORDER BY n) FROM generate_series(1, 8) AS n),
@@ -145,18 +171,19 @@ SELECT pg_temp.add_probes('pgtap-choose-d',
   '{Bergamot}', true);
 SELECT is((SELECT count(*) FROM public.eligible_puzzle_perfumes WHERE last_used IS NULL), 8::bigint,
   'the eight never-used probes are in the pool');
-SELECT results_eq(
-  $$SELECT DISTINCT pick.xsolve_score FROM generate_series(1, 300) AS draw
-    CROSS JOIN LATERAL public.choose_daily_perfume('2001-01-01'::date + 0 * draw) AS pick ORDER BY 1$$,
-  $$SELECT n / 10.0::double precision FROM generate_series(1, 5) AS n$$,
-  'Monday draws among the five easiest'
-);
-SELECT results_eq(
-  $$SELECT DISTINCT pick.xsolve_score FROM generate_series(1, 300) AS draw
-    CROSS JOIN LATERAL public.choose_daily_perfume('2001-01-07'::date + 0 * draw) AS pick ORDER BY 1$$,
-  $$SELECT n / 10.0::double precision FROM generate_series(4, 8) AS n$$,
-  'Sunday draws among the five hardest'
-);
+SELECT is(pg_temp.drawn('2001-01-01'), 'level-1 level-2 level-3 level-4 level-5',
+  'Monday draws among the five easiest');
+SELECT is(pg_temp.drawn('2001-01-07'), 'level-4 level-5 level-6 level-7 level-8',
+  'Sunday draws among the five hardest');
+
+-- A third of a pool of fifteen used on distinct dates is five.
+
+SELECT pg_temp.use_perfume('pgtap-choose-level-' || n, date '2000-07-01' + n)
+FROM generate_series(1, 8) AS n;
+SELECT is((SELECT count(*) FROM public.eligible_puzzle_perfumes WHERE last_used IS NOT NULL), 15::bigint,
+  'fifteen used probes are in the pool');
+SELECT is(pg_temp.drawn('2001-01-01'), '2 3 4 5 6',
+  'of fifteen perfumes only the five that rested longest are drawn, all of them');
 
 SELECT * FROM finish();
 ROLLBACK;

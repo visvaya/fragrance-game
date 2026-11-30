@@ -1,9 +1,10 @@
--- Choose the perfume of a new daily challenge by least recent use.
+-- Choose the perfume of a new daily challenge among those that rested longest.
 --
 -- pick_daily_perfume draws at random outside a fixed window (30 days, then 7), so a perfume may
 -- return soon after the window ends while another waits much longer, and no draw is possible once
--- every perfume is inside the window. choose_daily_perfume takes the perfume used longest ago
--- instead, so the gap between repeats is as long as the pool allows, at any pool size.
+-- every perfume is inside the window. choose_daily_perfume picks at random among the third of the
+-- pool that rested longest (at least three perfumes) instead: the next puzzle cannot be predicted
+-- from the list of past ones, and repeats stay spread out.
 --
 -- eligible_puzzle_perfumes keeps the eligibility rules in one place: the first image present, not
 -- uncertain, active, with a difficulty score (the game cannot load a puzzle without it) and with
@@ -44,9 +45,9 @@ CREATE FUNCTION public.choose_daily_perfume(puzzle_date date, brand_gap_days int
  VOLATILE SECURITY INVOKER
  SET search_path TO ''
 AS $function$
-  WITH ranked AS (
-    -- Perfumes of a brand used too close sort last, so they win only when nothing else is left.
-    SELECT e.perfume_id, e.xsolve_score,
+  WITH candidates AS (
+    -- Perfumes of a brand used too close rank last, so they stay only when nothing else is left.
+    SELECT e.perfume_id, e.xsolve_score, e.last_used,
       rank() OVER (
         ORDER BY EXISTS (
           SELECT 1
@@ -55,13 +56,19 @@ AS $function$
           WHERE used.brand_id = e.brand_id
             AND dc.challenge_date
               BETWEEN puzzle_date - (brand_gap_days - 1) AND puzzle_date + (brand_gap_days - 1)
-        ), e.last_used NULLS FIRST
-      ) AS place
+        )
+      ) AS brand_place
     FROM public.eligible_puzzle_perfumes AS e
+  ), rested AS (
+    SELECT c.perfume_id, c.xsolve_score,
+      rank() OVER (ORDER BY c.last_used NULLS FIRST) AS place,
+      count(*) OVER () AS total
+    FROM candidates AS c
+    WHERE c.brand_place = 1
   ), graded AS (
     SELECT r.perfume_id, r.xsolve_score, percent_rank() OVER (ORDER BY r.xsolve_score) AS difficulty
-    FROM ranked AS r
-    WHERE r.place = 1
+    FROM rested AS r
+    WHERE r.place <= GREATEST(3, ceil(r.total / 3.0))
   ), closest AS (
     -- The difficulty rises over the week: Monday aims at the easiest seventh, Sunday at the
     -- hardest. random() keeps equally close perfumes equally likely to be among the five.

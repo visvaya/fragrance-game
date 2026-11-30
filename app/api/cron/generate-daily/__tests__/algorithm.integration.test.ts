@@ -192,9 +192,8 @@ describe.skipIf(!TEST_URL || !TEST_KEY)(
         [isoDate(0), 1],
         [isoDate(1), 2],
       ]);
-      expect(new Set(created.map((c) => c.perfume_id))).toEqual(
-        new Set(eligible),
-      );
+      for (const { perfume_id } of created)
+        expect(eligible).toContain(perfume_id);
       expect(created.map((c) => c.snapshot_metadata)).toEqual([
         { xsolve: 0.42 },
         { xsolve: 0.42 },
@@ -228,22 +227,23 @@ describe.skipIf(!TEST_URL || !TEST_KEY)(
       expect(created.map((c) => c.challenge_number)).toEqual([42, 43]);
     });
 
-    it("picks the perfumes used longest ago, oldest first", async () => {
-      const usedTenDaysAgo = await addPerfume("used-ten-days-ago");
-      const usedTwentyDaysAgo = await addPerfume("used-twenty-days-ago");
-      const usedSixtyDaysAgo = await addPerfume("used-sixty-days-ago");
-      await addChallenge(usedSixtyDaysAgo, -60, 1);
-      await addChallenge(usedTwentyDaysAgo, -20, 2);
-      await addChallenge(usedTenDaysAgo, -10, 3);
+    it("picks only among the perfumes that rested longest", async () => {
+      const newestFirst: string[] = [];
+      for (const days of [10, 20, 30, 40, 50, 60]) {
+        const id = await addPerfume(`used-${days}-days-ago`);
+        await addChallenge(id, -days, days);
+        newestFirst.push(id);
+      }
 
       const run = await runCron();
 
       expect(run.status).toBe(200);
       const created = await challengesFrom(0);
-      expect(created.map((c) => c.perfume_id)).toEqual([
-        usedSixtyDaysAgo,
-        usedTwentyDaysAgo,
-      ]);
+      expect(created).toHaveLength(2);
+      // Today one of the three oldest; tomorrow the next one takes the place of today's.
+      expect(newestFirst.slice(3)).toContain(created[0]?.perfume_id);
+      expect(newestFirst.slice(2)).toContain(created[1]?.perfume_id);
+      expect(created[1]?.perfume_id).not.toBe(created[0]?.perfume_id);
     });
 
     it("keeps a brand apart from its puzzle of the day before", async () => {

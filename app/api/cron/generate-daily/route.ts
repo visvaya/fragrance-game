@@ -194,7 +194,7 @@ const ChosenPerfume = z
   .nullable();
 
 /**
- * The eligible perfume used longest ago, chosen in the database (`choose_daily_perfume`); null when
+ * One of the eligible perfumes that rested longest (`choose_daily_perfume` in the database); null when
  * none is eligible. The choice runs in SQL because a PostgREST response stops at 1000 rows.
  */
 async function choosePerfume(
