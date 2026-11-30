@@ -7,7 +7,7 @@ BEGIN;
 -- supabase test db installs pgTAP for the run; switch to postgres for this transaction.
 SET LOCAL ROLE postgres;
 SET LOCAL search_path = public, extensions;
-SELECT plan(33);
+SELECT plan(37);
 
 -- Privileges -------------------------------------------------------------------------------------
 
@@ -184,6 +184,22 @@ SELECT is((SELECT count(*) FROM public.eligible_puzzle_perfumes WHERE last_used 
   'fifteen used probes are in the pool');
 SELECT is(pg_temp.drawn('2001-01-01'), '2 3 4 5 6',
   'of fifteen perfumes only the five that rested longest are drawn, all of them');
+
+-- Adjacent days: a small pool of one brand, all used inside the gap.
+
+UPDATE public.perfumes SET is_uncertain = true
+WHERE id IN (SELECT perfume_id FROM public.eligible_puzzle_perfumes);
+SELECT pg_temp.add_probes('pgtap-choose-b', '{pgtap-choose-x}', false, true, '{0.1}', '{Bergamot}', true);
+SELECT pg_temp.use_perfume('pgtap-choose-x', '2000-12-31');
+SELECT is(pg_temp.drawn('2001-01-01'), 'x', 'the only perfume is drawn although it was used the day before');
+SELECT pg_temp.add_probes('pgtap-choose-b', '{pgtap-choose-y}', false, true, '{0.2}', '{Bergamot}', true);
+SELECT pg_temp.use_perfume('pgtap-choose-y', '2000-12-30');
+SELECT is(pg_temp.drawn('2001-01-01'), 'y', 'of two perfumes the one used the day before is never drawn');
+SELECT pg_temp.add_probes('pgtap-choose-b', '{pgtap-choose-z}', false, true, '{0.3}', '{Bergamot}', true);
+SELECT pg_temp.use_perfume('pgtap-choose-z', '2000-12-29');
+SELECT is(pg_temp.drawn('2001-01-01'), 'y z', 'of three perfumes the one used the day before is never drawn');
+UPDATE public.daily_challenges SET challenge_date = '2001-01-02' WHERE challenge_date = '2000-12-31';
+SELECT is(pg_temp.drawn('2001-01-01'), 'y z', 'of three perfumes the one used the day after is never drawn');
 
 SELECT * FROM finish();
 ROLLBACK;

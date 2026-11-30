@@ -46,10 +46,16 @@ CREATE FUNCTION public.choose_daily_perfume(puzzle_date date, brand_gap_days int
  SET search_path TO ''
 AS $function$
   WITH candidates AS (
-    -- Perfumes of a brand used too close rank last, so they stay only when nothing else is left.
+    -- A perfume of an adjacent day ranks last and one of a brand used too close before it, so each
+    -- stays only when nothing better is left, and a lone perfume is still returned.
     SELECT e.perfume_id, e.xsolve_score, e.last_used,
       rank() OVER (
         ORDER BY EXISTS (
+          SELECT 1
+          FROM public.daily_challenges AS dc
+          WHERE dc.perfume_id = e.perfume_id
+            AND dc.challenge_date BETWEEN puzzle_date - 1 AND puzzle_date + 1
+        ), EXISTS (
           SELECT 1
           FROM public.daily_challenges AS dc
           JOIN public.perfumes AS used ON used.id = dc.perfume_id
@@ -57,14 +63,14 @@ AS $function$
             AND dc.challenge_date
               BETWEEN puzzle_date - (brand_gap_days - 1) AND puzzle_date + (brand_gap_days - 1)
         )
-      ) AS brand_place
+      ) AS spacing_place
     FROM public.eligible_puzzle_perfumes AS e
   ), rested AS (
     SELECT c.perfume_id, c.xsolve_score,
       rank() OVER (ORDER BY c.last_used NULLS FIRST) AS place,
       count(*) OVER () AS total
     FROM candidates AS c
-    WHERE c.brand_place = 1
+    WHERE c.spacing_place = 1
   ), graded AS (
     SELECT r.perfume_id, r.xsolve_score, percent_rank() OVER (ORDER BY r.xsolve_score) AS difficulty
     FROM rested AS r

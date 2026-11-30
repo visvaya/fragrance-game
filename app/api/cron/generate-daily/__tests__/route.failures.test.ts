@@ -247,6 +247,33 @@ describe("generate-daily cron failures", () => {
     expect(captureException).toHaveBeenCalledOnce();
   });
 
+  it("fails instead of numbering from 1 when the challenge number lookup errors", async () => {
+    resolveQuery.mockImplementation((table: string, calls: unknown[][]) =>
+      firstSelect(calls) === "challenge_number"
+        ? { data: null, error: { message: "timeout" } }
+        : healthyResponse(table, calls),
+    );
+
+    const response = await callCron();
+
+    expect(response.status).toBe(500);
+    expect(inserted()).toEqual([]);
+    expect(captureException).toHaveBeenCalledOnce();
+  });
+
+  it("numbers the first puzzle of an empty table 1", async () => {
+    resolveQuery.mockImplementation((table: string, calls: unknown[][]) =>
+      firstSelect(calls) === "challenge_number"
+        ? { data: null, error: null }
+        : healthyResponse(table, calls),
+    );
+
+    const response = await callCron();
+
+    expect(response.status).toBe(200);
+    expect(insertedRows()[0]).toMatchObject({ challenge_number: 1 });
+  });
+
   it("refreshes the cached puzzle when tomorrow fails after today was saved", async () => {
     resolveQuery.mockImplementation((table: string, calls: unknown[][]) =>
       table === PICK && inserted().length > 0

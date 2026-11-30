@@ -135,10 +135,15 @@ async function ensureChallenge(
     .select("challenge_number")
     .order("challenge_number", { ascending: false })
     .limit(1)
-    .single();
-  const { data: maxChallenge } = queryResult4 as {
+    .maybeSingle();
+  const { data: maxChallenge, error: maxError } = queryResult4 as {
     data: { challenge_number: number } | null;
+    error: { message: string } | null;
   };
+  // A failed read must not number the puzzle 1: the column is not unique.
+  if (maxError) {
+    throw new Error(`Challenge number lookup failed: ${maxError.message}`);
+  }
 
   const nextNumber = (maxChallenge?.challenge_number ?? 0) + 1;
 

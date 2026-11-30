@@ -192,8 +192,9 @@ describe.skipIf(!TEST_URL || !TEST_KEY)(
         [isoDate(0), 1],
         [isoDate(1), 2],
       ]);
-      for (const { perfume_id } of created)
-        expect(eligible).toContain(perfume_id);
+      expect(new Set(created.map((c) => c.perfume_id))).toEqual(
+        new Set(eligible),
+      );
       expect(created.map((c) => c.snapshot_metadata)).toEqual([
         { xsolve: 0.42 },
         { xsolve: 0.42 },
