@@ -30,6 +30,7 @@ import {
   type StoredGuess,
   UNKNOWN_VALUE,
   getArrayName,
+  hasNotes,
   mapPerfumeDetails,
 } from "@/lib/game/guess-history";
 import type {
@@ -864,10 +865,7 @@ export async function submitGuess(
     gameStatus: updatedSession.status as "active" | "won" | "lost",
     guessedPerfumeDetails: mapPerfumeDetails(guessedPerfume),
     guessedPerfumers: guessedPerfume.perfumers ?? [],
-    hasGuessedNotes:
-      (guessedPerfume.top_notes?.length ?? 0) > 0 ||
-      (guessedPerfume.middle_notes?.length ?? 0) > 0 ||
-      (guessedPerfume.base_notes?.length ?? 0) > 0,
+    hasGuessedNotes: hasNotes(guessedPerfume),
     imageUrl: nextImageUrl,
     newNonce: newNonce,
     result: isCorrect ? "correct" : "incorrect",

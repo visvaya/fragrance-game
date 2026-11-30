@@ -17,7 +17,7 @@ export type Attempt = {
   feedback: AttemptFeedback;
   gender?: string | undefined;
   guess: string;
-  hasGuessedNotes?: boolean; // True if guessed perfume has notes data
+  hasGuessedNotes?: boolean | undefined; // True if guessed perfume has notes data
   isCorrect?: boolean;
   isSkipped?: boolean;
   perfumeId?: string;
@@ -142,6 +142,7 @@ function hydrateAttempts(
           feedback: g.feedback,
           gender: g.gender,
           guess: g.perfumeName,
+          hasGuessedNotes: g.hasGuessedNotes,
           isCorrect: g.isCorrect,
           perfumeId: g.perfumeId,
           perfumers: g.perfumers,

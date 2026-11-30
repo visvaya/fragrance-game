@@ -98,7 +98,7 @@ async function loadGuessedPerfumes(
   const { data: perfumes, error } = (await createAdminClient()
     .from("perfumes")
     .select(
-      "id, name, brands(name), release_year, concentrations(name), gender, perfumers",
+      "id, name, brands(name), release_year, concentrations(name), gender, perfumers, top_notes, middle_notes, base_notes",
     )
     .in("id", ids)
     .limit(ids.length)) as {

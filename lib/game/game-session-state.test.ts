@@ -254,6 +254,20 @@ describe("gameSessionReducer", () => {
     expect(state.gameState).toBe("playing");
   });
 
+  it("sessionHydrated: keeps the missing-data marks of a guess", () => {
+    const state = gameSessionReducer(initialGameSessionState({}), {
+      challenge: CHALLENGE,
+      session: session({
+        guesses: [guessItem({ hasGuessedNotes: false, year: 0 })],
+      }),
+      type: "sessionHydrated",
+    });
+    expect(state.attempts[0]).toMatchObject({
+      hasGuessedNotes: false,
+      year: 0,
+    });
+  });
+
   it("sessionReady: marks the session ready", () => {
     const state = gameSessionReducer(playing({ sessionReady: false }), {
       type: "sessionReady",

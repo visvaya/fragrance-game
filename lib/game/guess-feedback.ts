@@ -53,7 +53,7 @@ export function cleanNote(note: string | null | undefined): string {
 type NotePyramid = { base: string[]; heart: string[]; top: string[] };
 
 /** The note columns of a perfume row; a missing level is null. */
-type NoteColumns = {
+export type NoteColumns = {
   base_notes: string[] | null;
   middle_notes: string[] | null;
   top_notes: string[] | null;

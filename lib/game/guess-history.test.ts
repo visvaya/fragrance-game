@@ -37,13 +37,16 @@ const emptyFeedback = {
 };
 
 const guessedRow: GuessedPerfumeRow = {
+  base_notes: null,
   brands: { name: "chanel" },
   concentrations: { name: "EDP" },
   gender: "feminine",
   id: GUESS_ID,
+  middle_notes: null,
   name: "Allure",
   perfumers: ["Someone"],
   release_year: 2003,
+  top_notes: ["Bergamot"],
 };
 
 const PERFUMES = new Map([[GUESS_ID, guessedRow]]);
@@ -87,6 +90,7 @@ describe("buildGuessHistory", () => {
         yearMatch: "close",
       },
       gender: "feminine",
+      hasGuessedNotes: true,
       isCorrect: false,
       perfumeId: GUESS_ID,
       perfumeName: "Allure",
@@ -127,6 +131,16 @@ describe("buildGuessHistory", () => {
       genderMatch: true,
       notesMatch: 0.5,
     });
+  });
+
+  it("marks a missing year and missing notes the way a fresh guess does", () => {
+    const bare = { ...guessedRow, release_year: null, top_notes: [] };
+    const [item] = buildGuessHistory(
+      [guess()],
+      new Map([[GUESS_ID, bare]]),
+      ANSWER,
+    );
+    expect(item).toMatchObject({ hasGuessedNotes: false, year: 0 });
   });
 
   it("drops a guess whose perfume row is missing", () => {
