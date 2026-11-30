@@ -36,7 +36,7 @@ jobs:
       # sha256 of age-v1.3.2-linux-amd64.tar.gz, the same as the digest GitHub lists for the asset.
       AGE_SHA256: cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10
       BUCKET: eauxle-db-backups
-      LOCAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      LOCAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
     steps:
       - name: Check the backup settings
         env:

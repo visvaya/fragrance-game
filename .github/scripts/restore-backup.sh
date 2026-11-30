@@ -9,7 +9,7 @@
 set -euo pipefail
 
 DIR=$1
-DB_URL=${LOCAL_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}
+DB_URL=${LOCAL_DB_URL:-postgresql://postgres:postgres@127.0.0.1:24322/postgres}
 QUIET_ERRORS=(-v VERBOSITY=sqlstate -v SHOW_CONTEXT=never)
 
 # Tables the dump fills, as a comma-separated list of quoted names.

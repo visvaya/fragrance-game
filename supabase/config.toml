@@ -5,9 +5,11 @@
 
 project_id = "rirboszzqowftfrfmmzp"
 
+# The ports lie below 32768, where Linux hands out no port to an outgoing connection: such a connection
+# on the default 54322 keeps Docker from publishing it, as CI runs failed to.
 [api]
 enabled = true
-port = 54321
+port = 24321
 # Expose both public and extensions schemas via PostgREST (mirrors cloud behaviour).
 schemas = ["public", "extensions", "storage", "graphql_public"]
 extra_search_path = ["public", "extensions"]
@@ -17,13 +19,13 @@ max_rows = 1000
 enabled = false
 
 [db]
-port = 54322
-shadow_port = 54320
+port = 24322
+shadow_port = 24320
 major_version = 17
 
 [db.pooler]
 enabled = false
-port = 54329
+port = 24329
 
 [db.seed]
 enabled = true
@@ -37,14 +39,14 @@ max_header_length = 4096
 
 [studio]
 enabled = true
-port = 54323
+port = 24323
 api_url = "http://127.0.0.1"
 
 [local_smtp]
 enabled = true
-port = 54324
-smtp_port = 54325
-pop3_port = 54326
+port = 24324
+smtp_port = 24325
+pop3_port = 24326
 
 [storage]
 enabled = true
