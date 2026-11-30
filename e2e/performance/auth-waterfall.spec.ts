@@ -70,12 +70,16 @@ test.describe("Auth Waterfall Diagnostics", () => {
   test("new user – anonymous sign-in stays within budget", async ({
     browser,
   }) => {
-    // Fresh context = no cookies = new user path. In CI the captcha stops the flow after the
-    // anonymous sign-in (init ends without session_ready), so only that step is measured.
+    // Fresh context = no cookies = new user path. With a Turnstile site key the anonymous sign-in
+    // runs after the widget's token, past the end of initGame, so wait for its own measure.
     const context = await browser.newContext();
     const page = await context.newPage();
     await page.goto("/en");
-    await waitForInitEnd(page);
+    await page.waitForFunction(
+      () =>
+        performance.getEntriesByName("eauxle.anon_auth", "measure").length > 0,
+      { timeout: 25_000 },
+    );
 
     const { marks, measures } = await collectMarksAndMeasures(page);
     printBreakdown("New User Auth Waterfall", measures, marks);
