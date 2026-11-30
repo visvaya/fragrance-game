@@ -14,7 +14,7 @@ type WhatsNewModalProperties = {
 
 /**
  * Lists what changed in the game, as written for players: the versions with notes, newest first, in the
- * page language. Technical versions (no notes) are left out; the version being played is shown at the end.
+ * page language. Technical versions (no notes) are left out; the version being played comes first.
  * @param props - Dialog state.
  * @param props.onClose - Called when the dialog asks to close.
  * @param props.open - Whether the dialog is shown.
@@ -36,11 +36,15 @@ export function WhatsNewModal({
       open={open}
       title={t("title")}
     >
-      {/* Versions with notes, newest first */}
+      {/* The version being played, then versions with notes, newest first */}
       <div
         className="space-y-6 overflow-y-auto p-6 pt-4 text-sm leading-relaxed text-foreground"
         data-lenis-prevent
       >
+        <p className="text-xs text-muted-foreground">
+          {t("version", { version: CHANGELOG[0]?.version ?? "" })}
+        </p>
+
         {entries.length === 0 ? (
           <p className="text-muted-foreground">{t("empty")}</p>
         ) : (
@@ -71,10 +75,6 @@ export function WhatsNewModal({
             </section>
           ))
         )}
-
-        <p className="border-t border-border pt-4 text-xs text-muted-foreground">
-          {t("version", { version: CHANGELOG[0]?.version ?? "" })}
-        </p>
       </div>
     </ModalFrame>
   );

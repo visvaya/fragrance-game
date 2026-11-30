@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 
@@ -68,13 +68,17 @@ describe("WhatsNewModal", () => {
     expect(screen.getByText(/24 listopada 2026/)).toBeTruthy();
   });
 
-  it("shows the version being played, also when it has no notes", () => {
+  it("shows the version being played above the list, also when it has no notes", () => {
     mocks.entries = [technical, older];
     renderModal();
 
-    expect(
-      within(screen.getByRole("dialog")).getByText(/Version 0\.9\.1/),
-    ).toBeTruthy();
+    const version = screen.getByText(`Version ${technical.version}`, {
+      exact: false,
+    });
+    const notes = screen.getByRole("heading", { level: 3 });
+    expect(version.compareDocumentPosition(notes)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it("says so when no version has notes yet", () => {
