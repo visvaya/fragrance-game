@@ -340,7 +340,7 @@ export async function getDailyChallenge(): Promise<DailyChallenge | null> {
   }
 
   // CRITICAL: xsolve must be present for difficulty calculation
-  // The daily cron draws only perfumes with a score (pick_daily_perfume) and stores it with the
+  // The daily cron draws only perfumes with a score (choose_daily_perfume) and stores it with the
   // challenge, but we validate defensively to catch any manual insertions or bugs.
   // The snapshot stays on the server: some early challenges stored the answer in it.
   const { snapshot_metadata: snapshot, ...challenge } = data;

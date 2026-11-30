@@ -112,6 +112,13 @@ export type Database = {
             foreignKeyName: "daily_challenges_perfume_id_fkey";
             columns: ["perfume_id"];
             isOneToOne: false;
+            referencedRelation: "eligible_puzzle_perfumes";
+            referencedColumns: ["perfume_id"];
+          },
+          {
+            foreignKeyName: "daily_challenges_perfume_id_fkey";
+            columns: ["perfume_id"];
+            isOneToOne: false;
             referencedRelation: "perfume_autocomplete_cache";
             referencedColumns: ["perfume_id"];
           },
@@ -389,6 +396,13 @@ export type Database = {
             foreignKeyName: "perfume_asset_sources_perfume_id_fkey";
             columns: ["perfume_id"];
             isOneToOne: false;
+            referencedRelation: "eligible_puzzle_perfumes";
+            referencedColumns: ["perfume_id"];
+          },
+          {
+            foreignKeyName: "perfume_asset_sources_perfume_id_fkey";
+            columns: ["perfume_id"];
+            isOneToOne: false;
             referencedRelation: "perfume_autocomplete_cache";
             referencedColumns: ["perfume_id"];
           },
@@ -447,6 +461,13 @@ export type Database = {
           updated_at?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "perfume_assets_perfume_id_fkey";
+            columns: ["perfume_id"];
+            isOneToOne: true;
+            referencedRelation: "eligible_puzzle_perfumes";
+            referencedColumns: ["perfume_id"];
+          },
           {
             foreignKeyName: "perfume_assets_perfume_id_fkey";
             columns: ["perfume_id"];
@@ -768,6 +789,24 @@ export type Database = {
         };
         Relationships: [];
       };
+      eligible_puzzle_perfumes: {
+        Row: {
+          brand_id: string;
+          last_used: string | null;
+          perfume_id: string;
+          xsolve_score: number | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "perfumes_brand_id_fkey";
+            columns: ["brand_id"];
+            isOneToOne: false;
+            referencedRelation: "brands";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       perfume_autocomplete_cache: {
         Row: {
           brand_name: string;
@@ -831,6 +870,14 @@ export type Database = {
       };
     };
     Functions: {
+      choose_daily_perfume: {
+        Args: { brand_gap_days?: number; puzzle_date: string };
+        Returns: {
+          perfume_id: string;
+          unused_for_a_year: number;
+          xsolve_score: number;
+        }[];
+      };
       delete_auth_session: { Args: { session_id: string }; Returns: undefined };
       f_unaccent: { Args: { "": string }; Returns: string };
       guest_merge_preview: {

@@ -2,18 +2,23 @@ import { NextRequest } from "next/server";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { captureException, queries, resolveQuery, revalidateTag } = vi.hoisted(
-  () => ({
-    captureException: vi.fn(),
-    queries: [] as { calls: unknown[][]; table: string }[],
-    resolveQuery: vi.fn(),
-    revalidateTag: vi.fn(),
-  }),
-);
+const {
+  captureException,
+  captureMessage,
+  queries,
+  resolveQuery,
+  revalidateTag,
+} = vi.hoisted(() => ({
+  captureException: vi.fn(),
+  captureMessage: vi.fn(),
+  queries: [] as { calls: unknown[][]; table: string }[],
+  resolveQuery: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
 
 vi.mock("@/lib/env", () => ({ env: { CRON_SECRET: "test-cron-secret" } }));
 vi.mock("next/cache", () => ({ revalidateTag }));
-vi.mock("@sentry/nextjs", () => ({ captureException }));
+vi.mock("@sentry/nextjs", () => ({ captureException, captureMessage }));
 
 /**
  * A chainable query builder that records every call; awaiting it asks
@@ -56,8 +61,12 @@ vi.mock("@/lib/supabase/server", () => ({
 import { GET } from "../route";
 
 const PERFUME_ID = "11111111-1111-4111-8111-111111111111";
-const PICK = "pick_daily_perfume";
-const PICKED = { perfume_id: PERFUME_ID, xsolve_score: 0.42 };
+const PICK = "choose_daily_perfume";
+const PICKED = {
+  perfume_id: PERFUME_ID,
+  unused_for_a_year: 30,
+  xsolve_score: 0.42,
+};
 
 const firstSelect = (calls: unknown[][]): unknown =>
   calls.find(([method]) => method === "select")?.[1];
@@ -91,13 +100,6 @@ const pickArgs = () =>
     .filter((query) => query.table === PICK)
     .map((query) => query.calls[0]?.[1]);
 
-/** The UTC date `days` days before now, as the route computes the exclusion window. */
-const daysAgo = (days: number): string => {
-  const date = new Date();
-  date.setUTCDate(date.getUTCDate() - days);
-  return date.toISOString().slice(0, 10);
-};
-
 describe("generate-daily cron failures", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -125,34 +127,81 @@ describe("generate-daily cron failures", () => {
     ]);
   });
 
-  it("picks outside the last 30 days, then outside the last 7 when the pool is exhausted", async () => {
+  it("dates and stamps both puzzles from one reading of the clock", async () => {
     vi.useFakeTimers({
-      now: new Date("2026-03-10T00:00:05Z"),
+      now: new Date("2026-03-10T23:59:59.900Z"),
       toFake: ["Date"],
     });
+    // The run crosses midnight while the database answers.
+    resolveQuery.mockImplementation((table: string, calls: unknown[][]) => {
+      vi.setSystemTime(new Date("2026-03-11T00:00:05Z"));
+      return healthyResponse(table, calls);
+    });
+
+    try {
+      await callCron();
+
+      expect(pickArgs()).toEqual([
+        { puzzle_date: "2026-03-10" },
+        { puzzle_date: "2026-03-11" },
+      ]);
+      const seedHash = `auto-${Date.parse("2026-03-10T23:59:59.900Z")}`;
+      expect(insertedRows()).toEqual([
+        expect.objectContaining({
+          challenge_date: "2026-03-10",
+          grace_deadline_at_utc: "2026-03-10T23:59:59.999Z",
+          seed_hash: seedHash,
+        }),
+        expect.objectContaining({
+          challenge_date: "2026-03-11",
+          grace_deadline_at_utc: "2026-03-11T23:59:59.999Z",
+          seed_hash: seedHash,
+        }),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("warns once when fewer than 30 perfumes have rested for a year", async () => {
+    const stocks = [30, 29];
     resolveQuery.mockImplementation((table: string, calls: unknown[][]) =>
       table === PICK
         ? {
-            data: pickArgs().length % 2 === 1 ? null : PICKED,
+            data: { ...PICKED, unused_for_a_year: stocks.shift() },
             error: null,
           }
         : healthyResponse(table, calls),
     );
 
-    try {
-      const response = await callCron();
+    const response = await callCron();
 
-      expect(response.status).toBe(200);
-      expect(pickArgs()).toEqual([
-        { exclude_since: "2026-02-08" },
-        { exclude_since: "2026-03-03" },
-        { exclude_since: "2026-02-08" },
-        { exclude_since: "2026-03-03" },
-      ]);
-      expect(inserted()).toEqual(["daily_challenges", "daily_challenges"]);
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(response.status).toBe(200);
+    expect(captureMessage).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+      extra: { unused_for_a_year: 29 },
+      fingerprint: ["generate-daily-low-stock"],
+      level: "warning",
+      tags: { cron: "generate-daily" },
+    });
+  });
+
+  it("does not warn when 30 perfumes have rested for a year", async () => {
+    await callCron();
+
+    expect(captureMessage).not.toHaveBeenCalled();
+  });
+
+  it("does not warn when both puzzles already exist", async () => {
+    resolveQuery.mockImplementation(() => ({
+      data: { challenge_number: 7, id: "existing", perfume_id: PERFUME_ID },
+      error: null,
+    }));
+
+    const response = await callCron();
+
+    expect(response.status).toBe(200);
+    expect(pickArgs()).toEqual([]);
+    expect(captureMessage).not.toHaveBeenCalled();
   });
 
   it("fails without inserting when no perfume is eligible", async () => {
@@ -165,10 +214,7 @@ describe("generate-daily cron failures", () => {
     const response = await callCron();
 
     expect(response.status).toBe(500);
-    expect(pickArgs()).toEqual([
-      { exclude_since: daysAgo(30) },
-      { exclude_since: daysAgo(7) },
-    ]);
+    expect(pickArgs()).toHaveLength(1);
     expect(inserted()).toEqual([]);
     expect(captureException).toHaveBeenCalledOnce();
   });

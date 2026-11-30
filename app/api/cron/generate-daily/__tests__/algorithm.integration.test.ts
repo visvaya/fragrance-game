@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * The generate-daily cron against a real database: the route, `pick_daily_perfume` and the table
+ * The generate-daily cron against a real database: the route, `choose_daily_perfume` and the table
  * constraints together. The suite deletes every challenge, asset, perfume, brand and concentration,
  * so it runs only against a local Supabase stack and refuses any other host.
  *
@@ -228,25 +228,61 @@ describe.skipIf(!TEST_URL || !TEST_KEY)(
       expect(created.map((c) => c.challenge_number)).toEqual([42, 43]);
     });
 
-    it("falls back to the 7-day window when the 30-day pool is empty", async () => {
+    it("picks the perfumes used longest ago, oldest first", async () => {
       const usedTenDaysAgo = await addPerfume("used-ten-days-ago");
       const usedTwentyDaysAgo = await addPerfume("used-twenty-days-ago");
-      await addChallenge(usedTwentyDaysAgo, -20, 1);
-      await addChallenge(usedTenDaysAgo, -10, 2);
+      const usedSixtyDaysAgo = await addPerfume("used-sixty-days-ago");
+      await addChallenge(usedSixtyDaysAgo, -60, 1);
+      await addChallenge(usedTwentyDaysAgo, -20, 2);
+      await addChallenge(usedTenDaysAgo, -10, 3);
 
       const run = await runCron();
 
       expect(run.status).toBe(200);
       const created = await challengesFrom(0);
-      expect(created).toHaveLength(2);
-      expect(new Set(created.map((c) => c.perfume_id))).toEqual(
-        new Set([usedTenDaysAgo, usedTwentyDaysAgo]),
-      );
+      expect(created.map((c) => c.perfume_id)).toEqual([
+        usedSixtyDaysAgo,
+        usedTwentyDaysAgo,
+      ]);
     });
 
-    it("fails without inserting when no perfume is left in the 7-day window", async () => {
+    it("keeps a brand apart from its puzzle of the day before", async () => {
+      const usedYesterday = await addPerfume("used-yesterday");
+      await addPerfume("same-brand-never-used");
+      const otherBrand = await supabase
+        .from("brands")
+        .insert({ name: "Other Brand", slug: "other-brand" })
+        .select("id")
+        .single();
+      if (otherBrand.error) throw new Error(otherBrand.error.message);
+      const otherBrandUsed = await addPerfume("other-brand-used", {
+        brand_id: otherBrand.data.id,
+      });
+      await addChallenge(otherBrandUsed, -30, 1);
+      await addChallenge(usedYesterday, -1, 2);
+
+      await runCron();
+
+      const created = await challengesFrom(0);
+      expect(created[0]?.perfume_id).toBe(otherBrandUsed);
+    });
+
+    it("repeats the only perfume instead of leaving a day without a puzzle", async () => {
       const usedYesterday = await addPerfume("used-yesterday");
       await addChallenge(usedYesterday, -1, 1);
+
+      const run = await runCron();
+
+      expect(run.status).toBe(200);
+      const created = await challengesFrom(0);
+      expect(created.map((c) => c.perfume_id)).toEqual([
+        usedYesterday,
+        usedYesterday,
+      ]);
+    });
+
+    it("fails without inserting when no perfume is eligible", async () => {
+      await addPerfume("inactive", { is_active: false });
 
       const run = await runCron();
 

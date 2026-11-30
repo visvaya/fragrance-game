@@ -10,6 +10,9 @@ import { createAdminClient } from "@/lib/supabase/server";
 
 import type { TablesInsert } from "@/types/supabase";
 
+/** One month of puzzles that repeat nothing from the last year. */
+const LOW_STOCK_PUZZLES = 30;
+
 /**
  * Vercel Cron Job: Generate Daily Challenge
  *
@@ -36,14 +39,15 @@ export async function GET(request: NextRequest): Promise<Response> {
   try {
     const adminSupabase = createAdminClient();
     // Check TODAY (Self-Healing) + TOMORROW (Standard) sequentially
-    const todayString = new Date().toISOString().slice(0, 10);
-    const tomorrow = new Date();
-    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    const tomorrowString = tomorrow.toISOString().slice(0, 10);
+    const now = new Date();
     const results = [
-      await ensureChallenge(adminSupabase, todayString),
-      await ensureChallenge(adminSupabase, tomorrowString),
+      await ensureChallenge(adminSupabase, utcDate(now, 0), now),
+      await ensureChallenge(adminSupabase, utcDate(now, 1), now),
     ];
+    reportLowStock(
+      results.findLast((result) => result.unused_for_a_year !== undefined)
+        ?.unused_for_a_year,
+    );
 
     return NextResponse.json({
       results,
@@ -68,9 +72,31 @@ export async function GET(request: NextRequest): Promise<Response> {
   }
 }
 
+/** The UTC date `days` days after `now`, as YYYY-MM-DD. */
+function utcDate(now: Date, days: number): string {
+  const date = new Date(now);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+const seedHash = (now: Date): string => `auto-${now.getTime()}`;
+
+/** Warns Sentry when puzzles will soon repeat within a year; one issue, whatever the count. */
+function reportLowStock(unusedForAYear: number | undefined): void {
+  if (unusedForAYear === undefined || unusedForAYear >= LOW_STOCK_PUZZLES)
+    return;
+  Sentry.captureMessage("Few perfumes left that were not used for a year", {
+    extra: { unused_for_a_year: unusedForAYear },
+    fingerprint: ["generate-daily-low-stock"],
+    level: "warning",
+    tags: { cron: "generate-daily" },
+  });
+}
+
 async function ensureChallenge(
   supabase: ReturnType<typeof createAdminClient>,
   dateString: string,
+  now: Date,
 ) {
   // 1. Check if exists. A failed lookup must not read as "missing": the insert would then hit the
   // unique date or, worse, a later step would run on partial data.
@@ -96,20 +122,14 @@ async function ensureChallenge(
 
   console.warn(`[CRON] Generating missing challenge for ${dateString}...`);
 
-  // 2-4. A perfume not used in the last 30 days; if the pool is exhausted, in the last 7.
-  const primary = await pickPerfume(supabase, 30);
-  if (!primary) {
-    console.warn(
-      `[CRON] Pool exhausted for ${dateString}. Retrying with 7-day exclusion.`,
-    );
-  }
-  const selected = primary ?? (await pickPerfume(supabase, 7));
+  // 2. Choose the perfume
+  const selected = await choosePerfume(supabase, dateString);
 
   if (!selected) {
     throw new Error(`No eligible perfumes found for ${dateString}.`);
   }
 
-  // 5. Get Next Challenge Number
+  // 3. Get Next Challenge Number
   const queryResult4 = await supabase
     .from("daily_challenges")
     .select("challenge_number")
@@ -122,7 +142,7 @@ async function ensureChallenge(
 
   const nextNumber = (maxChallenge?.challenge_number ?? 0) + 1;
 
-  // 6. Insert & Validate
+  // 4. Insert & Validate
   const deadline = new Date(dateString);
   deadline.setUTCHours(23, 59, 59, 999);
 
@@ -132,7 +152,7 @@ async function ensureChallenge(
     grace_deadline_at_utc: deadline.toISOString(),
     mode: "standard",
     perfume_id: selected.perfume_id,
-    seed_hash: `auto-${Date.now()}`,
+    seed_hash: seedHash(now),
     // The difficulty the puzzle is published with, so a later catalogue import cannot rescore it.
     snapshot_metadata: {
       xsolve: selected.xsolve_score,
@@ -161,32 +181,33 @@ async function ensureChallenge(
     id: newChallenge.id,
     perfume_id: selected.perfume_id,
     status: "created",
+    unused_for_a_year: selected.unused_for_a_year,
   };
 }
 
-const PickedPerfume = z
-  .object({ perfume_id: z.string(), xsolve_score: z.number() })
+const ChosenPerfume = z
+  .object({
+    perfume_id: z.string(),
+    unused_for_a_year: z.number(),
+    xsolve_score: z.number(),
+  })
   .nullable();
 
 /**
- * One eligible perfume drawn at random in the database (`pick_daily_perfume`), skipping perfumes
- * used by challenges dated within the last `days` days (future dates included); null when none is
- * left. The draw runs in SQL because a PostgREST response stops at 1000 rows.
+ * The eligible perfume used longest ago, chosen in the database (`choose_daily_perfume`); null when
+ * none is eligible. The choice runs in SQL because a PostgREST response stops at 1000 rows.
  */
-async function pickPerfume(
+async function choosePerfume(
   supabase: ReturnType<typeof createAdminClient>,
-  days: number,
+  puzzleDate: string,
 ) {
-  const since = new Date();
-  since.setUTCDate(since.getUTCDate() - days);
   const result = (await supabase
-    .rpc("pick_daily_perfume", {
-      exclude_since: z.iso.date().parse(since.toISOString().slice(0, 10)),
+    .rpc("choose_daily_perfume", {
+      puzzle_date: z.iso.date().parse(puzzleDate),
     })
     .maybeSingle()) as { data: unknown; error: { message: string } | null };
-  // A failed draw must not fall through to the shorter exclusion window.
   if (result.error) {
-    throw new Error(`Perfume pick failed: ${result.error.message}`);
+    throw new Error(`Perfume choice failed: ${result.error.message}`);
   }
-  return PickedPerfume.parse(result.data);
+  return ChosenPerfume.parse(result.data);
 }
