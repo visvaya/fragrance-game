@@ -3,6 +3,16 @@
     "date": "2026-11-30",
     "notes": [
       {
+        "en": "When you type a brand with the full name of a perfume, the suggestions list every version of it.",
+        "pl": "Gdy wpiszesz markę z pełną nazwą perfum, podpowiedzi pokażą wszystkie ich wersje."
+      }
+    ],
+    "version": "0.15.0"
+  },
+  {
+    "date": "2026-11-30",
+    "notes": [
+      {
         "en": "The list of suggestions says how many matches it does not show, and finds a perfume better when you type the brand and the name together.",
         "pl": "Lista podpowiedzi mówi, ilu pasujących wyników nie pokazuje, i lepiej znajduje perfumy, gdy wpiszesz markę razem z nazwą."
       }

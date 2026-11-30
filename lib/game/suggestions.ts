@@ -77,6 +77,18 @@ function hasEveryWord(
   );
 }
 
+/** Whether the query is the whole name, alone or joined with the brand. */
+function isExactName(
+  { brand_norm, name_norm }: PerfumeSuggestion,
+  normalizedQuery: string,
+): boolean {
+  return [
+    name_norm,
+    `${brand_norm} ${name_norm}`,
+    `${name_norm} ${brand_norm}`,
+  ].includes(normalizedQuery);
+}
+
 /**
  * Scores a suggestion by how well its brand/name matches the query. A query may join the
  * two ("tom ford oud"): it then counts like a match of one of them.
@@ -177,19 +189,18 @@ export function rankSuggestions(
  * The first 10 suggestions, or up to 30 exact name matches, never splitting a group of
  * same-name variants at the cut. On the last attempt everything is shown.
  * @param candidates - Suggestions that match the query, best first.
- * @param query - The validated query as typed.
+ * @param normalizedQuery - Query after `normalizeText`.
  * @param isLastAttempt - Whether the player is on the last attempt.
  */
 function cutSuggestions(
   candidates: PerfumeSuggestion[],
-  query: string,
+  normalizedQuery: string,
   isLastAttempt: boolean,
 ): PerfumeSuggestion[] {
   if (isLastAttempt || candidates.length <= DEFAULT_LIMIT) return candidates;
 
-  const queryLower = query.toLowerCase();
-  const exactMatches = candidates.filter(
-    (item) => item.name.toLowerCase() === queryLower,
+  const exactMatches = candidates.filter((item) =>
+    isExactName(item, normalizedQuery),
   );
   if (exactMatches.length >= DEFAULT_LIMIT) {
     return exactMatches.slice(0, EXACT_MATCH_LIMIT);
@@ -218,12 +229,11 @@ function cutSuggestions(
  * @param search - The search the suggestions come from.
  * @param search.isLastAttempt - Whether the player is on the last attempt.
  * @param search.limit - Number of rows the search stops at.
- * @param search.query - The validated query as typed.
  */
 export function selectSuggestions(
   ranked: PerfumeSuggestion[],
   normalizedQuery: string,
-  search: { isLastAttempt: boolean; limit: number; query: string },
+  search: { isLastAttempt: boolean; limit: number },
 ): SearchResult {
   const relevant = ranked.filter(
     (item) => relevanceScore(item, normalizedQuery) > 0,
@@ -231,7 +241,7 @@ export function selectSuggestions(
   const candidates = relevant.length > 0 ? relevant : ranked;
   const suggestions = cutSuggestions(
     candidates,
-    search.query,
+    normalizedQuery,
     search.isLastAttempt,
   );
   return {

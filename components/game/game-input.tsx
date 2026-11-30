@@ -157,12 +157,12 @@ type HiddenResultsHintProperties = Readonly<{
   text: string | null;
 }>;
 
-/** Last line of the suggestion list, always in view; nothing without a text. */
+/** Last line of the suggestion list, seen after scrolling to its end; nothing without a text. */
 function HiddenResultsHint({ id, text }: HiddenResultsHintProperties) {
   if (text === null) return null;
   return (
     <div
-      className="sticky bottom-0 border-t border-muted bg-background px-4 py-2 text-center text-xs text-muted-foreground"
+      className="px-4 py-3 text-center text-xs text-muted-foreground"
       id={id}
     >
       {text}
@@ -767,7 +767,7 @@ export function GameInput() {
         {/* Suggestions dropdown (Behind Input Surface) */}
         {hasTransitionedIn || shouldShowList ? (
           <div
-            className={`!absolute bottom-full left-0 z-10 max-h-56 w-full touch-pan-y scroll-pb-9 !overflow-y-auto rounded-t-md border-x border-t panel-border bg-background/100 panel-shadow backdrop-blur-none ${
+            className={`!absolute bottom-full left-0 z-10 max-h-56 w-full touch-pan-y !overflow-y-auto rounded-t-md border-x border-t panel-border bg-background/100 panel-shadow backdrop-blur-none ${
               shouldShowList
                 ? "duration-200 ease-out animate-in fade-in slide-in-from-bottom-12"
                 : "duration-200 ease-in animate-out fade-out slide-out-to-bottom-12"
