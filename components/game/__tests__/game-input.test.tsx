@@ -18,7 +18,7 @@ const { mockUseGameActions, mockUseGameState, mockUseUIPreferences } =
   }));
 
 const { mockSearchPerfumes } = vi.hoisted(() => ({
-  mockSearchPerfumes: vi.fn().mockResolvedValue([]),
+  mockSearchPerfumes: vi.fn(),
 }));
 
 vi.mock("@/components/game/contexts", () => ({
@@ -83,6 +83,12 @@ globalThis.window.HTMLElement.prototype.scrollIntoView = vi.fn();
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
+
+/** A search result that shows `suggestions` and hides nothing unless told so. */
+const found = (
+  suggestions: unknown[],
+  hidden?: { hiddenCount: number; mayHaveMore: boolean },
+) => ({ hiddenCount: 0, mayHaveMore: false, ...hidden, suggestions });
 
 const DAILY_PERFUME: DailyPerfume = {
   concentration: "EDP",
@@ -183,7 +189,7 @@ describe("GameInput", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useRealTimers();
-    mockSearchPerfumes.mockResolvedValue([]);
+    mockSearchPerfumes.mockResolvedValue(found([]));
   });
 
   describe("rendering states", () => {
@@ -468,7 +474,7 @@ describe("GameInput", () => {
 
   describe("autocomplete search", () => {
     it("calls searchPerfumes after debounce period", async () => {
-      mockSearchPerfumes.mockResolvedValue([]);
+      mockSearchPerfumes.mockResolvedValue(found([]));
       renderGameInput();
 
       const input = screen.getByTestId("game-input");
@@ -525,7 +531,7 @@ describe("GameInput", () => {
     }
 
     it("says nothing matched when the search finds nothing", async () => {
-      mockSearchPerfumes.mockResolvedValue([]);
+      mockSearchPerfumes.mockResolvedValue(found([]));
 
       expect(await searchUntil("noResults")).toBeInTheDocument();
       expect(screen.queryByText("searchFailed")).not.toBeInTheDocument();
@@ -541,7 +547,7 @@ describe("GameInput", () => {
 
     it("shows suggestion items when search returns results", async () => {
       const suggestion = makeSuggestion();
-      mockSearchPerfumes.mockResolvedValue([suggestion]);
+      mockSearchPerfumes.mockResolvedValue(found([suggestion]));
       renderGameInput();
 
       const input = screen.getByTestId("game-input");
@@ -558,9 +564,11 @@ describe("GameInput", () => {
     });
 
     it("does not repeat the brand when the name starts with it", async () => {
-      mockSearchPerfumes.mockResolvedValue([
-        makeSuggestion({ name: "Dior Homme", name_norm: "dior homme" }),
-      ]);
+      mockSearchPerfumes.mockResolvedValue(
+        found([
+          makeSuggestion({ name: "Dior Homme", name_norm: "dior homme" }),
+        ]),
+      );
       renderGameInput();
 
       const input = screen.getByTestId("game-input");
@@ -570,6 +578,30 @@ describe("GameInput", () => {
 
       const option = await screen.findByRole("option", {}, { timeout: 2000 });
       expect(option.textContent).toMatch(/^Dior Homme/);
+    });
+
+    it.each([
+      [{ hiddenCount: 4, mayHaveMore: false }, "hidden"],
+      [{ hiddenCount: 20, mayHaveMore: true }, "hiddenAtLeast"],
+      [{ hiddenCount: 0, mayHaveMore: true }, "hiddenMore"],
+    ])("tells about results left out: %o", async (hidden, message) => {
+      mockSearchPerfumes.mockResolvedValue(found([makeSuggestion()], hidden));
+
+      const hint = await searchUntil(message);
+      expect(screen.getByTestId("game-input")).toHaveAttribute(
+        "aria-describedby",
+        hint.id,
+      );
+    });
+
+    it("says nothing about hidden results when the list is complete", async () => {
+      mockSearchPerfumes.mockResolvedValue(found([makeSuggestion()]));
+      renderGameInput();
+
+      const user = userEvent.setup();
+      await user.type(screen.getByTestId("game-input"), "sauvage");
+      await screen.findByRole("option", {}, { timeout: 2000 });
+      expect(screen.queryByText(/^hidden/)).not.toBeInTheDocument();
     });
   });
 
@@ -581,7 +613,7 @@ describe("GameInput", () => {
         makeSuggestion({ name: "Sauvage", perfume_id: "id-1" }),
         makeSuggestion({ name: "Bleu", perfume_id: "id-2" }),
       ];
-      mockSearchPerfumes.mockResolvedValue(suggestions);
+      mockSearchPerfumes.mockResolvedValue(found(suggestions));
       renderGameInput({}, overrides);
 
       const input = screen.getByTestId("game-input");
@@ -611,7 +643,7 @@ describe("GameInput", () => {
 
     it("calls makeGuess when Enter is pressed with single suggestion", async () => {
       const suggestion = makeSuggestion();
-      mockSearchPerfumes.mockResolvedValue([suggestion]);
+      mockSearchPerfumes.mockResolvedValue(found([suggestion]));
       const makeGuess = vi.fn().mockResolvedValue(undefined);
       renderGameInput({}, { makeGuess });
 
@@ -651,7 +683,7 @@ describe("GameInput", () => {
 
     it("ignores Enter that confirms an IME composition", async () => {
       const suggestion = makeSuggestion();
-      mockSearchPerfumes.mockResolvedValue([suggestion]);
+      mockSearchPerfumes.mockResolvedValue(found([suggestion]));
       const makeGuess = vi.fn().mockResolvedValue(undefined);
       renderGameInput({}, { makeGuess });
 
@@ -685,7 +717,7 @@ describe("GameInput", () => {
     it("keeps a pick made while the sign-in is pending and sends it once auth is ready", async () => {
       // A new player with an SSR challenge: no session yet, sign-in still running.
       const suggestion = makeSuggestion();
-      mockSearchPerfumes.mockResolvedValue([suggestion]);
+      mockSearchPerfumes.mockResolvedValue(found([suggestion]));
       const makeGuess = vi.fn().mockResolvedValue(undefined);
       const pending = {
         authReady: false,
@@ -722,7 +754,7 @@ describe("GameInput", () => {
 
     it("drops a queued pick when the sign-in has failed", async () => {
       const suggestion = makeSuggestion();
-      mockSearchPerfumes.mockResolvedValue([suggestion]);
+      mockSearchPerfumes.mockResolvedValue(found([suggestion]));
       const pending = {
         authReady: false,
         sessionId: null,
@@ -760,7 +792,7 @@ describe("GameInput", () => {
 
     it("calls makeGuess when suggestion is clicked", async () => {
       const suggestion = makeSuggestion();
-      mockSearchPerfumes.mockResolvedValue([suggestion]);
+      mockSearchPerfumes.mockResolvedValue(found([suggestion]));
       const makeGuess = vi.fn().mockResolvedValue(undefined);
       renderGameInput({}, { makeGuess });
 
@@ -790,7 +822,7 @@ describe("GameInput", () => {
 
     it("marks duplicate suggestions as disabled", async () => {
       const suggestion = makeSuggestion({ perfume_id: "dup-id" });
-      mockSearchPerfumes.mockResolvedValue([suggestion]);
+      mockSearchPerfumes.mockResolvedValue(found([suggestion]));
       renderGameInput({
         attempts: [
           {

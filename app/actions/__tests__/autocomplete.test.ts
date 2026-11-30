@@ -67,6 +67,11 @@ import { maskYear } from "@/lib/utils/brand-masking";
 
 import { searchPerfumes } from "../autocomplete";
 
+const suggestionsFor = async (...search: Parameters<typeof searchPerfumes>) => {
+  const { suggestions } = await searchPerfumes(...search);
+  return suggestions;
+};
+
 /** One mock as both the user client (auth) and the service role client (search RPC). */
 function mockClients(client: object): void {
   vi.mocked(createClient).mockResolvedValue(client as never);
@@ -106,14 +111,14 @@ describe("autocomplete", () => {
 
     describe("input validation", () => {
       it("returns empty array for query less than 3 characters", async () => {
-        const result = await searchPerfumes("ab");
+        const result = await suggestionsFor("ab");
 
         expect(result).toEqual([]);
       });
 
       it("returns empty array for query exceeding 100 characters", async () => {
         const longQuery = "a".repeat(101);
-        const result = await searchPerfumes(longQuery);
+        const result = await suggestionsFor(longQuery);
 
         expect(result).toEqual([]);
       });
@@ -131,7 +136,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("Chanel");
+        const result = await suggestionsFor("Chanel");
 
         expect(result).toEqual([]);
         expect(mockSupabaseClient.rpc).toHaveBeenCalled();
@@ -292,7 +297,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("NonexistentPerfume123");
+        const result = await suggestionsFor("NonexistentPerfume123");
 
         expect(result).toEqual([]);
       });
@@ -323,7 +328,7 @@ describe("autocomplete", () => {
         mockClients(mockSupabaseClient);
 
         // Attempt 2: should show first digit
-        const result = await searchPerfumes("Sauvage", "session-123", 2);
+        const result = await suggestionsFor("Sauvage", "session-123", 2);
 
         expect(maskYear).toHaveBeenCalledWith(2015, 2);
         expect(result[0]?.year).toBe("2⎵⎵⎵");
@@ -359,7 +364,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("Chanel No. 5", "session-123", 2);
+        const result = await suggestionsFor("Chanel No. 5", "session-123", 2);
 
         // Both should show full year because they're duplicates
         expect(result[0]?.year).toBe("1921");
@@ -389,7 +394,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("Unknown", "session-123", 3);
+        const result = await suggestionsFor("Unknown", "session-123", 3);
 
         expect(result[0]?.year).toBeNull();
         expect(result[0]?.display_name).not.toContain("(");
@@ -420,7 +425,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("Sauvage", "session-123", 6);
+        const result = await suggestionsFor("Sauvage", "session-123", 6);
 
         expect(result[0]?.display_name).toMatch(
           /^Dior - Sauvage Eau de Parfum \(2015\)$/,
@@ -450,7 +455,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("Test", "session-123", 6);
+        const result = await suggestionsFor("Test", "session-123", 6);
 
         expect(result[0]?.display_name).toBe(
           "Test Brand - Test Perfume (2020)",
@@ -480,7 +485,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("Sauvage", "session-123", 3);
+        const result = await suggestionsFor("Sauvage", "session-123", 3);
 
         expect(result[0]).toHaveProperty("perfume_id");
         expect(result[0]).toHaveProperty("name");
@@ -514,7 +519,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("Perfume", "session-123", 3);
+        const result = await suggestionsFor("Perfume", "session-123", 3);
 
         expect(result).toHaveLength(10);
       });
@@ -564,7 +569,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("Perfume", "session-123", 3);
+        const result = await suggestionsFor("Perfume", "session-123", 3);
 
         // Should include all 12 items (9 unique + 3 duplicates)
         expect(result).toHaveLength(12);
@@ -614,7 +619,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("Perfume", "session-123", 3);
+        const result = await suggestionsFor("Perfume", "session-123", 3);
 
         // Should include 11 items (9 unique + 2 duplicates, stops before Different Perfume)
         expect(result).toHaveLength(11);
@@ -734,7 +739,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("XYZ123NotFound", "session-123", 3);
+        const result = await suggestionsFor("XYZ123NotFound", "session-123", 3);
 
         expect(result).toEqual([]);
       });
@@ -752,7 +757,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("Chanel");
+        const result = await suggestionsFor("Chanel");
 
         expect(result).toEqual([]);
         expect(mockSupabaseClient.rpc).toHaveBeenCalled();
@@ -795,7 +800,7 @@ describe("autocomplete", () => {
 
         mockClients(mockSupabaseClient);
 
-        const result = await searchPerfumes("Sauvage", "session-123", 2);
+        const result = await suggestionsFor("Sauvage", "session-123", 2);
 
         // All three should be returned (different concentrations = different perfumes)
         expect(result).toHaveLength(3);

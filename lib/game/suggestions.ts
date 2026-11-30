@@ -1,7 +1,7 @@
 import { normalizeText } from "@/lib/utils";
 import { maskYear } from "@/lib/utils/brand-masking";
 
-import type { PerfumeSuggestion } from "@/lib/types/game";
+import type { PerfumeSuggestion, SearchResult } from "@/lib/types/game";
 
 /** A row of the perfume search, before masking and ranking. */
 export type FragranceRow = {
@@ -64,8 +64,22 @@ function displayName(item: PerfumeSuggestion, year: string | null): string {
   return `${brandPrefix}${item.name}${concentrationSuffix}${yearSuffix}`;
 }
 
+/** Whether the query has several words and each starts a word of the brand or the name. */
+function hasEveryWord(
+  { brand_norm, name_norm }: PerfumeSuggestion,
+  normalizedQuery: string,
+): boolean {
+  const words = `${brand_norm} ${name_norm}`.split(" ");
+  const parts = normalizedQuery.split(" ");
+  return (
+    parts.length > 1 &&
+    parts.every((part) => words.some((word) => word.startsWith(part)))
+  );
+}
+
 /**
- * Scores a suggestion by how well its brand/name matches the query.
+ * Scores a suggestion by how well its brand/name matches the query. A query may join the
+ * two ("tom ford oud"): it then counts like a match of one of them.
  * Phonetic-only DB matches (false positives like "L'Oriental" for "laurent") score 0.
  * Word-boundary check ensures "ford" in "Tom Ford" (score 3) ranks above
  * "ford" embedded in "Oxford" (score 2).
@@ -77,13 +91,14 @@ export function relevanceScore(
   normalizedQuery: string,
 ): number {
   const { brand_norm: brand, name_norm: name } = suggestion;
-  if (brand === normalizedQuery || name === normalizedQuery) return 4;
-  if (brand.startsWith(normalizedQuery) || name.startsWith(normalizedQuery))
-    return 3;
+  const texts = [brand, name, `${brand} ${name}`, `${name} ${brand}`];
+  if (texts.includes(normalizedQuery)) return 4;
+  if (texts.some((text) => text.startsWith(normalizedQuery))) return 3;
   // Word-boundary match: query is a whole space-delimited word (e.g. "ford" in "Tom Ford")
   const q = ` ${normalizedQuery} `;
   if (` ${brand} `.includes(q) || ` ${name} `.includes(q)) return 3;
   if (brand.includes(normalizedQuery)) return 2;
+  if (hasEveryWord(suggestion, normalizedQuery)) return 2;
   if (name.includes(normalizedQuery)) return 1;
   return 0;
 }
@@ -159,24 +174,17 @@ export function rankSuggestions(
 }
 
 /**
- * The suggestions shown to the player: the relevant ones (all ranked ones when none is
- * relevant), cut to 10, or up to 30 exact name matches, and never splitting a group of
+ * The first 10 suggestions, or up to 30 exact name matches, never splitting a group of
  * same-name variants at the cut. On the last attempt everything is shown.
- * @param ranked - Suggestions sorted by {@link rankSuggestions}.
- * @param normalizedQuery - Query after `normalizeText`.
+ * @param candidates - Suggestions that match the query, best first.
  * @param query - The validated query as typed.
  * @param isLastAttempt - Whether the player is on the last attempt.
  */
-export function selectSuggestions(
-  ranked: PerfumeSuggestion[],
-  normalizedQuery: string,
+function cutSuggestions(
+  candidates: PerfumeSuggestion[],
   query: string,
   isLastAttempt: boolean,
 ): PerfumeSuggestion[] {
-  const relevant = ranked.filter(
-    (item) => relevanceScore(item, normalizedQuery) > 0,
-  );
-  const candidates = relevant.length > 0 ? relevant : ranked;
   if (isLastAttempt || candidates.length <= DEFAULT_LIMIT) return candidates;
 
   const queryLower = query.toLowerCase();
@@ -200,4 +208,36 @@ export function selectSuggestions(
       ? candidates.length
       : DEFAULT_LIMIT + firstMismatchIndex,
   );
+}
+
+/**
+ * The suggestions shown to the player and how many matches stay hidden. Only relevant
+ * suggestions match, or all of them when none is relevant.
+ * @param ranked - Suggestions sorted by {@link rankSuggestions}.
+ * @param normalizedQuery - Query after `normalizeText`.
+ * @param search - The search the suggestions come from.
+ * @param search.isLastAttempt - Whether the player is on the last attempt.
+ * @param search.limit - Number of rows the search stops at.
+ * @param search.query - The validated query as typed.
+ */
+export function selectSuggestions(
+  ranked: PerfumeSuggestion[],
+  normalizedQuery: string,
+  search: { isLastAttempt: boolean; limit: number; query: string },
+): SearchResult {
+  const relevant = ranked.filter(
+    (item) => relevanceScore(item, normalizedQuery) > 0,
+  );
+  const candidates = relevant.length > 0 ? relevant : ranked;
+  const suggestions = cutSuggestions(
+    candidates,
+    search.query,
+    search.isLastAttempt,
+  );
+  return {
+    hiddenCount: candidates.length - suggestions.length,
+    // Rows sort best first, so an irrelevant row within the limit means the matches ended.
+    mayHaveMore: candidates.length >= search.limit,
+    suggestions,
+  };
 }

@@ -20,7 +20,13 @@ import { getRequestUser } from "@/lib/supabase/request-user";
 import { normalizeText } from "@/lib/utils";
 import { autocompleteSchema } from "@/lib/validations/game.schema";
 
-import type { PerfumeSuggestion } from "@/lib/types/game";
+import type { SearchResult } from "@/lib/types/game";
+
+const NOTHING_FOUND: SearchResult = {
+  hiddenCount: 0,
+  mayHaveMore: false,
+  suggestions: [],
+};
 
 /**
  * Applies per-user (authenticated) or per-IP (anonymous) rate limiting for autocomplete.
@@ -39,18 +45,18 @@ async function applyRateLimit(user: { id: string } | null): Promise<void> {
  * @param query - The string query to search for.
  * @param sessionId - Optional session string for tracking anonymous queries.
  * @param currentAttempt - The player's current attempt number (used for brand masking logic).
- * @returns A promise that resolves to an array of perfume suggestions.
+ * @returns The suggestions to show and how many matches stay hidden.
  */
 export async function searchPerfumes(
   query: string,
   sessionId?: string,
   currentAttempt?: number,
-): Promise<PerfumeSuggestion[]> {
+): Promise<SearchResult> {
   // 1. Input Validation
   const result = autocompleteSchema.safeParse({ query, sessionId });
 
   if (!result.success) {
-    return [];
+    return NOTHING_FOUND;
   }
 
   const { query: validatedQuery, sessionId: validatedSessionId } = result.data;
@@ -62,14 +68,14 @@ export async function searchPerfumes(
 
   // 3. Redis Cache – checked BEFORE auth (saves ~50-100ms on cache hit)
   const nq = normalizeText(validatedQuery);
+  const search = { isLastAttempt, limit: dbLimit, query: validatedQuery };
   const cached = await getCachedAutocomplete(validatedQuery, dbLimit);
 
   if (cached) {
-    const sliced = selectSuggestions(
+    const found = selectSuggestions(
       rankSuggestions(remaskSuggestions(cached, attemptsCount), nq),
       nq,
-      validatedQuery,
-      isLastAttempt,
+      search,
     );
 
     // Fire-and-forget analytics
@@ -78,15 +84,17 @@ export async function searchPerfumes(
       {
         attempt: currentAttempt,
         cache_hit: true,
-        has_results: sliced.length > 0,
+        has_results: found.suggestions.length > 0,
+        hidden_count: found.hiddenCount,
         query: validatedQuery,
-        results_count: sliced.length,
+        results_count: cached.length,
         search_time_ms: 0,
+        shown_count: found.suggestions.length,
       },
       sessionId ?? "anonymous",
     );
 
-    return sliced;
+    return found;
   }
 
   // 4. Cache miss – auth + rate limit
@@ -126,7 +134,13 @@ export async function searchPerfumes(
     throw new Error("Perfume search failed");
   }
 
-  if (!perfumes) return [];
+  if (!perfumes) return NOTHING_FOUND;
+
+  // 6. Transform and rank; the cache keeps the whole ranked list, re-masked per attempt on a hit.
+  const ranked = rankSuggestions(toSuggestions(perfumes, attemptsCount), nq);
+  if (ranked.length > 0)
+    void setCachedAutocomplete(validatedQuery, dbLimit, ranked);
+  const found = selectSuggestions(ranked, nq, search);
 
   void trackEvent(
     "autocomplete_performance_v2",
@@ -134,18 +148,16 @@ export async function searchPerfumes(
       attempt: currentAttempt,
       cache_hit: false,
       has_results: perfumes.length > 0,
+      hidden_count: found.hiddenCount,
       query: validatedQuery,
       results_count: perfumes.length,
       search_time_ms: Math.round(searchTime),
+      shown_count: found.suggestions.length,
     },
     user?.id ?? validatedSessionId ?? "anonymous",
   );
 
-  // 6. Transform and rank; the cache keeps the whole ranked list, re-masked per attempt on a hit.
-  const ranked = rankSuggestions(toSuggestions(perfumes, attemptsCount), nq);
-  if (ranked.length > 0)
-    void setCachedAutocomplete(validatedQuery, dbLimit, ranked);
-  return selectSuggestions(ranked, nq, validatedQuery, isLastAttempt);
+  return found;
 }
 
 export { type PerfumeSuggestion } from "@/lib/types/game";
