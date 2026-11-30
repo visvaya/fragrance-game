@@ -36,12 +36,67 @@ def test_etl_exits_with_an_error_when_a_batch_is_not_saved() -> None:
             pipeline._batch_upsert([{"name": "a"}, {"name": "b"}])
 
     pipeline.sync_to_supabase = sync
+    pipeline.sync_main_accords = MagicMock()
 
     with pytest.raises(SystemExit) as exit_info:
         pipeline.run()
 
     assert exit_info.value.code == 1
     assert pipeline.failed_records == 2
+
+
+def _accords_pipeline() -> Any:
+    pipeline = etl.EtlPipeline("dummy.csv")
+    pipeline.df = pd.DataFrame(
+        {
+            "Brand": ["Dior", "Dior", "Dior"],
+            "Name": ["Scored", "Few ratings", "Not stored"],
+            "Concentration": ["Eau de Parfum"] * 3,
+            "Release Year": [2020, 2020, 2020],
+            "Rating Count": [400, 399, 900],
+            "Main Accords": ["Woody, Fresh", "Green", "Sweet"],
+        }
+    )
+    pipeline._stored_perfumes = MagicMock(
+        return_value=[
+            {
+                "id": f"id-{name}",
+                "brand": "Dior",
+                "name": name,
+                "concentration": "Eau de Parfum",
+                "year": 2020,
+                "main_accords": None,
+            }
+            for name in ("Scored", "Few ratings", "Other")
+        ]
+    )
+    return pipeline
+
+
+def test_etl_saves_only_the_accords_of_scored_perfumes() -> None:
+    pipeline = _accords_pipeline()
+    pipeline.load_and_clean_data = MagicMock()
+    pipeline.sync_to_supabase = MagicMock()
+
+    with patch.object(etl, "supabase") as client:
+        pipeline.run(only_accords=True)
+
+    pipeline.sync_to_supabase.assert_not_called()
+    update = client.table.return_value.update
+    update.assert_called_once_with({"main_accords": ["Woody", "Fresh"]})
+    update.return_value.eq.assert_called_once_with("id", "id-Scored")
+
+
+def test_etl_exits_with_an_error_when_accords_are_not_saved() -> None:
+    pipeline = _accords_pipeline()
+    pipeline.load_and_clean_data = MagicMock()
+
+    with patch.object(etl, "supabase") as client, pytest.raises(SystemExit) as exit_info:
+        client.table.return_value.update.side_effect = RuntimeError("timeout")
+        pipeline.run(only_accords=True)
+
+    assert exit_info.value.code == 1
+    assert pipeline.failed_records == 1
 
 
 def test_etl_counts_a_perfume_whose_brand_could_not_be_stored() -> None:

@@ -140,6 +140,7 @@ function TestProvider({
 }>) {
   const clues = buildRevealedClues(
     {
+      accords: null,
       brand: answer.brand,
       gender: answer.gender,
       isLinear: answer.isLinear,

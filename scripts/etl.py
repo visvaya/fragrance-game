@@ -148,6 +148,30 @@ def find_duplicates(df: pd.DataFrame) -> "list[tuple[pd.Series[Any], pd.Series[A
     return [(kept.loc[row["fingerprint_strict"]], row) for _, row in dropped.iterrows()]
 
 
+def accords_to_update(
+    source: list[dict[str, Any]], stored: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Id and accords of the stored rows whose accords differ from the source.
+
+    `source` rows have brand, name, concentration, year and accords (strongest first); `stored`
+    rows also have id and main_accords. Rows without accords in the source are left alone.
+    """
+    accords = {
+        _catalogue_key(r["brand"], r["name"], r["concentration"], r["year"]): r["accords"]
+        for r in source
+        if r["accords"]
+    }
+    keyed = [
+        (accords.get(_catalogue_key(r["brand"], r["name"], r["concentration"], r["year"])), r)
+        for r in stored
+    ]
+    return [
+        {"id": row["id"], "main_accords": wanted}
+        for wanted, row in keyed
+        if wanted and wanted != row["main_accords"]
+    ]
+
+
 class EtlPipeline:
     def __init__(self, csv_path: str):
         self.csv_path = csv_path
@@ -469,7 +493,6 @@ class EtlPipeline:
                 # 'image_url': row['Image URL'],
                 # 'rating_count': row['Rating Count'],
                 # 'rating_value': row['Rating Value'],
-                # 'main_accords': row['notes_list'],
                 # 'origin_url': row['URL'],
                 "xsolve_score": float(row["xsolve_score"])
                 if pd.notnull(row["xsolve_score"])
@@ -544,7 +567,8 @@ class EtlPipeline:
     def _stored_perfumes(self) -> list[dict[str, Any]]:
         """Stored perfumes with the fields of the import key, read page by page."""
         columns = (
-            "id, name, release_year, is_active, is_uncertain, brands(name), concentrations(name)"
+            "id, name, release_year, is_active, is_uncertain, main_accords, "
+            "brands(name), concentrations(name)"
         )
         return [
             {
@@ -555,6 +579,7 @@ class EtlPipeline:
                 "year": row["release_year"],
                 "is_active": row["is_active"],
                 "is_uncertain": row["is_uncertain"],
+                "main_accords": row["main_accords"],
             }
             for row in _fetch_pages("perfumes", columns)
         ]
@@ -566,6 +591,30 @@ class EtlPipeline:
             for r in self._stored_perfumes()
             if not r["is_active"]
         }
+
+    def sync_main_accords(self) -> None:
+        """Store the accords of the perfumes with a difficulty score, the only possible puzzles."""
+        eligible = self.df[self.df["Rating Count"] >= ELIGIBLE_MIN_RATINGS]
+        source = [
+            {
+                "brand": row["Brand"],
+                "name": row["Name"],
+                "concentration": row["Concentration"],
+                "year": int(row["Release Year"]),
+                "accords": extract_list(row["Main Accords"]),
+            }
+            for _, row in eligible.iterrows()
+        ]
+        changes = accords_to_update(source, self._stored_perfumes())
+        for change in tqdm(changes, desc="Saving accords"):
+            try:
+                supabase.table("perfumes").update({"main_accords": change["main_accords"]}).eq(
+                    "id", change["id"]
+                ).execute()
+            except Exception as e:
+                logger.error(f"Saving the accords of {change['id']} failed: {e}")
+                self.failed_records += 1
+        logger.info(f"Accords: {len(source)} perfumes in the source, {len(changes)} to save.")
 
     def dry_run(self, report_path: str) -> dict[str, int]:
         """Compare the source with the stored catalogue and write a JSON report; writes no row."""
@@ -592,10 +641,12 @@ class EtlPipeline:
         logger.info(f"Dry run, nothing written to the database: {summary}")
         return summary
 
-    def run(self) -> None:
+    def run(self, *, only_accords: bool = False) -> None:
         self.load_and_clean_data()
-        self.calculate_xsolve_score()
-        self.sync_to_supabase()
+        if not only_accords:
+            self.calculate_xsolve_score()
+            self.sync_to_supabase()
+        self.sync_main_accords()
         if self.failed_records:
             logger.error(f"ETL Pipeline finished with {self.failed_records} records not saved.")
             raise SystemExit(1)
@@ -611,9 +662,14 @@ if __name__ == "__main__":
         metavar="REPORT",
         help="compare the source with the database and write a JSON report; writes nothing",
     )
+    parser.add_argument(
+        "--only-accords",
+        action="store_true",
+        help="save only the main accords of stored perfumes; no other column changes",
+    )
     args = parser.parse_args()
     pipeline = EtlPipeline(args.csv_path)
     if args.dry_run:
         pipeline.dry_run(args.dry_run)
     else:
-        pipeline.run()
+        pipeline.run(only_accords=args.only_accords)

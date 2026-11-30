@@ -2,6 +2,26 @@
   {
     "date": "2026-11-30",
     "notes": [],
+    "version": "0.13.1"
+  },
+  {
+    "date": "2026-11-30",
+    "notes": [
+      {
+        "en": "When a perfume has no picture yet, the puzzle will show its main accords on scent strips. Each attempt uncovers one more.",
+        "pl": "Gdy perfumy nie mają jeszcze obrazka, zagadka pokaże ich główne akordy na bibułkach. Każda próba odkrywa kolejny."
+      }
+    ],
+    "version": "0.13.0"
+  },
+  {
+    "date": "2026-11-30",
+    "notes": [],
+    "version": "0.12.10"
+  },
+  {
+    "date": "2026-11-30",
+    "notes": [],
     "version": "0.12.9"
   },
   {

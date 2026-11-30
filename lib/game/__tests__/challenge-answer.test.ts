@@ -41,6 +41,7 @@ const ANSWER_ID = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
 const GUESS_ID = "f47ac10b-58cc-4372-a567-0e02b2c3d471";
 
 const ANSWER: ClueAnswer = {
+  accords: null,
   brand: "Chanel",
   gender: "Feminine",
   isLinear: false,
@@ -134,6 +135,7 @@ describe("fetchChallengeAnswer", () => {
 
     await expect(fetchChallengeAnswer(CHALLENGE_ID)).resolves.toEqual({
       clue: {
+        accords: null,
         brand: "Unknown",
         gender: "Unknown",
         isLinear: false,

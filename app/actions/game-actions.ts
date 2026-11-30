@@ -27,6 +27,7 @@ import {
   buildSessionClues,
   skipHistoryItem,
   toClueAnswer,
+  type ClueSourceRow,
   type StoredGuess,
   UNKNOWN_VALUE,
   getArrayName,
@@ -330,7 +331,9 @@ export async function getDailyChallenge(): Promise<DailyChallenge | null> {
             middle_notes,
             base_notes,
             perfumers,
-            brands (name)
+            brands (name),
+            main_accords,
+            perfume_assets (perfume_id)
         `,
     )
     .eq("id", perfumeId)
@@ -616,7 +619,7 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
 
   if (perfumeId === undefined) throw new Error("Challenge not found");
 
-  const { data: assets } = await createAdminClient()
+  const { data: assets, error: assetsError } = await createAdminClient()
     .from("perfume_assets")
     .select(
       "image_key_step_1, image_key_step_2, image_key_step_3, image_key_step_4, image_key_step_5, image_key_step_6",
@@ -625,7 +628,10 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
     .single();
 
   if (!assets) {
-    console.warn(`No assets found for perfume ${perfumeId}`);
+    // No row is expected: a puzzle without a picture shows its accords instead.
+    if (!isNoRowMatched(assetsError)) {
+      console.warn(`Reading the assets of perfume ${perfumeId} failed`);
+    }
     return MISSING_IMAGE_URL;
   }
 
@@ -697,19 +703,11 @@ export async function submitGuess(
   const nextAttempts = session.attempts_count + 1;
   const isGameOver = isCorrect || nextAttempts >= MAX_GUESSES;
 
-  type PerfumeData = {
-    base_notes: string[] | null;
+  type PerfumeData = ClueSourceRow & {
     brand_id: string;
-    brands?: { name: string } | null;
     concentration_id?: string;
     concentrations: { name: string } | { name: string }[] | null;
-    gender?: string | null;
-    is_linear?: boolean | null;
-    middle_notes: string[] | null;
     name?: string;
-    perfumers: string[] | null; // FIX: Array of strings, not objects
-    release_year: number | null;
-    top_notes: string[] | null;
   };
 
   const [guessedPerfumeResult, answerPerfumeResult] = (await Promise.all([
@@ -724,7 +722,7 @@ export async function submitGuess(
     adminSupabase
       .from("perfumes")
       .select(
-        "name, brand_id, release_year, top_notes, middle_notes, base_notes, perfumers, concentrations(name), gender, is_linear, brands(name)",
+        "name, brand_id, release_year, top_notes, middle_notes, base_notes, perfumers, concentrations(name), gender, is_linear, brands(name), main_accords, perfume_assets(perfume_id)",
       )
       .eq("id", challenge.perfume_id)
       .limit(1)
@@ -1084,7 +1082,7 @@ export const getDailyChallengeSSR = cacheFound(
         `
         release_year, gender, is_linear, xsolve_score,
         top_notes, middle_notes, base_notes, perfumers,
-        brands (name)
+        brands (name), main_accords, perfume_assets (perfume_id)
       `,
       )
       .eq("id", perfumeId)
@@ -1102,8 +1100,8 @@ export const getDailyChallengeSSR = cacheFound(
       xsolve,
     };
   },
-  // v3: entries cached under v2 still carry the snapshot.
-  ["daily-challenge-ssr-v3"],
+  // v4: entries cached under v3 have no accords.
+  ["daily-challenge-ssr-v4"],
   { revalidate: 86_400, tags: ["daily-challenge"] },
 );
 
