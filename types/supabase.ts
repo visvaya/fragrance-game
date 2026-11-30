@@ -278,6 +278,22 @@ export type Database = {
           },
         ];
       };
+      game_settings: {
+        Row: {
+          accord_puzzles_enabled: boolean;
+          id: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          accord_puzzles_enabled?: boolean;
+          id?: boolean;
+        };
+        Update: {
+          accord_puzzles_enabled?: boolean;
+          id?: boolean;
+        };
+        Relationships: [];
+      };
       import_conflicts: {
         Row: {
           conflict_type: string;
@@ -505,6 +521,7 @@ export type Database = {
           is_active: boolean | null;
           is_linear: boolean | null;
           is_uncertain: boolean | null;
+          main_accords: string[] | null;
           manufacturer_id: string | null;
           middle_notes: string[] | null;
           name: string;
@@ -531,6 +548,7 @@ export type Database = {
           is_active?: boolean | null;
           is_linear?: boolean | null;
           is_uncertain?: boolean | null;
+          main_accords?: string[] | null;
           manufacturer_id?: string | null;
           middle_notes?: string[] | null;
           name: string;
@@ -556,6 +574,7 @@ export type Database = {
           is_active?: boolean | null;
           is_linear?: boolean | null;
           is_uncertain?: boolean | null;
+          main_accords?: string[] | null;
           manufacturer_id?: string | null;
           middle_notes?: string[] | null;
           name?: string;
@@ -792,6 +811,7 @@ export type Database = {
       eligible_puzzle_perfumes: {
         Row: {
           brand_id: string;
+          has_image: boolean | null;
           last_used: string | null;
           perfume_id: string;
           xsolve_score: number | null;
@@ -885,13 +905,6 @@ export type Database = {
         Returns: Json;
       };
       normalize_search_text: { Args: { input_text: string }; Returns: string };
-      pick_daily_perfume: {
-        Args: { exclude_since: string };
-        Returns: {
-          perfume_id: string;
-          xsolve_score: number;
-        }[];
-      };
       refresh_autocomplete_cache: {
         Args: Record<PropertyKey, never>;
         Returns: {

@@ -14,7 +14,7 @@ with patch("supabase.create_client") as mock_create:
     mock_create.return_value = MagicMock()
     from scripts import etl as etl_module
     from scripts.catalogue import text as catalogue_text
-    from scripts.etl import EtlPipeline
+    from scripts.etl import EtlPipeline, accords_to_update
 
 
 @pytest.fixture
@@ -497,6 +497,7 @@ def test_dry_run_writes_a_report_and_nothing_to_the_database(tmp_path: Path) -> 
             "release_year": 1988,
             "is_active": True,
             "is_uncertain": True,
+            "main_accords": None,
             "brands": {"name": "Dior"},
             "concentrations": None,
         },
@@ -518,6 +519,32 @@ def test_dry_run_writes_a_report_and_nothing_to_the_database(tmp_path: Path) -> 
     }
     assert '"Fahrenheit"' in report_path.read_text(encoding="utf-8")
     client.table.assert_not_called()
+
+
+def _accord_row(name: str, **fields: Any) -> dict[str, Any]:
+    return {"brand": "Dior", "name": name, "concentration": "Eau de Parfum", "year": 2020, **fields}
+
+
+def test_accords_to_update_lists_changed_rows_in_source_order() -> None:
+    source = [
+        _accord_row("New", accords=["Woody", "Fresh"]),
+        _accord_row("Changed", accords=["Fresh", "Woody"]),
+        _accord_row("Same", accords=["Citrus"]),
+        _accord_row("Without accords", accords=[]),
+        _accord_row("Not stored", accords=["Green"]),
+    ]
+    stored = [
+        _accord_row("New", id="n", main_accords=None),
+        _accord_row("Changed", id="c", main_accords=["Woody", "Fresh"]),
+        _accord_row("Same", id="s", main_accords=["Citrus"]),
+        _accord_row("Without accords", id="w", main_accords=["Sweet"]),
+        _accord_row("Not in the source", id="x", main_accords=None),
+    ]
+
+    assert accords_to_update(source, stored) == [
+        {"id": "n", "main_accords": ["Woody", "Fresh"]},
+        {"id": "c", "main_accords": ["Fresh", "Woody"]},
+    ]
 
 
 def test_compare_with_stored_lists_new_and_unmatched_rows() -> None:

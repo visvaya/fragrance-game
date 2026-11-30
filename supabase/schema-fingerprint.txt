@@ -11,6 +11,7 @@
 02 relation | eligible_puzzle_perfumes kind=v owner=postgres rls=false force=false options={security_invoker=true}
 02 relation | game_results kind=r owner=postgres rls=true force=false options=-
 02 relation | game_sessions kind=r owner=postgres rls=true force=false options=-
+02 relation | game_settings kind=r owner=postgres rls=true force=false options=-
 02 relation | import_conflicts kind=r owner=postgres rls=true force=false options=-
 02 relation | import_runs kind=r owner=postgres rls=true force=false options=-
 02 relation | manufacturers kind=r owner=postgres rls=true force=false options=-
@@ -53,6 +54,7 @@
 03 column | eligible_puzzle_perfumes.002 brand_id uuid
 03 column | eligible_puzzle_perfumes.003 xsolve_score double precision
 03 column | eligible_puzzle_perfumes.004 last_used date
+03 column | eligible_puzzle_perfumes.005 has_image boolean
 03 column | game_results.001 id uuid not null default gen_random_uuid()
 03 column | game_results.002 challenge_id uuid not null
 03 column | game_results.003 player_id uuid not null
@@ -76,6 +78,8 @@
 03 column | game_sessions.008 guesses jsonb default '[]'::jsonb
 03 column | game_sessions.009 status text default 'active'::text
 03 column | game_sessions.010 metadata jsonb default '{}'::jsonb
+03 column | game_settings.001 id boolean not null default true
+03 column | game_settings.002 accord_puzzles_enabled boolean not null default false
 03 column | import_conflicts.001 id uuid not null default gen_random_uuid()
 03 column | import_conflicts.002 import_run_id uuid not null
 03 column | import_conflicts.003 raw_row_id uuid not null
@@ -142,6 +146,7 @@
 03 column | perfumes.021 middle_notes text[] default '{}'::text[]
 03 column | perfumes.022 base_notes text[] default '{}'::text[]
 03 column | perfumes.023 perfumers text[] default '{}'::text[]
+03 column | perfumes.024 main_accords text[]
 03 column | perfumes_public.001 id uuid
 03 column | perfumes_public.002 brand_id uuid
 03 column | perfumes_public.003 brand_name text
@@ -212,6 +217,8 @@
 04 constraint | game_sessions game_sessions_player_id_challenge_id_key UNIQUE (player_id, challenge_id)
 04 constraint | game_sessions game_sessions_player_id_fkey FOREIGN KEY (player_id) REFERENCES public.players(id) ON DELETE CASCADE
 04 constraint | game_sessions game_sessions_status_check CHECK ((status = ANY (ARRAY['active'::text, 'won'::text, 'lost'::text, 'abandoned'::text])))
+04 constraint | game_settings game_settings_id_check CHECK (id)
+04 constraint | game_settings game_settings_pkey PRIMARY KEY (id)
 04 constraint | import_conflicts import_conflicts_import_run_id_fkey FOREIGN KEY (import_run_id) REFERENCES public.import_runs(id) ON DELETE CASCADE
 04 constraint | import_conflicts import_conflicts_pkey PRIMARY KEY (id)
 04 constraint | import_conflicts import_conflicts_raw_row_id_fkey FOREIGN KEY (raw_row_id) REFERENCES public.raw_import_rows(id) ON DELETE CASCADE
@@ -288,6 +295,7 @@
 05 index | CREATE UNIQUE INDEX game_results_pkey ON public.game_results USING btree (id)
 05 index | CREATE UNIQUE INDEX game_sessions_pkey ON public.game_sessions USING btree (id)
 05 index | CREATE UNIQUE INDEX game_sessions_player_id_challenge_id_key ON public.game_sessions USING btree (player_id, challenge_id)
+05 index | CREATE UNIQUE INDEX game_settings_pkey ON public.game_settings USING btree (id)
 05 index | CREATE UNIQUE INDEX idx_ac_cache_perfume_id ON public.perfume_autocomplete_cache USING btree (perfume_id)
 05 index | CREATE UNIQUE INDEX idx_unique_game_per_user_day ON public.game_results USING btree (player_id, challenge_id)
 05 index | CREATE UNIQUE INDEX import_conflicts_pkey ON public.import_conflicts USING btree (id)
@@ -308,11 +316,11 @@
 05 index | CREATE UNIQUE INDEX unique_perfume ON public.perfumes USING btree (brand_id, name, concentration_id, release_year) NULLS NOT DISTINCT
 05 index | CREATE UNIQUE INDEX user_sessions_pkey ON public.user_sessions USING btree (id)
 06 view | daily_challenges_public md5=467d5cf24cb97d9c69f655b0c24ee74f
-06 view | eligible_puzzle_perfumes md5=d0eb2a5bd0c8089a4c9dd6857cac091f
+06 view | eligible_puzzle_perfumes md5=117404c9e91e4df5e68e847f089e19fe
 06 view | perfume_autocomplete_cache md5=acac2d875f4b37206e958fb68ba08fcf
 06 view | perfumes_public md5=dc156a929c1480b3a78f9de912b6cbcb
 07 function | public.auto_create_player() returns trigger lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, auth"} owner=postgres rows=0 cost=100 leakproof=false args= md5=974900a0128a409524edbe0a8a46b3d8
-07 function | public.choose_daily_perfume(date,integer) returns TABLE(perfume_id uuid, xsolve_score double precision, unused_for_a_year bigint) lang=sql secdef=false vol=v strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=1000 cost=100 leakproof=false args=puzzle_date date, brand_gap_days integer DEFAULT 7 md5=e07d6a2f7f5ba0530ec9e6a4360fcb3f
+07 function | public.choose_daily_perfume(date,integer) returns TABLE(perfume_id uuid, xsolve_score double precision, unused_for_a_year bigint) lang=sql secdef=false vol=v strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=1000 cost=100 leakproof=false args=puzzle_date date, brand_gap_days integer DEFAULT 7 md5=2c3c1256985dd2f24f75bc2ce9d6b70b
 07 function | public.delete_auth_session(uuid) returns void lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args=session_id uuid md5=a4f37582e257754288395d448ead7a6a
 07 function | public.f_unaccent(text) returns text lang=sql secdef=true vol=i strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args=text md5=5755b3ccb0752ce5bde5a8d6dda00431
 07 function | public.generate_unique_slug() returns trigger lang=plpgsql secdef=false vol=v strict=false parallel=u config={search_path=public} owner=postgres rows=0 cost=100 leakproof=false args= md5=4b7ddbfc59e13183ff207d614dc3a69f
@@ -321,7 +329,6 @@
 07 function | public.handle_session_delete() returns trigger lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args= md5=1b533ebc0f539cbb7fccc8688be74907
 07 function | public.handle_session_update() returns trigger lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args= md5=53346275966fd78e856cb42b497472eb
 07 function | public.normalize_search_text(text) returns text lang=plpgsql secdef=false vol=i strict=true parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args=input_text text md5=e9d41944d932b1384c212da770181c7f
-07 function | public.pick_daily_perfume(date) returns TABLE(perfume_id uuid, xsolve_score double precision) lang=sql secdef=false vol=v strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=1000 cost=100 leakproof=false args=exclude_since date md5=f312a93b318ef851b54edb294f91dad1
 07 function | public.refresh_autocomplete_cache() returns TABLE(rows_refreshed bigint, refresh_duration_ms numeric) lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, extensions"} owner=postgres rows=1000 cost=100 leakproof=false args= md5=5ebd3bb57c1ec7b714e4da60cd522342
 07 function | public.search_perfumes_unaccent_v2(text,integer) returns TABLE(id uuid, name text, year integer, brand_name text, concentration text) lang=plpgsql secdef=true vol=s strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=1000 cost=100 leakproof=false args=search_query text, limit_count integer DEFAULT 60 md5=dd017597a1ff29fd43ee0eb794cf27ce
 07 function | public.slugify(text) returns text lang=plpgsql secdef=false vol=i strict=false parallel=u config={search_path=public} owner=postgres rows=0 cost=100 leakproof=false args=text_input text md5=ec22e60abd3ce3e493c66da46b7feda8
@@ -361,7 +368,6 @@
 10 acl | function public.normalize_search_text(text) anon=EXECUTE
 10 acl | function public.normalize_search_text(text) authenticated=EXECUTE
 10 acl | function public.normalize_search_text(text) service_role=EXECUTE
-10 acl | function public.pick_daily_perfume(date) service_role=EXECUTE
 10 acl | function public.refresh_autocomplete_cache() service_role=EXECUTE
 10 acl | function public.search_perfumes_unaccent_v2(text,integer) service_role=EXECUTE
 10 acl | function public.slugify(text) PUBLIC=EXECUTE
@@ -388,6 +394,7 @@
 10 acl | relation game_results service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation game_sessions authenticated=SELECT
 10 acl | relation game_sessions service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+10 acl | relation game_settings service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation import_conflicts service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation import_runs service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation manufacturers anon=SELECT
@@ -410,6 +417,7 @@
 11 sequence | daily_challenges_challenge_number_seq type=integer start=1 inc=1 cycle=false
 12 comment | column concentrations.is_perfume: False for a product type that is not a perfume (aftershave, body or hair mist); autocomplete leaves such rows out.
 12 comment | column perfumes.base_notes: Cleaned list of base notes
+12 comment | column perfumes.main_accords: Main accords from the strongest to the weakest; null when not imported.
 12 comment | column perfumes.middle_notes: Cleaned list of middle/heart notes
 12 comment | column perfumes.perfumers: List of perumers (creators)
 12 comment | column perfumes.top_notes: Cleaned list of top notes
@@ -417,6 +425,7 @@
 12 comment | function public.normalize_search_text(text): Removes accents, special chars, and normalizes "No5" → "N5" pattern
 12 comment | function public.refresh_autocomplete_cache(): Refreshes autocomplete cache. Call after perfume imports.
 12 comment | relation daily_challenges_public: Public view of daily challenges metadata. Security invoker enabled (2026-02-14).
+12 comment | relation game_settings: One row of game switches, read by the server only.
 12 comment | relation perfumes_public: Public view of perfumes without sensitive data. Security invoker enabled (2026-02-14).
 13 default acl | type=S schema=public anon=SELECT
 13 default acl | type=S schema=public authenticated=SELECT
