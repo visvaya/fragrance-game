@@ -12,6 +12,7 @@ import {
   searchPerfumes,
   type PerfumeSuggestion,
 } from "@/app/actions/autocomplete";
+import type { SearchResult } from "@/lib/types/game";
 import { useMountTransition } from "@/hooks/use-mount-transition";
 import { MASK_CHAR, BULLET_CHAR } from "@/lib/constants";
 import { showsBrand } from "@/lib/game/suggestions";
@@ -34,6 +35,8 @@ type PendingAction =
 
 type GameInputState = {
   hasSearched: boolean;
+  /** Matches the search left out; a locally filtered list knows of none. */
+  hidden: Pick<SearchResult, "hiddenCount" | "mayHaveMore">;
   isError: boolean;
   isLoading: boolean;
   query: string;
@@ -45,7 +48,7 @@ type GameInputState = {
 type GameInputAction =
   | { payload: string; type: "SET_QUERY" }
   | { type: "SEARCH_START" }
-  | { payload: PerfumeSuggestion[]; type: "SEARCH_SUCCESS" }
+  | { payload: SearchResult; type: "SEARCH_SUCCESS" }
   | { type: "SEARCH_ERROR" }
   | { type: "CLEAR_SUGGESTIONS" }
   | { payload: boolean; type: "SET_SHOW_SUGGESTIONS" }
@@ -55,8 +58,11 @@ type GameInputAction =
     }
   | { type: "RESET" };
 
+const NONE_HIDDEN = { hiddenCount: 0, mayHaveMore: false };
+
 const initialState: GameInputState = {
   hasSearched: false,
+  hidden: NONE_HIDDEN,
   isError: false,
   isLoading: false,
   query: "",
@@ -85,8 +91,9 @@ function gameInputReducer(
       return {
         ...state,
         hasSearched: true,
+        hidden: action.payload,
         isLoading: false,
-        suggestions: action.payload,
+        suggestions: action.payload.suggestions,
       };
     }
     case "SEARCH_ERROR": {
@@ -125,27 +132,51 @@ function gameInputReducer(
   }
 }
 
-/**
- * Scores a suggestion by how well it matches the query against brand/name.
- * Results matching only on perfumer name (DB-side) score 0 and sink to the bottom.
- */
-function relevanceScore(
-  suggestion: PerfumeSuggestion,
-  normalizedQuery: string,
-): number {
-  const { brand_norm: brand, name_norm: name } = suggestion;
-  if (brand === normalizedQuery || name === normalizedQuery) return 4;
-  if (brand.startsWith(normalizedQuery) || name.startsWith(normalizedQuery))
-    return 3;
-  if (brand.includes(normalizedQuery)) return 2;
-  if (name.includes(normalizedQuery)) return 1;
-  return 0;
+/** Tells that the list is not complete and how to narrow it; null when it is complete. */
+function hiddenResultsText(
+  t: ReturnType<typeof useTranslations<"Game.input">>,
+  { hidden: { hiddenCount, mayHaveMore }, suggestions }: GameInputState,
+): string | null {
+  if (suggestions.length === 0) return null;
+  if (hiddenCount === 0) return mayHaveMore ? t("hiddenMore") : null;
+  return t(mayHaveMore ? "hiddenAtLeast" : "hidden", { count: hiddenCount });
+}
+
+/** The hint under the list: its text and, when there is one, the id the input refers to. */
+function hiddenResultsHint(
+  t: ReturnType<typeof useTranslations<"Game.input">>,
+  state: GameInputState,
+  listId: string,
+): HiddenResultsHintProperties {
+  const text = hiddenResultsText(t, state);
+  return { id: text === null ? undefined : `${listId}-hidden`, text };
+}
+
+type HiddenResultsHintProperties = Readonly<{
+  id: string | undefined;
+  text: string | null;
+}>;
+
+/** Last line of the suggestion list, always in view; nothing without a text. */
+function HiddenResultsHint({ id, text }: HiddenResultsHintProperties) {
+  if (text === null) return null;
+  return (
+    <div
+      className="sticky bottom-0 border-t border-muted bg-background px-4 py-2 text-center text-xs text-muted-foreground"
+      id={id}
+    >
+      {text}
+    </div>
+  );
 }
 
 /**
  * Game input component handling perfume guessing, autocomplete, and skipping attempts.
  */
 export function GameInput() {
+  // The compiler skipped this component before, too; compiled, it adds 3 KB to the start-up JS.
+  "use no memo";
+
   const {
     attempts,
     authFailed,
@@ -236,6 +267,7 @@ export function GameInput() {
   const hasTransitionedIn = useMountTransition(shouldShowList, 200); // 200ms matches duration-200
 
   const listId = useId();
+  const hiddenHint = hiddenResultsHint(t, state, listId);
 
   // Clear suggestions immediately when rate-limited so the dropdown closes.
   useEffect(() => {
@@ -263,7 +295,10 @@ export function GameInput() {
         (r) => r.brand_norm.includes(nq) || r.name_norm.includes(nq),
       );
       if (localFiltered.length > 0) {
-        dispatch({ payload: localFiltered, type: "SEARCH_SUCCESS" });
+        dispatch({
+          payload: { ...NONE_HIDDEN, suggestions: localFiltered },
+          type: "SEARCH_SUCCESS",
+        });
       }
     }
 
@@ -272,26 +307,14 @@ export function GameInput() {
       void (async () => {
         dispatch({ type: "SEARCH_START" });
         try {
-          const results = await searchPerfumes(tq, sid, currentAttempt);
+          // Ranked by the server; a query it finds too short returns nothing.
+          const result = await searchPerfumes(tq, sid, currentAttempt);
           if (ignore) return;
-          // Short queries (< 3 chars): only exact name matches to avoid
-          // noisy partial results for names like "Y" or "Si".
-          const filtered =
-            tq.length < 3
-              ? results.filter((r) => {
-                  return normalizeText(r.name) === normalizeText(tq);
-                })
-              : results;
-
-          // Re-rank: brand/name matches first, perfumer-only matches last.
-          // Stable sort preserves the DB relevance order within each tier.
-          const nq = normalizeText(tq);
-
-          const ranked = filtered.toSorted((a, b) => {
-            return relevanceScore(b, nq) - relevanceScore(a, nq);
-          });
-          dispatch({ payload: ranked, type: "SEARCH_SUCCESS" });
-          previousResultsReference.current = { query: tq, results: ranked };
+          dispatch({ payload: result, type: "SEARCH_SUCCESS" });
+          previousResultsReference.current = {
+            query: tq,
+            results: result.suggestions,
+          };
         } catch (error) {
           if (ignore) return;
           console.error("Autocomplete failed:", error);
@@ -568,6 +591,7 @@ export function GameInput() {
               }
               aria-autocomplete="list"
               aria-controls={listId}
+              aria-describedby={hiddenHint.id}
               aria-expanded={shouldShowList}
               autoCapitalize="off"
               autoCorrect="off"
@@ -743,7 +767,7 @@ export function GameInput() {
         {/* Suggestions dropdown (Behind Input Surface) */}
         {hasTransitionedIn || shouldShowList ? (
           <div
-            className={`!absolute bottom-full left-0 z-10 max-h-56 w-full touch-pan-y !overflow-y-auto rounded-t-md border-x border-t panel-border bg-background/100 panel-shadow backdrop-blur-none ${
+            className={`!absolute bottom-full left-0 z-10 max-h-56 w-full touch-pan-y scroll-pb-9 !overflow-y-auto rounded-t-md border-x border-t panel-border bg-background/100 panel-shadow backdrop-blur-none ${
               shouldShowList
                 ? "duration-200 ease-out animate-in fade-in slide-in-from-bottom-12"
                 : "duration-200 ease-in animate-out fade-out slide-out-to-bottom-12"
@@ -878,6 +902,7 @@ export function GameInput() {
                 );
               })
             )}
+            <HiddenResultsHint id={hiddenHint.id} text={hiddenHint.text} />
           </div>
         ) : null}
       </div>

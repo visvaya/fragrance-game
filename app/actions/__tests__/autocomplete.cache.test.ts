@@ -99,7 +99,11 @@ describe("searchPerfumes – cache-hit path", () => {
   it("returns re-masked results from cache without hitting DB", async () => {
     mockGetCached.mockResolvedValueOnce(CACHED_SAUVAGE);
 
-    const result = await searchPerfumes("Sauvage", "session-123", 3);
+    const { suggestions: result } = await searchPerfumes(
+      "Sauvage",
+      "session-123",
+      3,
+    );
 
     expect(Array.isArray(result)).toBe(true);
     expect(result.length).toBeGreaterThan(0);
@@ -152,7 +156,11 @@ describe("searchPerfumes – cache-hit path", () => {
     ];
     mockGetCached.mockResolvedValueOnce(cachedNullYear);
 
-    const result = await searchPerfumes("Mystery", "session-123", 3);
+    const { suggestions: result } = await searchPerfumes(
+      "Mystery",
+      "session-123",
+      3,
+    );
 
     expect(result[0]?.year).toBeNull();
   });
@@ -184,7 +192,11 @@ describe("searchPerfumes – cache-hit path", () => {
     ];
     mockGetCached.mockResolvedValueOnce(cachedDupes);
 
-    const result = await searchPerfumes("No. 5", "session-123", 1);
+    const { suggestions: result } = await searchPerfumes(
+      "No. 5",
+      "session-123",
+      1,
+    );
 
     // Duplicates (same brand+name+concentration) should reveal full year
     expect(result[0]?.year).toBe("1921");
@@ -237,7 +249,11 @@ describe("searchPerfumes – sliceCandidates exact-match shortcut", () => {
     } as never);
 
     // Query exactly "Rose" (query length ≥3, matches 12 items exactly)
-    const result = await searchPerfumes("Rose", "session-123", 5);
+    const { suggestions: result } = await searchPerfumes(
+      "Rose",
+      "session-123",
+      5,
+    );
 
     // Should include only the 12 exact "Rose" matches (not "Rose Garden")
     expect(result.every((r) => r.name === "Rose")).toBe(true);

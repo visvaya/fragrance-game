@@ -9,6 +9,7 @@ import {
   showsBrand,
   toSuggestions,
 } from "@/lib/game/suggestions";
+import type { PerfumeSuggestion } from "@/lib/types/game";
 import { maskYear } from "@/lib/utils/brand-masking";
 
 const row = (overrides: Partial<FragranceRow> = {}): FragranceRow => ({
@@ -25,6 +26,18 @@ const rows = (count: number, make: (index: number) => Partial<FragranceRow>) =>
     row({ id: `p${index}`, ...make(index) }),
   );
 
+/** The search result for a list as the server ranked it, with the limit of an ordinary attempt. */
+const shownOf = (
+  list: PerfumeSuggestion[],
+  query: string,
+  isLastAttempt = false,
+) =>
+  selectSuggestions(list, query.toLowerCase(), {
+    isLastAttempt,
+    limit: 30,
+    query,
+  });
+
 describe("relevanceScore", () => {
   const [suggestion] = toSuggestions([row({ brand_name: "Tom Ford" })], 5);
   if (!suggestion) throw new Error("expected one suggestion");
@@ -37,6 +50,29 @@ describe("relevanceScore", () => {
     expect(relevanceScore(suggestion, "om fo")).toBe(2);
     expect(relevanceScore(suggestion, "auva")).toBe(1);
     expect(relevanceScore(suggestion, "laurent")).toBe(0);
+  });
+});
+
+describe("relevanceScore of a query that joins brand and name", () => {
+  const score = (brand_name: string, name: string, query: string) => {
+    const [suggestion] = toSuggestions([row({ brand_name, name })], 5);
+    if (!suggestion) throw new Error("expected one suggestion");
+    return relevanceScore(suggestion, query);
+  };
+
+  it.each([
+    ["Oud Wood", "tom ford oud wood", 4],
+    ["Oud Wood", "oud wood tom ford", 4],
+    ["Oud Wood", "tom ford oud", 3],
+    ["Tobacco Oud", "tom ford oud", 2],
+    ["Tobacco Oud", "tom tob", 2],
+    ["Noir", "tom ford oud", 0],
+  ])("scores Tom Ford %s for %s as %i", (name, query, expected) => {
+    expect(score("Tom Ford", name, query)).toBe(expected);
+  });
+
+  it("leaves the score of a single word alone", () => {
+    expect(score("Dior", "Miss Sauvage", "sauv")).toBe(1);
   });
 });
 
@@ -190,11 +226,9 @@ describe("rankSuggestions and selectSuggestions", () => {
     );
     const ranked = rankSuggestions(suggestions, "sauvage");
     expect(
-      selectSuggestions(ranked, "sauvage", "sauvage", false).map(
-        (item) => item.perfume_id,
-      ),
+      shownOf(ranked, "sauvage").suggestions.map((item) => item.perfume_id),
     ).toEqual(["a"]);
-    expect(selectSuggestions(ranked, "zzz", "zzz", false)).toHaveLength(2);
+    expect(shownOf(ranked, "zzz").suggestions).toHaveLength(2);
   });
 
   it("cuts at 10 but never inside a group of same-name variants", () => {
@@ -210,8 +244,12 @@ describe("rankSuggestions and selectSuggestions", () => {
       ],
       5,
     );
-    const shown = selectSuggestions(list, "sauvage", "sauvage", false);
-    expect(shown.map((item) => item.perfume_id)).toEqual([
+    const { hiddenCount, mayHaveMore, suggestions } = shownOf(list, "sauvage");
+    expect({ hiddenCount, mayHaveMore }).toEqual({
+      hiddenCount: 1,
+      mayHaveMore: false,
+    });
+    expect(suggestions.map((item) => item.perfume_id)).toEqual([
       ...Array.from({ length: 9 }, (_, index) => `p${index}`),
       "v0",
       "v1",
@@ -227,9 +265,32 @@ describe("rankSuggestions and selectSuggestions", () => {
       ],
       5,
     );
-    const shown = selectSuggestions(list, "oud", "Oud", false);
-    expect(shown).toHaveLength(30);
-    expect(shown.every((item) => item.name === "Oud")).toBe(true);
+    const { hiddenCount, mayHaveMore, suggestions } = shownOf(list, "Oud");
+    expect(suggestions).toHaveLength(30);
+    expect(suggestions.every((item) => item.name === "Oud")).toBe(true);
+    expect({ hiddenCount, mayHaveMore }).toEqual({
+      hiddenCount: 6,
+      mayHaveMore: true,
+    });
+  });
+
+  it("counts no hidden match for rows that do not match", () => {
+    const list = toSuggestions(
+      [
+        ...rows(12, (index) => ({ name: `Sauvage ${index}` })),
+        ...rows(18, (index) => ({
+          brand_name: "Chanel",
+          id: `c${index}`,
+          name: `Bleu ${index}`,
+        })),
+      ],
+      5,
+    );
+    const { hiddenCount, mayHaveMore } = shownOf(list, "sauvage");
+    expect({ hiddenCount, mayHaveMore }).toEqual({
+      hiddenCount: 2,
+      mayHaveMore: false,
+    });
   });
 
   it("shows everything on the last attempt", () => {
@@ -237,8 +298,8 @@ describe("rankSuggestions and selectSuggestions", () => {
       rows(40, (index) => ({ name: `Sauvage ${index}` })),
       6,
     );
-    expect(selectSuggestions(list, "sauvage", "sauvage", true)).toHaveLength(
-      40,
-    );
+    const { hiddenCount, suggestions } = shownOf(list, "sauvage", true);
+    expect(suggestions).toHaveLength(40);
+    expect(hiddenCount).toBe(0);
   });
 });
