@@ -31,12 +31,7 @@ const shownOf = (
   list: PerfumeSuggestion[],
   query: string,
   isLastAttempt = false,
-) =>
-  selectSuggestions(list, query.toLowerCase(), {
-    isLastAttempt,
-    limit: 30,
-    query,
-  });
+) => selectSuggestions(list, query.toLowerCase(), { isLastAttempt, limit: 30 });
 
 describe("relevanceScore", () => {
   const [suggestion] = toSuggestions([row({ brand_name: "Tom Ford" })], 5);
@@ -272,6 +267,29 @@ describe("rankSuggestions and selectSuggestions", () => {
       hiddenCount: 6,
       mayHaveMore: true,
     });
+  });
+
+  it.each(["eau du soir", "sisley eau du soir", "eau du soir sisley"])(
+    "shows every version of a name for %s",
+    (query) => {
+      const list = toSuggestions(
+        rows(23, (index) => ({
+          brand_name: "Sisley",
+          concentration: `Edition ${index}`,
+          name: "Eau du Soir",
+        })),
+        5,
+      );
+      expect(shownOf(list, query).suggestions).toHaveLength(23);
+    },
+  );
+
+  it("cuts the list of a brand, which is not an exact name", () => {
+    const list = toSuggestions(
+      rows(23, (index) => ({ brand_name: "Sisley", name: `Soir ${index}` })),
+      5,
+    );
+    expect(shownOf(list, "sisley").suggestions).toHaveLength(10);
   });
 
   it("counts no hidden match for rows that do not match", () => {

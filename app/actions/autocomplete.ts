@@ -68,7 +68,7 @@ export async function searchPerfumes(
 
   // 3. Redis Cache – checked BEFORE auth (saves ~50-100ms on cache hit)
   const nq = normalizeText(validatedQuery);
-  const search = { isLastAttempt, limit: dbLimit, query: validatedQuery };
+  const search = { isLastAttempt, limit: dbLimit };
   const cached = await getCachedAutocomplete(validatedQuery, dbLimit);
 
   if (cached) {
