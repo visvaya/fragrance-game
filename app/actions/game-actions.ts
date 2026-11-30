@@ -27,6 +27,7 @@ import {
   buildSessionClues,
   skipHistoryItem,
   toClueAnswer,
+  type ClueSourceRow,
   type StoredGuess,
   UNKNOWN_VALUE,
   getArrayName,
@@ -697,21 +698,11 @@ export async function submitGuess(
   const nextAttempts = session.attempts_count + 1;
   const isGameOver = isCorrect || nextAttempts >= MAX_GUESSES;
 
-  type PerfumeData = {
-    base_notes: string[] | null;
+  type PerfumeData = ClueSourceRow & {
     brand_id: string;
-    brands?: { name: string } | null;
     concentration_id?: string;
     concentrations: { name: string } | { name: string }[] | null;
-    gender?: string | null;
-    is_linear?: boolean | null;
-    main_accords?: string[] | null;
-    middle_notes: string[] | null;
     name?: string;
-    perfume_assets?: { perfume_id: string } | null;
-    perfumers: string[] | null; // FIX: Array of strings, not objects
-    release_year: number | null;
-    top_notes: string[] | null;
   };
 
   const [guessedPerfumeResult, answerPerfumeResult] = (await Promise.all([
