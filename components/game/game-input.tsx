@@ -162,7 +162,7 @@ function HiddenResultsHint({ id, text }: HiddenResultsHintProperties) {
   if (text === null) return null;
   return (
     <div
-      className="px-4 py-3 text-center text-xs text-muted-foreground"
+      className="px-4 py-3 text-center text-xs text-balance text-muted-foreground"
       id={id}
     >
       {text}
