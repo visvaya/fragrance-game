@@ -10,8 +10,15 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   ...(process.env.CI ? { workers: 1 } : {}),
-  // CI logs every test by name and result; the HTML report goes into the run's artifact.
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "html",
+  // CI logs every test by name and result; the HTML report goes into the run's artifact, and the
+  // JSON report feeds the skipped-test budget (scripts/check-skipped-tests.ts).
+  reporter: process.env.CI
+    ? [
+        ["list"],
+        ["html", { open: "never" }],
+        ["json", { outputFile: "reports/playwright/results.json" }],
+      ]
+    : "html",
   use: {
     baseURL: "http://localhost:3000",
     // A trace records request headers and storage, and CI artifacts are public: no traces in CI
