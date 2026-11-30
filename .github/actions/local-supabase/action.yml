@@ -2,9 +2,30 @@ name: Local Supabase stack
 description: >-
   Starts a Supabase stack built from supabase/migrations and supabase/seed.sql on the runner and
   exports its URL and keys under the names the app reads, so tests never need production keys.
+inputs:
+  captcha:
+    description: >-
+      "true" makes sign-ups require a Turnstile token, as production does, with Cloudflare's
+      always-pass test keys, and exports the matching site key for the app build.
+    default: "false"
 runs:
   using: composite
   steps:
+    - name: Require a Turnstile token for sign-ups
+      if: inputs.captcha == 'true'
+      shell: bash
+      # Cloudflare's public test secret that accepts every token from the always-pass site key
+      # (developers.cloudflare.com/turnstile/troubleshooting/testing/). The auth container checks
+      # tokens with Cloudflare, so the runner needs internet access.
+      run: |
+        set -euo pipefail
+        if grep -q '^\[auth.captcha\]' supabase/config.toml; then
+          echo "::error::supabase/config.toml already has [auth.captcha]; update this step."
+          exit 1
+        fi
+        printf '\n[auth.captcha]\nenabled = true\nprovider = "turnstile"\nsecret = "%s"\n' \
+          "1x0000000000000000000000000000000AA" >> supabase/config.toml
+        echo "NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA" >> "$GITHUB_ENV"
     - name: Start the local stack
       shell: bash
       # Database, auth, REST API and gateway only: the app and its tests call nothing else.

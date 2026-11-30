@@ -107,8 +107,11 @@ jobs:
       # Pull requests test on a local stack. A push to main gates the production deployment (Vercel
       # Deployment Checks), so there the trusted code runs against the production database.
       # The documented local path after checkout; zizmor's $/ form is not in GitHub's docs yet.
+      # Sign-ups need a Turnstile token there, as on production (Cloudflare's test keys).
       - uses: ./.github/actions/local-supabase # zizmor: ignore[self-repository]
         if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+        with:
+          captcha: "true"
       - name: Use the production database
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
@@ -151,6 +154,11 @@ jobs:
       - name: Run Smoke Tests
         # The full chromium and a11y suites run nightly in e2e-nightly.yml.
         run: pnpm exec playwright test --project=smoke
+      - name: Run the first-visit path through Turnstile
+        # Local stack only: on main the database is production, where a test sign-up would be a
+        # real account and the test site key is refused.
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+        run: pnpm exec playwright test --project=player-path
       - name: Run Accessibility Checks
         # All axe scans of e2e/a11y/wcag.spec.ts: home page, game page and the open login modal
         # (the modal scan passed 12 nightly runs in a row without a retry before it joined).
