@@ -91,11 +91,13 @@ test("A first-time player passes Turnstile, signs in and makes a guess", async (
 });
 
 test("The auth server refuses an anonymous sign-up without a Turnstile token", async () => {
-  const { supabaseUrl } = requireAdminConfig();
+  // From the environment only (the local-supabase action sets both), not from an env file.
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  expect(supabaseUrl, "NEXT_PUBLIC_SUPABASE_URL is not set").toBeTruthy();
   expect(anonKey, "NEXT_PUBLIC_SUPABASE_ANON_KEY is not set").toBeTruthy();
 
-  const response = await fetch(`${supabaseUrl}/auth/v1/signup`, {
+  const response = await fetch(`${supabaseUrl ?? ""}/auth/v1/signup`, {
     body: "{}",
     headers: { apikey: anonKey ?? "", "Content-Type": "application/json" },
     method: "POST",
