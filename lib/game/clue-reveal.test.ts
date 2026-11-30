@@ -11,6 +11,7 @@ import {
 } from "./clue-reveal";
 
 const ANSWER: ClueAnswer = {
+  accords: null,
   brand: "Chanel",
   gender: "Feminine",
   isLinear: false,
@@ -117,8 +118,31 @@ describe("buildRevealedClues", () => {
     expect(at(5).gender).toBe("Feminine");
   });
 
+  it.each([
+    [1, [null, null, null, null, "Spicy"]],
+    [2, [null, null, null, "Green", "Spicy"]],
+    [4, [null, "Fresh", "Citrus", "Green", "Spicy"]],
+    [5, ["Woody", "Fresh", "Citrus", "Green", "Spicy"]],
+    [6, ["Woody", "Fresh", "Citrus", "Green", "Spicy"]],
+  ])("uncovers accords from the weakest at level %i", (level, shown) => {
+    const answer = {
+      ...ANSWER,
+      accords: ["Woody", "Fresh", "Citrus", "Green", "Spicy"],
+    };
+    const progress = { guesses: [MISS], isGameOver: false, revealLevel: level };
+    expect(buildRevealedClues(answer, progress).accords).toEqual(shown);
+    expect(
+      buildRevealedClues(answer, { ...progress, isGameOver: true }).accords,
+    ).toEqual(answer.accords);
+  });
+
+  it("has no accords for a perfume with a picture", () => {
+    expect(at(6).accords).toBeNull();
+  });
+
   it("handles an answer with every field missing", () => {
     const empty: ClueAnswer = {
+      accords: null,
       brand: "Unknown",
       gender: "Unknown",
       isLinear: false,

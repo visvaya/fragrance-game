@@ -38,7 +38,7 @@ export default async function Home({
   readonly params: Promise<{ locale: string }>;
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  // Fetch challenge data (cached 24h) and player session (per-request) in parallel
+  // Fetch challenge data (cached 24h), then the player session (per-request).
   // Date is passed as an argument so Next.js cache key is scoped to the day,
   // preventing stale SSR data after midnight.
   const { day: requestedDay } = await searchParams;
@@ -48,10 +48,11 @@ export default async function Home({
     toUtcDateString(new Date()),
     PUZZLE_DAY_READS,
   );
-  const [initialImageUrl, initialChallenge] = await Promise.all([
-    getDailyStep1ImageUrl(day),
-    getDailyChallengeSSR(day),
-  ]);
+  const initialChallenge = await getDailyChallengeSSR(day);
+  // A puzzle shown through its accords has no picture, and a missing one is not cached.
+  const initialImageUrl = initialChallenge?.revealed.accords
+    ? null
+    : await getDailyStep1ImageUrl(day);
 
   // Pre-fetch the player's existing game session server-side.
   // Only works if player has an auth cookie (returning users).

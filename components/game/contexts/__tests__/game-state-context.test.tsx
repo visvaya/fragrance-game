@@ -21,6 +21,7 @@ const MOCK_PERFUME: DailyPerfume = {
 };
 
 const SERVER_CLUES: RevealedClues = {
+  accords: null,
   answerHas: {
     brand: true,
     gender: true,

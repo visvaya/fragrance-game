@@ -19,6 +19,7 @@ import type { ClueAnswer } from "@/lib/game/clue-reveal";
 const GUESS_ID = "f47ac10b-58cc-4372-a567-0e02b2c3d471";
 
 const ANSWER: ClueAnswer = {
+  accords: null,
   brand: "Chanel",
   gender: "Feminine",
   isLinear: false,
@@ -159,6 +160,7 @@ describe("toClueAnswer", () => {
         top_notes: null,
       }),
     ).toEqual({
+      accords: null,
       brand: "Unknown",
       gender: "Unknown",
       isLinear: false,
@@ -166,6 +168,25 @@ describe("toClueAnswer", () => {
       perfumers: [],
       year: 0,
     });
+  });
+
+  it.each([
+    ["no picture", null, ["Woody", "Fresh"], ["Woody", "Fresh"]],
+    ["a picture", { perfume_id: "p" }, ["Woody", "Fresh"], null],
+    ["neither a picture nor accords", null, [], null],
+    ["a picture that was not read", undefined, ["Woody", "Fresh"], null],
+  ])("takes the accords of a perfume with %s", (_case, picture, row, taken) => {
+    expect(
+      toClueAnswer({
+        base_notes: null,
+        main_accords: row,
+        middle_notes: null,
+        perfume_assets: picture,
+        perfumers: null,
+        release_year: null,
+        top_notes: null,
+      }).accords,
+    ).toEqual(taken);
   });
 });
 
