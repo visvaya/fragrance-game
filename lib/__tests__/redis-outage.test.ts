@@ -11,10 +11,24 @@ vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 
 const SLOWEST_ANSWER_MS = 3000;
 
-const quotaExceeded: RequestListener = (_request, response) => {
-  response.writeHead(400, { "Content-Type": "application/json" });
-  response.end(JSON.stringify({ error: "ERR max requests limit exceeded" }));
+/** Answers the first requests as given, the rest as the last one. */
+const answering = (...answers: RequestListener[]): RequestListener => {
+  const queue = [...answers];
+  return (request, response) => {
+    const answer = queue.length > 1 ? queue.shift() : queue[0];
+    answer?.(request, response);
+  };
 };
+const json =
+  (status: number, body: unknown): RequestListener =>
+  (_request, response) => {
+    response.writeHead(status, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(body));
+  };
+const quotaExceeded = json(400, { error: "ERR max requests limit exceeded" });
+/** The limiter's script result: remaining requests (negative: refused) and the limit. */
+const limiterAnswers = (remaining: number) =>
+  json(200, [{ result: [remaining, 10] }]);
 const neverAnswers: RequestListener = vi.fn();
 const dropsConnection: RequestListener = (request) => {
   request.socket.destroy();
@@ -72,5 +86,50 @@ describe("checkRateLimit while Redis is down", () => {
     await checkRateLimit("skipAttempt", "user-1");
 
     expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the next outage after Redis answered again", async () => {
+    const { checkRateLimit } = await loadWithRedis(
+      answering(quotaExceeded, limiterAnswers(5), quotaExceeded),
+    );
+
+    await checkRateLimit("submitGuess", "user-1");
+    await checkRateLimit("submitGuess", "user-1");
+    await checkRateLimit("submitGuess", "user-1");
+
+    expect(Sentry.captureException).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not take a refusal from memory for an answer of Redis", async () => {
+    const { checkRateLimit } = await loadWithRedis(
+      answering(limiterAnswers(-1), quotaExceeded),
+    );
+    const blocked = async () => checkRateLimit("submitGuess", "blocked-user");
+    await expect(blocked()).rejects.toThrow("Rate limit exceeded");
+    await checkRateLimit("submitGuess", "user-1");
+    await expect(blocked()).rejects.toThrow("Rate limit exceeded");
+
+    await checkRateLimit("submitGuess", "user-1");
+
+    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps player ids and addresses out of the report", async () => {
+    const { checkRateLimit } = await loadWithRedis(quotaExceeded);
+
+    await checkRateLimit("autocomplete_anon", "203.0.113.7");
+
+    const reported = JSON.stringify([
+      vi
+        .mocked(Sentry.captureException)
+        .mock.calls.map(([error, hint]) => [
+          String(error),
+          error instanceof Error ? String(error.cause) : "",
+          hint,
+        ]),
+      vi.mocked(console.error).mock.calls,
+    ]);
+    expect(reported).toContain("max requests limit exceeded");
+    expect(reported).not.toContain("203.0.113.7");
   });
 });

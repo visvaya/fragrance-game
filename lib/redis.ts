@@ -24,13 +24,22 @@ export const redis = Redis.fromEnv({
   signal: () => AbortSignal.timeout(REDIS_TIMEOUT_MS),
 });
 
+/**
+ * What went wrong with Redis. The client's message also quotes the commands, and their keys hold
+ * player ids and IP addresses, so that part is cut off.
+ */
+const describeRedisError = (error: unknown): string =>
+  error instanceof Error
+    ? `${error.name}: ${error.message.replace(/, command was:.*/s, "")}`
+    : "unknown error";
+
 /** Whether the current outage of the rate limiter has been reported. */
 let isOutageReported = false;
 
 /**
  * Asks the limiter about one request. A Redis that is down, over its quota or too slow must not
  * stop the game, so it answers null and the caller lets the request through; the outage is
- * reported once, until Redis answers again.
+ * reported once per server instance, until Redis answers again.
  * @param limiter - Limiter to ask.
  * @param key - Whose requests to count: a user id or an IP address.
  */
@@ -40,17 +49,21 @@ export async function limitUnlessDown(
 ): Promise<Awaited<ReturnType<Ratelimit["limit"]>> | null> {
   try {
     const result = await limiter.limit(key);
-    // eslint-disable-next-line fp/no-mutation -- module-level flag, so that an outage is reported once
-    isOutageReported = false;
+    // A key blocked earlier is refused from memory, without asking Redis.
+    if (result.reason !== "cacheBlock") {
+      // eslint-disable-next-line fp/no-mutation -- module-level flag, so that an outage is reported once
+      isOutageReported = false;
+    }
     return result;
   } catch (error) {
     if (!isOutageReported) {
       // eslint-disable-next-line fp/no-mutation -- module-level flag, so that an outage is reported once
       isOutageReported = true;
-      console.error("Rate limiter unavailable, requests pass", error);
-      Sentry.captureException(
-        new Error("Rate limiter unavailable", { cause: error }),
-      );
+      const reason = describeRedisError(error);
+      console.error("Rate limiter unavailable, requests pass:", reason);
+      Sentry.captureException(new Error("Rate limiter unavailable"), {
+        extra: { reason },
+      });
     }
     return null;
   }
