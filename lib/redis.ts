@@ -1,7 +1,11 @@
+import * as Sentry from "@sentry/nextjs";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
 import { RATE_LIMIT_MESSAGE_PREFIX } from "@/lib/rate-limit-error";
+
+/** Longest wait for one Redis request. */
+const REDIS_TIMEOUT_MS = 1000;
 
 /**
  * Upstash Redis client backing every rate limiter below.
@@ -11,8 +15,59 @@ import { RATE_LIMIT_MESSAGE_PREFIX } from "@/lib/rate-limit-error";
  * malformed value already fails at startup with a Zod error naming the variable.
  * Reading them through `env` here instead would trip the t3-env client guard in any
  * jsdom test that transitively imports this module.
+ *
+ * Without the limits a Redis that does not answer would hold a move for seconds (the client's
+ * own retries alone take over four) or forever.
  */
-export const redis = Redis.fromEnv();
+export const redis = Redis.fromEnv({
+  retry: { retries: 1 },
+  signal: () => AbortSignal.timeout(REDIS_TIMEOUT_MS),
+});
+
+/**
+ * What went wrong with Redis. The client's message also quotes the commands, and their keys hold
+ * player ids and IP addresses, so that part is cut off.
+ */
+const describeRedisError = (error: unknown): string =>
+  error instanceof Error
+    ? `${error.name}: ${error.message.replace(/, command was:.*/s, "")}`
+    : "unknown error";
+
+/** Whether the current outage of the rate limiter has been reported. */
+let isOutageReported = false;
+
+/**
+ * Asks the limiter about one request. A Redis that is down, over its quota or too slow must not
+ * stop the game, so it answers null and the caller lets the request through; the outage is
+ * reported once per server instance, until Redis answers again.
+ * @param limiter - Limiter to ask.
+ * @param key - Whose requests to count: a user id or an IP address.
+ */
+export async function limitUnlessDown(
+  limiter: Ratelimit,
+  key: string,
+): Promise<Awaited<ReturnType<Ratelimit["limit"]>> | null> {
+  try {
+    const result = await limiter.limit(key);
+    // A key blocked earlier is refused from memory, without asking Redis.
+    if (result.reason !== "cacheBlock") {
+      // eslint-disable-next-line fp/no-mutation -- module-level flag, so that an outage is reported once
+      isOutageReported = false;
+    }
+    return result;
+  } catch (error) {
+    if (!isOutageReported) {
+      // eslint-disable-next-line fp/no-mutation -- module-level flag, so that an outage is reported once
+      isOutageReported = true;
+      const reason = describeRedisError(error);
+      console.error("Rate limiter unavailable, requests pass:", reason);
+      Sentry.captureException(new Error("Rate limiter unavailable"), {
+        extra: { reason },
+      });
+    }
+    return null;
+  }
+}
 
 export const limiters = {
   // 60 requests per minute per user
@@ -110,7 +165,7 @@ export const limiters = {
 
 /**
  * Checks the rate limit for a specific action and user.
- * Throws an error if the limit is exceeded.
+ * Throws an error if the limit is exceeded; passes while Redis is down.
  * @param action
  * @param userId
  */
@@ -118,9 +173,9 @@ export async function checkRateLimit(
   action: keyof typeof limiters,
   userId: string,
 ): Promise<void> {
-  const { success } = await limiters[action].limit(userId);
+  const result = await limitUnlessDown(limiters[action], userId);
 
-  if (!success) {
+  if (result?.success === false) {
     throw new Error(
       `${RATE_LIMIT_MESSAGE_PREFIX} for ${action}. Please try again later.`,
     );

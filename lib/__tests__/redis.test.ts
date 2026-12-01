@@ -207,30 +207,6 @@ describe("redis rate limiting", () => {
       });
     });
 
-    describe("error handling", () => {
-      it("propagates Redis connection errors", async () => {
-        const mockLimiter = limiters.autocomplete;
-        vi.mocked(mockLimiter.limit).mockRejectedValueOnce(
-          new Error("Redis connection failed"),
-        );
-
-        await expect(
-          checkRateLimit("autocomplete", "user-123"),
-        ).rejects.toThrow("Redis connection failed");
-      });
-
-      it("handles network timeouts", async () => {
-        const mockLimiter = limiters.getDailyChallenge;
-        vi.mocked(mockLimiter.limit).mockRejectedValueOnce(
-          new Error("Request timeout"),
-        );
-
-        await expect(
-          checkRateLimit("getDailyChallenge", "user-123"),
-        ).rejects.toThrow("Request timeout");
-      });
-    });
-
     describe("edge cases", () => {
       it("handles empty user ID", async () => {
         const mockLimiter = limiters.submitGuess;

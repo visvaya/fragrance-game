@@ -179,6 +179,15 @@ describe("proxy middleware", () => {
       expect(mockRatelimitLimit).toHaveBeenCalledWith("unknown");
     });
 
+    it("lets /api requests through while Redis is down", async () => {
+      vi.spyOn(console, "error").mockReturnValueOnce();
+      mockRatelimitLimit.mockRejectedValueOnce(new Error("Redis is down"));
+
+      const response = await proxy(makeRequest("/api/game/guess"));
+
+      expect(response.status).toBe(200);
+    });
+
     it("returns 429 when rate limit is exceeded", async () => {
       mockRatelimitLimit.mockResolvedValueOnce({
         limit: 100,

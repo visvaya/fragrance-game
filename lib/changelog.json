@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-01",
+    "notes": [],
+    "version": "0.16.1"
+  },
+  {
+    "date": "2026-12-01",
     "notes": [
       {
         "en": "The notebook shows how many notes your guess shares with the mystery perfume instead of a percentage, and the help explains more of the signs.",

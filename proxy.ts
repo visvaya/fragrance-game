@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { Ratelimit } from "@upstash/ratelimit";
-import { Redis } from "@upstash/redis";
 import createMiddleware from "next-intl/middleware";
 
 import { env } from "@/lib/env";
 import { resolveAssetsHost } from "@/lib/game/asset-url";
+import { limitUnlessDown, redis } from "@/lib/redis";
 import { SECURITY_HEADERS } from "@/lib/security-headers";
 
 import { routing } from "./i18n/routing-config";
-
-const redis = Redis.fromEnv();
 
 const intlMiddleware = createMiddleware(routing);
 
@@ -86,16 +84,16 @@ export async function proxy(request: NextRequest) {
   // Only rate limit API routes
   if (pathname.startsWith("/api")) {
     const ip = request.headers.get("x-forwarded-for") ?? "unknown";
-    const { limit, remaining, reset, success } = await ratelimit.limit(ip);
+    const result = await limitUnlessDown(ratelimit, ip);
 
-    if (!success) {
+    if (result?.success === false) {
       return NextResponse.json(
         { error: "Rate limit exceeded. Please try again later." },
         {
           headers: {
-            "X-RateLimit-Limit": limit.toString(),
-            "X-RateLimit-Remaining": remaining.toString(),
-            "X-RateLimit-Reset": reset.toString(),
+            "X-RateLimit-Limit": result.limit.toString(),
+            "X-RateLimit-Remaining": result.remaining.toString(),
+            "X-RateLimit-Reset": result.reset.toString(),
           },
           status: 429,
         },
