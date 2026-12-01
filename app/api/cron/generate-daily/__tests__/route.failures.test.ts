@@ -105,6 +105,9 @@ describe("generate-daily cron failures", () => {
     vi.clearAllMocks();
     queries.length = 0;
     resolveQuery.mockImplementation(healthyResponse);
+    // The route logs each step and each failure.
+    vi.spyOn(console, "error").mockReturnValue(undefined);
+    vi.spyOn(console, "warn").mockReturnValue(undefined);
   });
 
   it("creates the missing challenges from a healthy database", async () => {

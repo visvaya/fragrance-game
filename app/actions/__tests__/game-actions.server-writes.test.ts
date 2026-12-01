@@ -376,6 +376,7 @@ describe("game state writes go through the service role", () => {
   });
 
   it("reports a failed challenge read instead of a missing challenge", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     const writes = useClients({
       admin: { challengeReadFails: true },
       session: makeSession(0),
@@ -433,6 +434,7 @@ describe("game state writes go through the service role", () => {
     });
 
     it("fails when the conflicting session cannot be read back", async () => {
+      vi.spyOn(console, "error").mockReturnValue(undefined);
       useClients({
         admin: { insertError: UNIQUE_VIOLATION, storedByParallelStart: null },
         session: makeSession(0),
@@ -444,6 +446,7 @@ describe("game state writes go through the service role", () => {
     });
 
     it("keeps failing on other insert errors", async () => {
+      vi.spyOn(console, "error").mockReturnValue(undefined);
       useClients({
         admin: {
           insertError: { code: "XX000", message: "internal error" },

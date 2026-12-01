@@ -118,6 +118,7 @@ describe("getDailyChallengeSSR", () => {
   });
 
   it("returns null on non-PGRST116 error", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     vi.mocked(createAdminClient).mockReturnValue({
       from: vi
         .fn()
@@ -254,6 +255,7 @@ describe("getDailyChallengeSSR", () => {
   );
 
   it("keeps no failure in the cache, so the next request loads the challenge", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     vi.mocked(createAdminClient).mockReturnValue({
       from: vi.fn().mockReturnValue(
         makeChain({
@@ -271,6 +273,7 @@ describe("getDailyChallengeSSR", () => {
   });
 
   it("returns null instead of throwing when loading fails unexpectedly", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     vi.mocked(createAdminClient).mockReturnValue({
       from: vi.fn().mockImplementation(() => {
         throw new Error("fetch failed");
@@ -407,6 +410,7 @@ describe("getDailyStep1ImageUrl", () => {
   });
 
   it("returns null on unexpected exception (graceful fallback)", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     vi.mocked(createAdminClient).mockReturnValue({
       from: vi.fn().mockImplementation(() => {
         throw new Error("Unexpected failure");
@@ -422,6 +426,7 @@ describe("getDailyStep1ImageUrl", () => {
   });
 
   it("keeps no failed lookup in the cache, so the next request finds the image", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     vi.mocked(createAdminClient).mockReturnValue({
       from: vi.fn().mockReturnValue(
         makeChain({
@@ -603,6 +608,7 @@ describe("getPlayerDailySession", () => {
   });
 
   it("returns null when startGame throws an error (graceful fallback)", async () => {
+    vi.spyOn(console, "warn").mockReturnValue(undefined);
     vi.mocked(createClient).mockRejectedValue(
       new Error("Supabase unavailable"),
     );

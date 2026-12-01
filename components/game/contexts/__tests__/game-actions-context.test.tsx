@@ -212,6 +212,7 @@ describe("GameActionsContext", () => {
   });
 
   it("should not allow reset when no session", async () => {
+    vi.spyOn(console, "warn").mockReturnValue(undefined);
     const { probe, wrapper } = createWrapper({ state: { sessionId: null } });
     const { result } = renderHook(() => useGameActions(), { wrapper });
 
@@ -462,6 +463,7 @@ describe("makeGuess – error paths", () => {
   });
 
   it("shows network error toast on generic error", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     mockSubmitGuess.mockRejectedValueOnce(new Error("Network error"));
     const { probe, wrapper } = createAuthWrapper();
 
@@ -661,6 +663,7 @@ describe("resetGame – successful paths", () => {
   });
 
   it("handles reset server error gracefully", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     mockResetGame.mockRejectedValueOnce(new Error("Server error"));
     const { probe, wrapper } = createWrapper();
 
@@ -674,6 +677,7 @@ describe("resetGame – successful paths", () => {
   });
 
   it("handles reset when backend returns success:false", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     mockResetGame.mockResolvedValueOnce({ success: false });
     const { probe, wrapper } = createWrapper();
 
@@ -695,6 +699,7 @@ describe("skipAttempt – network error path", () => {
   });
 
   it("shows network error toast on generic skip error", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     mockSkipAttempt.mockRejectedValueOnce(new Error("Connection refused"));
     const { probe, wrapper } = createAuthWrapper();
 

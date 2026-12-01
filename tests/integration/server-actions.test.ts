@@ -56,6 +56,7 @@ describe("Game Actions Integration (Mocked)", () => {
 
   describe("startGame", () => {
     it("throws unauthorized if no user", async () => {
+      vi.spyOn(console, "error").mockReturnValue(undefined);
       mockSupabase.auth.getUser.mockResolvedValue({
         data: { user: null },
         error: null,

@@ -40,6 +40,7 @@ describe("CRON Job Security - generate-daily", () => {
   });
 
   it("returns 401 without Authorization header", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     const request = new NextRequest(
       "http://localhost:3000/api/cron/generate-daily",
     );
@@ -51,6 +52,7 @@ describe("CRON Job Security - generate-daily", () => {
   });
 
   it("returns 401 with invalid Bearer token", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     const request = new NextRequest(
       "http://localhost:3000/api/cron/generate-daily",
       {
@@ -67,6 +69,7 @@ describe("CRON Job Security - generate-daily", () => {
   });
 
   it("returns 401 with malformed Authorization header (missing Bearer prefix)", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     const request = new NextRequest(
       "http://localhost:3000/api/cron/generate-daily",
       {
@@ -105,6 +108,7 @@ describe("CRON Job Security - generate-daily", () => {
   });
 
   it("returns 401 for case-sensitive token mismatch", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     const request = new NextRequest(
       "http://localhost:3000/api/cron/generate-daily",
       {
@@ -119,6 +123,7 @@ describe("CRON Job Security - generate-daily", () => {
   });
 
   it("prevents timing attacks by checking entire token", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     // Partial match attempt
     const request = new NextRequest(
       "http://localhost:3000/api/cron/generate-daily",

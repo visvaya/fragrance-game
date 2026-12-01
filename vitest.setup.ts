@@ -1,7 +1,8 @@
 import { webcrypto } from "node:crypto";
+import { format } from "node:util";
 
 import "@testing-library/jest-dom";
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
 
 // Allow server-only modules to be imported in the jsdom test environment
 vi.mock("server-only", () => ({}));
@@ -17,6 +18,30 @@ vi.mock("next/headers", () => ({
   }),
   headers: vi.fn().mockReturnValue(new Headers()),
 }));
+
+// ==================== Console Guard ====================
+
+// An unexpected console error or warning fails the test that caused it, so new ones do not pile up
+// unread. A test that expects one silences it: vi.spyOn(console, "error").mockReturnValue(undefined).
+const unexpectedOutput: string[] = [];
+const guardConsole = () => {
+  for (const method of ["error", "warn"] as const) {
+    // eslint-disable-next-line fp/no-mutation -- the guard replaces the global method
+    console[method] = (...values: unknown[]) => {
+      // eslint-disable-next-line fp/no-mutating-methods -- collects the output of one test
+      unexpectedOutput.push(`console.${method}: ${format(...values)}`);
+    };
+  }
+};
+guardConsole();
+afterEach(() => {
+  guardConsole();
+  // eslint-disable-next-line fp/no-mutating-methods -- empties the list for the next test
+  const found = unexpectedOutput.splice(0);
+  if (found.length > 0) {
+    throw new Error(`Unexpected console output:\n${found.join("\n")}`);
+  }
+});
 
 // ==================== Browser API Mocks ====================
 
