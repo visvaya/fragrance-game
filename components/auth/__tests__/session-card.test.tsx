@@ -11,18 +11,47 @@ const { mockToast } = vi.hoisted(() => ({
 vi.mock("@/lib/toast", () => ({ toast: mockToast }));
 
 vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => (key === "code" ? "en" : key),
+  useTranslations: () => (key: string, values?: Record<string, string>) =>
+    key === "code"
+      ? "en"
+      : values
+        ? `${key} ${Object.values(values).join(" ")}`
+        : key,
 }));
 
+const FIREFOX_ON_LINUX =
+  "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0";
+
 const session: Session = {
-  created_at: "2026-11-16T08:00:00.000Z",
-  device_info: { browser: "Firefox", os: "Linux" },
+  device_info: { user_agent: FIREFOX_ON_LINUX },
   id: "3f0e4f7a-8f4b-4f7e-9d43-6c2f5f1a2b3c",
   ip_address: "203.0.113.7",
   last_active_at: "2026-11-16T08:00:00.000Z",
 };
 
 const revokeButton = () => screen.getByRole("button");
+
+describe("SessionCard device", () => {
+  it("names the browser and system from the user agent the callback stores", () => {
+    render(
+      <SessionCard isCurrent={false} onRevoke={vi.fn()} session={session} />,
+    );
+
+    expect(screen.getByText("browserOnOs Firefox Linux")).toBeInTheDocument();
+  });
+
+  it("labels a server-created session as this device", () => {
+    render(
+      <SessionCard
+        isCurrent={false}
+        onRevoke={vi.fn()}
+        session={{ ...session, device_info: { user_agent: "node" } }}
+      />,
+    );
+
+    expect(screen.getByText("currentDevice")).toBeInTheDocument();
+  });
+});
 
 describe("SessionCard revoke", () => {
   beforeEach(() => {

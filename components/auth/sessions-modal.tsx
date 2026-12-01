@@ -22,7 +22,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { parseUserAgent } from "@/lib/auth/user-agent";
+import { useDeviceLabel } from "@/components/auth/use-device-label";
+import {
+  isServerAgent,
+  parseUserAgent,
+  userAgentOf,
+} from "@/lib/auth/user-agent";
 import { getDateLocale } from "@/lib/i18n/date-fns";
 import { createClient } from "@/lib/supabase/client";
 
@@ -44,19 +49,6 @@ type SessionsModalProperties = {
   readonly open: boolean;
   readonly user: User;
 };
-
-/** User agent stored in a session's device info, or "" when there is none. */
-const userAgentOf = (deviceInfo: Json | null): string =>
-  typeof deviceInfo === "object" &&
-  deviceInfo !== null &&
-  "user_agent" in deviceInfo &&
-  typeof deviceInfo["user_agent"] === "string"
-    ? deviceInfo["user_agent"]
-    : "";
-
-/** Sessions created by the server carry its runtime as the user agent, not a browser. */
-const isServerAgent = (userAgent: string): boolean =>
-  userAgent === "node" || userAgent.toLowerCase().includes("node-fetch");
 
 /** Phone icon for mobile and tablet user agents, laptop icon otherwise. */
 const getDeviceIcon = (deviceInfo: Json | null) => {
@@ -90,6 +82,7 @@ export function SessionsModal({
   const t = useTranslations("Sessions");
   const tLocale = useTranslations("Locale");
   const currentLocaleCode = tLocale("code");
+  const deviceLabel = useDeviceLabel();
 
   // Don't fetch sessions for anonymous users as they are not tracked in user_sessions the same way
   // or should not be manageable
@@ -109,7 +102,7 @@ export function SessionsModal({
       setState((previous) => ({ ...previous, isLoading: true }));
       try {
         const data = await getSessions();
-        const newSessions = data as Session[];
+        const newSessions: Session[] = data;
 
         if (newSessions.length > 0) {
           const sorted = newSessions.toSorted(
@@ -119,15 +112,9 @@ export function SessionsModal({
           );
 
           const currentUA = navigator.userAgent;
-          const match = sorted.find((s) => {
-            const storedUA =
-              typeof s.device_info === "object" &&
-              s.device_info !== null &&
-              "user_agent" in s.device_info
-                ? (s.device_info["user_agent"] as string)
-                : "";
-            return storedUA === currentUA;
-          });
+          const match = sorted.find(
+            (s) => userAgentOf(s.device_info) === currentUA,
+          );
           const newSessionId: string | null =
             match?.id ?? sorted[0]?.id ?? null;
 
@@ -187,22 +174,6 @@ export function SessionsModal({
       toast.error(t("revokeError"));
       setRevokingId(null);
     }
-  };
-
-  const formatDeviceInfo = (deviceInfo: Json | null) => {
-    const userAgent = userAgentOf(deviceInfo);
-    if (isServerAgent(userAgent)) {
-      return t("currentDevice");
-    }
-
-    const { browser, os } = parseUserAgent(userAgent);
-
-    if (!browser && !os) return `${userAgent.slice(0, 30)}...`;
-
-    return t("browserOnOs", {
-      browser: browser ?? t("unknownBrowser"),
-      os: os ?? t("unknownOS"),
-    });
   };
 
   /**
@@ -270,7 +241,7 @@ export function SessionsModal({
                 </div>
                 <div className="w-full min-w-0 space-y-1">
                   <p className="text-sm leading-none font-medium break-all sm:break-normal">
-                    {formatDeviceInfo(session.device_info)}
+                    {deviceLabel(session.device_info)}
                   </p>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span className="flex shrink-0 items-center gap-1">
