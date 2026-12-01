@@ -146,6 +146,9 @@ describe.skipIf(!TEST_URL || !TEST_KEY)(
     };
 
     beforeEach(async () => {
+      // The route logs each step and each failure.
+      vi.spyOn(console, "error").mockReturnValue(undefined);
+      vi.spyOn(console, "warn").mockReturnValue(undefined);
       supabase = localClient();
       db.client = supabase;
       for (const table of [
