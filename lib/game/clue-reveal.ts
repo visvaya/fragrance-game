@@ -15,10 +15,10 @@ export type ClueAnswer = {
 
 /** Feedback of one real guess (skips excluded) that can unlock clues early. */
 export type ClueGuess = {
+  allNotesMatch: boolean;
   brandMatch: boolean;
   genderMatch: boolean;
   guessedPerfumers: string[];
-  notesMatch: number;
   perfumerMatch: "full" | "partial" | "none";
   yearMatch: "correct" | "close" | "wrong";
 };
@@ -218,7 +218,7 @@ function revealNotes(
   const full =
     isGameOver ||
     level >= NOTES_FULL_FROM_LEVEL ||
-    guesses.some((g) => g.notesMatch >= 1);
+    guesses.some((g) => g.allNotesMatch);
   const { base, heart, top } = answer.notes;
   if (answer.isLinear) {
     const merged = [...top, ...heart, ...base].filter(Boolean);

@@ -29,9 +29,9 @@ const ANSWER: ClueAnswer = {
 };
 
 const emptyFeedback = {
+  allNotesMatch: false,
   brandMatch: false,
   genderMatch: false,
-  notesMatch: 0,
   perfumerMatch: "none" as const,
   sharedNotes: 0,
   yearDirection: "equal" as const,
@@ -84,9 +84,9 @@ describe("buildGuessHistory", () => {
       brandName: "chanel",
       concentration: "EDP",
       feedback: {
+        allNotesMatch: false,
         brandMatch: true,
         genderMatch: true,
-        notesMatch: 0,
         perfumerMatch: "none",
         sharedNotes: 1,
         yearDirection: "lower",
@@ -110,13 +110,13 @@ describe("buildGuessHistory", () => {
       ANSWER,
     );
     expect(item?.feedback).toMatchObject({
-      notesMatch: 1,
+      allNotesMatch: true,
       perfumerMatch: "full",
       yearMatch: "correct",
     });
   });
 
-  it("keeps stored feedback and adds a missing genderMatch and shared-note count", () => {
+  it("keeps stored feedback, adds what it misses and drops the old similarity", () => {
     const stored = {
       brandMatch: false,
       notesMatch: 0.5,
@@ -132,7 +132,6 @@ describe("buildGuessHistory", () => {
     expect(item?.feedback).toEqual({
       ...emptyFeedback,
       genderMatch: true,
-      notesMatch: 0.5,
       sharedNotes: 1,
     });
   });

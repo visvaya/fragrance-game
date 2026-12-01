@@ -51,9 +51,9 @@ const ANSWER: ClueAnswer = {
 };
 
 const emptyFeedback = {
+  allNotesMatch: false,
   brandMatch: false,
   genderMatch: false,
-  notesMatch: 0,
   perfumerMatch: "none" as const,
   yearDirection: "equal" as const,
   yearMatch: "wrong" as const,
@@ -181,9 +181,9 @@ describe("enrichGuessHistory", () => {
     expect(result[1]).toMatchObject({
       brandName: "chanel",
       feedback: {
+        allNotesMatch: false,
         brandMatch: true,
         genderMatch: true,
-        notesMatch: 0,
         perfumerMatch: "none",
         yearDirection: "lower",
         yearMatch: "close",

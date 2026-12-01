@@ -22,9 +22,9 @@ import type { GuessHistoryItem } from "@/lib/game/guess-history";
 const MAX_ATTEMPTS = MAX_GUESSES;
 
 const FEEDBACK: AttemptFeedback = {
+  allNotesMatch: true,
   brandMatch: true,
   genderMatch: false,
-  notesMatch: 1,
   perfumerMatch: "none",
   sharedNotes: 0,
   yearDirection: "higher",
