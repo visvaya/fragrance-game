@@ -1,5 +1,7 @@
 import { parse } from "bowser";
 
+import type { Json } from "@/types/supabase";
+
 /** Coarse device class used to pick the icon of a session. */
 type DeviceType = "desktop" | "mobile" | "tablet";
 
@@ -30,4 +32,26 @@ export function parseUserAgent(userAgent: string): ParsedUserAgent {
         : "desktop",
     os: os.name || null,
   };
+}
+
+/**
+ * The user agent stored in a session's device info (`{ "user_agent": "..." }`).
+ * @param deviceInfo - The `device_info` column of `user_sessions`.
+ * @returns The user agent, or "" when there is none.
+ */
+export function userAgentOf(deviceInfo: Json | null): string {
+  return typeof deviceInfo === "object" &&
+    deviceInfo !== null &&
+    "user_agent" in deviceInfo &&
+    typeof deviceInfo["user_agent"] === "string"
+    ? deviceInfo["user_agent"]
+    : "";
+}
+
+/**
+ * Sessions created by the server carry its runtime as the user agent, not a browser.
+ * @param userAgent - The stored user agent.
+ */
+export function isServerAgent(userAgent: string): boolean {
+  return userAgent === "node" || userAgent.toLowerCase().includes("node-fetch");
 }

@@ -28,9 +28,7 @@ import {
   SKIP_FEEDBACK,
   skipHistoryItem,
   toClueAnswer,
-  type ClueSourceRow,
   type StoredGuess,
-  UNKNOWN_VALUE,
   getArrayName,
   hasNotes,
   mapPerfumeDetails,
@@ -237,6 +235,9 @@ const publicChallengeSchema = z.object({
   mode: z.string(),
   snapshot_metadata: z.record(z.string(), z.unknown()),
 });
+
+/** The statuses a move can leave a session in; "abandoned" is allowed by the table but never written. */
+const gameStatusSchema = z.enum(["active", "won", "lost"]);
 
 /** The public view row of the challenge for a date, read with the service-role client. */
 async function queryPublicChallenge(targetDate: string) {
@@ -694,7 +695,7 @@ export async function submitGuess(
     const finishedAnswer = await requireChallengeAnswer(session.challenge_id);
     return {
       feedback: SKIP_FEEDBACK,
-      gameStatus: session.status as SubmitGuessResult["gameStatus"],
+      gameStatus: gameStatusSchema.parse(session.status),
       hasGuessedNotes: false,
       newNonce: String(session.last_nonce),
       result: "incorrect",
@@ -713,14 +714,7 @@ export async function submitGuess(
   const nextAttempts = session.attempts_count + 1;
   const isGameOver = isCorrect || nextAttempts >= MAX_GUESSES;
 
-  type PerfumeData = ClueSourceRow & {
-    brand_id: string;
-    concentration_id?: string;
-    concentrations: { name: string } | { name: string }[] | null;
-    name?: string;
-  };
-
-  const [guessedPerfumeResult, answerPerfumeResult] = (await Promise.all([
+  const [guessedPerfumeResult, answerPerfumeResult] = await Promise.all([
     adminSupabase
       .from("perfumes")
       .select(
@@ -737,10 +731,7 @@ export async function submitGuess(
       .eq("id", challenge.perfume_id)
       .limit(1)
       .single(),
-  ])) as [
-    { data: PerfumeData | null; error: Error | null },
-    { data: PerfumeData | null; error: Error | null },
-  ];
+  ]);
 
   const guessedPerfume = guessedPerfumeResult.data;
   const answerPerfume = answerPerfumeResult.data;
@@ -779,13 +770,13 @@ export async function submitGuess(
     [
       ...previousHistory,
       {
-        brandName: guessedPerfume.brands?.name ?? UNKNOWN_VALUE,
+        brandName: guessedPerfume.brands.name,
         concentration: getArrayName(guessedPerfume.concentrations),
         feedback,
         gender: guessedPerfume.gender ?? undefined,
         isCorrect,
         perfumeId,
-        perfumeName: guessedPerfume.name ?? "",
+        perfumeName: guessedPerfume.name,
         perfumers: guessedPerfume.perfumers ?? [],
         timestamp: guessEntry.timestamp,
         year: guessedPerfume.release_year ?? undefined,
@@ -870,7 +861,7 @@ export async function submitGuess(
     answerName: isGameOver ? answerPerfume.name : undefined,
     feedback,
     finalScore: isGameOver ? finalScore : undefined,
-    gameStatus: updatedSession.status as "active" | "won" | "lost",
+    gameStatus: gameStatusSchema.parse(updatedSession.status),
     guessedPerfumeDetails: mapPerfumeDetails(guessedPerfume),
     guessedPerfumers: guessedPerfume.perfumers ?? [],
     hasGuessedNotes: hasNotes(guessedPerfume),
@@ -937,7 +928,7 @@ export async function skipAttempt(
 
   if (session.status !== "active") {
     return {
-      gameStatus: session.status as "active" | "won" | "lost",
+      gameStatus: gameStatusSchema.parse(session.status),
       newNonce: String(session.last_nonce),
       revealed: buildSessionClues(answer.clue, session, []),
     };

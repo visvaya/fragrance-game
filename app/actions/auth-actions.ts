@@ -10,6 +10,8 @@ import { checkRateLimit } from "@/lib/redis";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getRequestUser } from "@/lib/supabase/request-user";
 
+import type { Json } from "@/types/supabase";
+
 /**
  * Revokes all sessions for the current authenticated user.
  * This requires the SERVICE_ROLE key permissions if using admin.signOut(uid),
@@ -41,7 +43,7 @@ export async function revokeAllSessions(): Promise<
 export async function getSessions(): Promise<
   {
     created_at: string | null;
-    device_info: unknown;
+    device_info: Json | null;
     id: string;
     ip_address: unknown;
     last_active_at: string | null;

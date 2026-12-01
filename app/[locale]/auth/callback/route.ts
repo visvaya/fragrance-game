@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { hasLocale } from "next-intl";
+
 import { routing } from "@/i18n/routing";
 import { redirectPathFrom } from "@/lib/auth/redirect-path";
 import { createClient } from "@/lib/supabase/server";
@@ -17,9 +19,7 @@ export async function GET(
   const locale = params.locale;
 
   // Validate locale using routing config
-  const activeLocale = routing.locales.includes(
-    locale as (typeof routing.locales)[number],
-  )
+  const activeLocale = hasLocale(routing.locales, locale)
     ? locale
     : routing.defaultLocale;
 
@@ -32,10 +32,10 @@ export async function GET(
       const target = next.startsWith("/") ? next : `/${next}`;
 
       // Check if target already includes a supported locale
-      const hasLocale = routing.locales.some((loc) =>
+      const hasLocalePrefix = routing.locales.some((loc) =>
         target.startsWith(`/${loc}`),
       );
-      const finalUrl = hasLocale
+      const finalUrl = hasLocalePrefix
         ? `${origin}${target}`
         : `${origin}/${activeLocale}${target}`;
 

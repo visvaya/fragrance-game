@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { revokeSession } from "@/app/actions/auth-actions";
-import { SessionCard, type Session } from "@/components/auth/session-card";
+import { SessionCard } from "@/components/auth/session-card";
 import { MAX_LISTED_SESSIONS } from "@/lib/constants";
 import { getRequestUser } from "@/lib/supabase/request-user";
 
@@ -32,7 +32,7 @@ export default async function SessionsPage() {
       <p className="mb-6 text-muted-foreground">{t("description")}</p>
 
       <div className="space-y-4">
-        {(sessions as Session[] | null)?.map((session) => (
+        {sessions?.map((session) => (
           <SessionCard
             isCurrent={false} // Will be updated by client hook if we wrap it or handle in Card
             key={session.id}

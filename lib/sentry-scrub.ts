@@ -13,30 +13,21 @@ const EXPECTED_ERROR_PREFIXES = ["CONFLICT:", RATE_LIMIT_MESSAGE_PREFIX];
  * @param data - Breadcrumb data or any nested value.
  */
 export function redactSensitive(data: unknown): unknown {
-  if (!data || typeof data !== "object") return data;
+  if (Array.isArray(data)) return data.map((item) => redactSensitive(item));
+  if (data !== null && typeof data === "object") return redactRecord(data);
+  return data;
+}
 
-  const isArray = Array.isArray(data);
-  const entries: [string, unknown][] = isArray
-    ? (data as unknown[]).map((item, index): [string, unknown] => [
-        index.toString(),
-        item,
-      ])
-    : Object.entries(data as Record<string, unknown>);
-
-  const redacted: Record<string, unknown> = Object.fromEntries(
-    entries.map(([key, value]): [string, unknown] => {
+/** Redacts one object level: sensitive keys are replaced, other values are redacted in turn. */
+function redactRecord(record: object): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(record).map(([key, value]): [string, unknown] => {
       const lowerKey = key.toLowerCase();
-      if (SENSITIVE_KEY_PARTS.some((part) => lowerKey.includes(part))) {
-        return [key, "[REDACTED]"];
-      }
-      if (value !== null && typeof value === "object") {
-        return [key, redactSensitive(value)];
-      }
-      return [key, value];
+      return SENSITIVE_KEY_PARTS.some((part) => lowerKey.includes(part))
+        ? [key, "[REDACTED]"]
+        : [key, redactSensitive(value)];
     }),
   );
-
-  return isArray ? Object.values(redacted) : redacted;
 }
 
 /**
@@ -55,7 +46,7 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent | null {
     crumb.data
       ? {
           ...crumb,
-          data: redactSensitive(crumb.data) as Record<string, unknown>,
+          data: redactRecord(crumb.data),
         }
       : crumb,
   );

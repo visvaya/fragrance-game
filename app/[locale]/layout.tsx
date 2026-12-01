@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { NextIntlClientProvider } from "next-intl";
+import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, getMessages } from "next-intl/server";
 
 import { AuthErrorWatcher } from "@/components/auth/auth-error-watcher";
@@ -139,7 +139,7 @@ export default async function RootLayout({
   const { locale } = await params;
 
   // Ensure that the incoming `locale` is valid
-  if (!routing.locales.includes(locale as (typeof routing.locales)[number])) {
+  if (!hasLocale(routing.locales, locale)) {
     notFound();
   }
 
@@ -151,7 +151,7 @@ export default async function RootLayout({
   const nonce = requestHeaders.get("x-nonce") ?? undefined;
 
   return (
-    <html lang={locale || routing.defaultLocale} suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <head>
         {/* Blocking script: sets data-layout="wide" on <html> before first paint,
             eliminating the narrow→wide flash on desktop screens. Runs synchronously

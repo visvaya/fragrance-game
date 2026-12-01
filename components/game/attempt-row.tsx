@@ -1,9 +1,9 @@
 import type {
   HTMLAttributes,
   KeyboardEvent,
-  MouseEvent,
   PointerEvent,
   ReactNode,
+  SyntheticEvent,
 } from "react";
 
 import { ArrowDown, ArrowUp, Check, Waves, X } from "lucide-react";
@@ -151,7 +151,7 @@ type AttemptRowProperties = Readonly<{
   activeRowIndex: number | null;
   attempt: Attempt;
   clues: RevealedClues;
-  handleClick: (e: MouseEvent) => void;
+  handleClick: (e: SyntheticEvent) => void;
   handlePointerDown: (e: PointerEvent) => void;
   index: number;
   isNew: boolean;
@@ -201,7 +201,7 @@ export function AttemptRow({
     onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        handleClick(e as unknown as MouseEvent);
+        handleClick(e);
       }
     },
     onPointerDown: handlePointerDown,
