@@ -6,6 +6,7 @@ import { useState, useRef, useEffect, useId, useMemo, useReducer } from "react";
 
 import { Search, Loader2, X, ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { scrollBehavior } from "@/lib/motion";
 import { toast } from "@/lib/toast";
 
 import {
@@ -336,7 +337,7 @@ export function GameInput() {
     if (listElement && selectedIndex >= 0) {
       listElement.children
         .item(selectedIndex)
-        ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        ?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
     }
   }, [selectedIndex]);
 

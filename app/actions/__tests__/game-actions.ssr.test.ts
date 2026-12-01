@@ -474,6 +474,30 @@ describe("getDailyChallengeSSR during a database failure", () => {
     );
   });
 
+  it("reports a failed read of the puzzle's picture", async () => {
+    vi.mocked(createAdminClient).mockReturnValue({
+      from: vi.fn((table: string) =>
+        makeChain(
+          table === "daily_challenges"
+            ? { data: { perfume_id: VALID_PERFUME_ID }, error: null }
+            : {
+                data: null,
+                error: { code: "57014", message: "statement timeout" },
+              },
+        ),
+      ),
+    } as never);
+    vi.spyOn(console, "error").mockReturnValueOnce();
+
+    expect(await getDailyStep1ImageUrl(TODAY)).toBeNull();
+
+    expect(Sentry.captureException).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        message: "Reading the puzzle's picture failed: statement timeout",
+      }),
+    );
+  });
+
   it("does not report a day without a puzzle", async () => {
     vi.mocked(Sentry.captureException).mockClear();
     vi.mocked(createAdminClient).mockReturnValue({

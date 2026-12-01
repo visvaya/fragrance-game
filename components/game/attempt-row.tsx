@@ -3,6 +3,7 @@ import type {
   KeyboardEvent,
   MouseEvent,
   PointerEvent,
+  ReactNode,
 } from "react";
 
 import { ArrowDown, ArrowUp, Check, Waves, X } from "lucide-react";
@@ -47,21 +48,40 @@ function RowCell({
 
 const CLUE_TOOLTIP_CLASS = "size-7 items-center justify-center sm:size-8";
 
+/**
+ * A clue cell: the tooltip, and its text for screen readers, because the icon says nothing to them
+ * and the tooltip needs a pointer.
+ */
+function Clue({
+  children,
+  content,
+}: Readonly<{ children: ReactNode; content: string }>) {
+  return (
+    <GameTooltip className={CLUE_TOOLTIP_CLASS} content={content}>
+      {children}
+      <span className="sr-only">{content}</span>
+    </GameTooltip>
+  );
+}
+
 /** Placeholder icon for a clue that the answer or the guess does not have. */
 function MissingClue({ content }: Readonly<{ content: string }>) {
   return (
-    <GameTooltip className={CLUE_TOOLTIP_CLASS} content={content}>
+    <Clue content={content}>
       <IconCell
         as="span"
         className="font-hand text-base leading-none text-muted-foreground"
         layout="icon"
         variant="muted"
       >
-        <span className={cn(iconInnerVariants(), "-translate-x-0.5")}>
+        <span
+          aria-hidden="true"
+          className={cn(iconInnerVariants(), "-translate-x-0.5")}
+        >
           {GENERIC_PLACEHOLDER}
         </span>
       </IconCell>
-    </GameTooltip>
+    </Clue>
   );
 }
 
@@ -71,20 +91,20 @@ function ClueCheck({
   iconClassName = "size-4",
 }: Readonly<{ content: string; iconClassName?: string }>) {
   return (
-    <GameTooltip className={CLUE_TOOLTIP_CLASS} content={content}>
+    <Clue content={content}>
       <IconCell cursor="default" variant="success">
         <Check
           className={cn(iconClassName, "text-success", iconInnerVariants())}
         />
       </IconCell>
-    </GameTooltip>
+    </Clue>
   );
 }
 
 /** Muted cross icon for a clue that did not match. */
 function ClueMiss({ content }: Readonly<{ content: string }>) {
   return (
-    <GameTooltip className={CLUE_TOOLTIP_CLASS} content={content}>
+    <Clue content={content}>
       <IconCell as="span" layout="pad" variant="muted">
         <X
           className={cn(
@@ -94,7 +114,7 @@ function ClueMiss({ content }: Readonly<{ content: string }>) {
           strokeWidth={1.5}
         />
       </IconCell>
-    </GameTooltip>
+    </Clue>
   );
 }
 
@@ -109,7 +129,7 @@ function SharedNotes({
   const isClose = count >= CLOSE_SHARED_NOTES;
   const color = count === 0 ? "text-muted-foreground" : "text-foreground";
   return (
-    <GameTooltip className={CLUE_TOOLTIP_CLASS} content={content}>
+    <Clue content={content}>
       <IconCell
         as="span"
         className="font-hand text-lg leading-none"
@@ -117,12 +137,13 @@ function SharedNotes({
         variant={count === 0 ? "muted" : "warning"}
       >
         <span
+          aria-hidden="true"
           className={cn(iconInnerVariants(), isClose ? "text-warning" : color)}
         >
           {count}
         </span>
       </IconCell>
-    </GameTooltip>
+    </Clue>
   );
 }
 
@@ -164,6 +185,16 @@ export function AttemptRow({
 }: AttemptRowProperties) {
   const t = useTranslations("AttemptLog");
   const isActive = activeRowIndex === index;
+
+  const missingClue = (clue: string, isAnswer: boolean) => (
+    <MissingClue
+      content={
+        isAnswer
+          ? t("tooltips.answerMissing", { clue })
+          : t("tooltips.guessMissing", { clue })
+      }
+    />
+  );
 
   const interactiveProperties = {
     onClick: handleClick,
@@ -402,7 +433,7 @@ export function AttemptRow({
             const guessMissing = !attempt.brand || attempt.brand === "Unknown";
 
             if (targetMissing || guessMissing) {
-              return <MissingClue content={t("tooltips.brandMissing")} />;
+              return missingClue(t("columns.brandTooltip"), targetMissing);
             }
 
             if (attempt.feedback.brandMatch) {
@@ -420,17 +451,14 @@ export function AttemptRow({
             const guessMissing =
               !attempt.perfumers || attempt.perfumers.length === 0;
             if (targetMissing || guessMissing) {
-              return <MissingClue content={t("tooltips.perfumerMissing")} />;
+              return missingClue(t("columns.perfumerTooltip"), targetMissing);
             }
 
             if (attempt.feedback.perfumerMatch === "full") {
               return <ClueCheck content={t("tooltips.perfumerFull")} />;
             } else if (attempt.feedback.perfumerMatch === "partial") {
               return (
-                <GameTooltip
-                  className="size-7 items-center justify-center sm:size-8"
-                  content={t("tooltips.perfumerPartial")}
-                >
+                <Clue content={t("tooltips.perfumerPartial")}>
                   <IconCell as="span" layout="pad" variant="warning">
                     <Waves
                       className={cn(
@@ -440,7 +468,7 @@ export function AttemptRow({
                       strokeWidth={1.5}
                     />
                   </IconCell>
-                </GameTooltip>
+                </Clue>
               );
             } else {
               return <ClueMiss content={t("tooltips.perfumerIncorrect")} />;
@@ -454,40 +482,32 @@ export function AttemptRow({
             const targetMissing = !clues.answerHas.year;
             const guessMissing = attempt.year === 0;
             if (targetMissing || guessMissing) {
-              return <MissingClue content={t("tooltips.yearMissing")} />;
+              return missingClue(t("columns.yearTooltip"), targetMissing);
             }
+
+            const isNewer = attempt.feedback.yearDirection === "higher";
+            const isClose = attempt.feedback.yearMatch === "close";
+            const closeContent = isNewer
+              ? t("tooltips.yearCloseHigher")
+              : t("tooltips.yearCloseLower");
+            const wrongContent = isNewer
+              ? t("tooltips.yearWrongHigher")
+              : t("tooltips.yearWrongLower");
+            const arrowContent = isClose ? closeContent : wrongContent;
 
             return attempt.feedback.yearMatch === "correct" ? (
               <ClueCheck content={t("tooltips.yearCorrect")} />
             ) : (
               <div className="flex size-full flex-col items-center justify-center">
-                <GameTooltip
-                  className="size-7 items-center justify-center sm:size-8"
-                  content={(() => {
-                    if (attempt.feedback.yearMatch === "close") {
-                      return attempt.feedback.yearDirection === "higher"
-                        ? t("tooltips.yearCloseHigher")
-                        : t("tooltips.yearCloseLower");
-                    }
-                    return attempt.feedback.yearDirection === "higher"
-                      ? t("tooltips.yearWrongHigher")
-                      : t("tooltips.yearWrongLower");
-                  })()}
-                >
+                <Clue content={arrowContent}>
                   <IconCell
                     as="span"
                     className={
-                      attempt.feedback.yearMatch === "close"
-                        ? "text-warning"
-                        : "text-muted-foreground"
+                      isClose ? "text-warning" : "text-muted-foreground"
                     }
-                    variant={
-                      attempt.feedback.yearMatch === "close"
-                        ? "warning"
-                        : "muted"
-                    }
+                    variant={isClose ? "warning" : "muted"}
                   >
-                    {attempt.feedback.yearDirection === "higher" ? (
+                    {isNewer ? (
                       <ArrowUp
                         className={cn(
                           "size-4",
@@ -505,7 +525,7 @@ export function AttemptRow({
                       />
                     )}
                   </IconCell>
-                </GameTooltip>
+                </Clue>
               </div>
             );
           })()}
@@ -520,7 +540,7 @@ export function AttemptRow({
             const guessMissing = guessGender === "unknown";
 
             if (targetMissing || guessMissing) {
-              return <MissingClue content={t("tooltips.genderMissing")} />;
+              return missingClue(t("columns.genderTooltip"), targetMissing);
             }
 
             if (attempt.feedback.genderMatch) {
@@ -534,11 +554,11 @@ export function AttemptRow({
         {/* Notes */}
         <div className="flex h-full items-center justify-center">
           {(() => {
-            const isMissing =
-              !clues.answerHas.notes || attempt.hasGuessedNotes === false;
+            const targetMissing = !clues.answerHas.notes;
+            const guessMissing = attempt.hasGuessedNotes === false;
 
-            if (isMissing) {
-              return <MissingClue content={t("tooltips.notesMissing")} />;
+            if (targetMissing || guessMissing) {
+              return missingClue(t("columns.notesTooltip"), targetMissing);
             }
 
             return attempt.feedback.allNotesMatch ? (

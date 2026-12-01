@@ -52,7 +52,7 @@ function requireConfig() {
 
 let admin: E2eAdminClient;
 let email: string;
-let userId: string;
+let userId = "";
 
 test.beforeEach(async ({}, testInfo) => {
   admin = createE2eAdminClient(requireConfig());
@@ -67,7 +67,7 @@ test.beforeEach(async ({}, testInfo) => {
 });
 
 test.afterEach(async () => {
-  await deleteTestUser(admin, userId);
+  if (userId) await deleteTestUser(admin, userId);
 });
 
 /** Signs in with a password from Node; the service role key skips the captcha. */

@@ -32,27 +32,31 @@ vi.mock("@/components/game/game-tooltip", () => ({
 const MESSAGES = {
   AttemptLog: {
     by: "by",
+    columns: {
+      brandTooltip: "Brand",
+      genderTooltip: "Gender",
+      notesTooltip: "Notes",
+      perfumerTooltip: "Perfumer",
+      yearTooltip: "Year",
+    },
     skipped: "Skipped",
     tooltips: {
+      answerMissing: "{clue}: No answer data",
       brandCorrect: "Brand: Correct",
       brandIncorrect: "Brand: Incorrect",
-      brandMissing: "Brand: No data",
       genderCorrect: "Gender: Correct",
       genderIncorrect: "Gender: Incorrect",
-      genderMissing: "Gender: No data",
       genderUnknown: "Gender: Unknown",
+      guessMissing: "{clue}: No guess data",
       notesCorrect: "Notes: All correct",
-      notesMissing: "Notes: No data",
       notesShared:
         "{count, plural, =0 {No shared notes} one {# shared note} other {# shared notes}}",
       perfumerFull: "Perfumer: Full",
       perfumerIncorrect: "Perfumer: Incorrect",
-      perfumerMissing: "Perfumer: No data",
       perfumerPartial: "Perfumer: Partial",
       yearCloseHigher: "Year: Close higher",
       yearCloseLower: "Year: Close lower",
       yearCorrect: "Year: Correct",
-      yearMissing: "Year: No data",
       yearWrongHigher: "Year: Higher",
       yearWrongLower: "Year: Lower",
     },
@@ -76,6 +80,17 @@ const ATTEMPT: Attempt = {
   perfumeId: "perfume-1",
   perfumers: ["Ernest Beaux"],
   year: 1921,
+};
+
+const ALL_PRESENT = {
+  ...HIDDEN_CLUES,
+  answerHas: {
+    brand: true,
+    gender: true,
+    notes: true,
+    perfumer: true,
+    year: true,
+  },
 };
 
 function renderRow(attempt: Attempt, clues: RevealedClues = HIDDEN_CLUES) {
@@ -118,15 +133,19 @@ describe("AttemptRow: gender cell", () => {
       ...HIDDEN_CLUES,
       answerHas: { ...HIDDEN_CLUES.answerHas, gender: false },
     });
-    expect(screen.getByTestId("tooltip-Gender: No data")).toBeInTheDocument();
+    expect(
+      screen.getByTestId("tooltip-Gender: No answer data"),
+    ).toBeInTheDocument();
     expect(
       screen.queryByTestId("tooltip-Gender: Correct"),
     ).not.toBeInTheDocument();
   });
 
   it("shows the missing placeholder when the guess gender is unknown", () => {
-    renderRow({ ...ATTEMPT, gender: "Unknown" });
-    expect(screen.getByTestId("tooltip-Gender: No data")).toBeInTheDocument();
+    renderRow({ ...ATTEMPT, gender: "Unknown" }, ALL_PRESENT);
+    expect(
+      screen.getByTestId("tooltip-Gender: No guess data"),
+    ).toBeInTheDocument();
   });
 });
 
@@ -143,10 +162,10 @@ describe("AttemptRow: missing answer data", () => {
       },
     });
     for (const label of [
-      "Brand: No data",
-      "Perfumer: No data",
-      "Year: No data",
-      "Notes: No data",
+      "Brand: No answer data",
+      "Perfumer: No answer data",
+      "Year: No answer data",
+      "Notes: No answer data",
     ]) {
       expect(screen.getByTestId(`tooltip-${label}`)).toBeInTheDocument();
     }
@@ -154,17 +173,6 @@ describe("AttemptRow: missing answer data", () => {
 });
 
 describe("AttemptRow: matched and unmatched clues", () => {
-  const ALL_PRESENT = {
-    ...HIDDEN_CLUES,
-    answerHas: {
-      brand: true,
-      gender: true,
-      notes: true,
-      perfumer: true,
-      year: true,
-    },
-  };
-
   it("shows the success tooltips when every clue matches", () => {
     renderRow(
       {
@@ -214,5 +222,8 @@ describe("AttemptRow: matched and unmatched clues", () => {
       String(sharedNotes),
     );
     expect(cell).toHaveClass(color);
+    expect(
+      screen.getByRole("button", { name: new RegExp(tooltip) }),
+    ).toBeInTheDocument();
   });
 });

@@ -247,12 +247,9 @@
       "genderCorrect": "Gender: Correct",
       "genderIncorrect": "Gender: Incorrect",
       "notesCorrect": "Notes: All correct",
-      "notesShared": "{count, plural, =0 {No shared notes} one {# shared note} other {# shared notes}}",
-      "brandMissing": "Brand: We don't have this data for the perfume you're guessing",
-      "perfumerMissing": "Perfumer: We don't have this data for the perfume you're guessing",
-      "yearMissing": "Year: We don't have this data for the perfume you're guessing",
-      "genderMissing": "Gender: We don't have this data for the perfume you're guessing",
-      "notesMissing": "Notes: We don't have this data for the perfume you're guessing"
+      "answerMissing": "{clue}: We don't have this data for the mystery perfume",
+      "guessMissing": "{clue}: We don't have this data for the perfume you picked",
+      "notesShared": "{count, plural, =0 {No shared notes} one {# shared note} other {# shared notes}}"
     }
   },
   "Difficulty": {

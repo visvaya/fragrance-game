@@ -17,7 +17,7 @@ test.use({ screenshot: "off", trace: "off", video: "off" });
 const PASSWORD = "StrongPass123!";
 let admin: E2eAdminClient;
 let email: string;
-let accountId: string;
+let accountId = "";
 
 test.beforeEach(async ({}, testInfo) => {
   const config = loadSupabaseAdminConfig();
@@ -34,7 +34,7 @@ test.beforeEach(async ({}, testInfo) => {
 });
 
 test.afterEach(async () => {
-  await deleteTestUser(admin, accountId);
+  if (accountId) await deleteTestUser(admin, accountId);
 });
 
 test("A guest's game moves to the account after signing in", async ({

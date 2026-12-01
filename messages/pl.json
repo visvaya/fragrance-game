@@ -247,12 +247,9 @@
       "genderCorrect": "Płeć: Poprawna",
       "genderIncorrect": "Płeć: Niepoprawna",
       "notesCorrect": "Nuty: Wszystkie poprawne",
-      "notesShared": "{count, plural, =0 {Brak wspólnych nut} one {# wspólna nuta} few {# wspólne nuty} many {# wspólnych nut} other {# wspólnej nuty}}",
-      "brandMissing": "Marka: Nie mamy tych danych o perfumach, które zgadujesz",
-      "perfumerMissing": "Perfumiarz: Nie mamy tych danych o perfumach, które zgadujesz",
-      "yearMissing": "Rok: Nie mamy tych danych o perfumach, które zgadujesz",
-      "genderMissing": "Płeć: Nie mamy tych danych o perfumach, które zgadujesz",
-      "notesMissing": "Nuty: Nie mamy tych danych o perfumach, które zgadujesz"
+      "answerMissing": "{clue}: Nie mamy tych danych o szukanych perfumach",
+      "guessMissing": "{clue}: Nie mamy tych danych o wybranych perfumach",
+      "notesShared": "{count, plural, =0 {Brak wspólnych nut} one {# wspólna nuta} few {# wspólne nuty} many {# wspólnych nut} other {# wspólnej nuty}}"
     }
   },
   "Difficulty": {
