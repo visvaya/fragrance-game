@@ -35,6 +35,8 @@ const nextConfig: NextConfig = {
       "@radix-ui/react-tooltip",
     ],
     turbopackFileSystemCacheForDev: true,
+    // Production builds do not reuse Turbopack's file cache.
+    turbopackFileSystemCacheForBuild: false,
   },
   serverExternalPackages: [
     "@opentelemetry/instrumentation",
