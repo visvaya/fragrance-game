@@ -112,6 +112,7 @@ const messages = {
     },
     register: {
       captchaDescription: "Please verify you are human.",
+      captchaLoading: "Loading verification...",
       captchaReload: "Reload",
       captchaTitle: "Verification Required",
     },

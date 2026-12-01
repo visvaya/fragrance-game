@@ -1,10 +1,10 @@
-import path from "path";
-
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
+  // Tests need no styles: an inline config keeps Vite from loading postcss.config.ts.
+  css: { postcss: {} },
   test: {
     environment: "jsdom",
     // Node 25+ defines its own global localStorage (undefined without --localstorage-file),
@@ -40,7 +40,7 @@ export default defineConfig({
         process.env.UPSTASH_REDIS_REST_URL || "https://test.upstash.io",
     },
     alias: {
-      "@": path.resolve(__dirname, "./"),
+      "@": import.meta.dirname,
     },
     coverage: {
       provider: "v8",

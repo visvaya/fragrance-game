@@ -1,7 +1,7 @@
 import { NextIntlClientProvider } from "next-intl";
 
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { HIDDEN_CLUES, type RevealedClues } from "@/lib/game/clue-reveal";
 import messages from "@/messages/en.json";
@@ -38,6 +38,8 @@ function renderClue(accords: RevealedClues["accords"]) {
 
 describe("RevealImage", () => {
   it("shows the picture when the puzzle has one", () => {
+    // Outside Next.js the image component does not see images.qualities of next.config.ts.
+    vi.spyOn(console, "warn").mockReturnValue(undefined);
     renderClue(null);
     expect(screen.getByAltText("Mystery perfume image")).toBeInTheDocument();
     expect(screen.getByText("Visual Evidence")).toBeInTheDocument();

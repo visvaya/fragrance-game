@@ -356,22 +356,9 @@ describe("GameProvider – initialSession state restoration", () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    const mockSupabaseClient = {
-      auth: {
-        getSession: vi.fn().mockResolvedValue({
-          data: { session: { user: { id: "test-user", is_anonymous: true } } },
-        }),
-        onAuthStateChange: vi.fn().mockReturnValue({
-          data: { subscription: { unsubscribe: vi.fn() } },
-        }),
-        signInAnonymously: vi.fn().mockResolvedValue({
-          data: { session: { user: { id: "test-user" } } },
-          error: null,
-        }),
-      },
-    };
-    vi.mocked(getClientModule.getSupabaseClient).mockResolvedValue(
-      mockSupabaseClient as any,
+    // The restored state shows before the sign-in, which never settles here.
+    vi.mocked(getClientModule.getSupabaseClient).mockReturnValue(
+      Promise.withResolvers<never>().promise,
     );
   });
 
