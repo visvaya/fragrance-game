@@ -5,6 +5,7 @@ import {
   calculateNotesMatch,
   calculatePerfumerMatch,
   cleanNote,
+  countSharedNotes,
   getYearDirection,
   getYearMatch,
   type PerfumeForFeedback,
@@ -84,6 +85,28 @@ describe("calculateNotesMatch", () => {
   });
 });
 
+describe("countSharedNotes", () => {
+  it("counts the notes both perfumes have, on any pyramid level", () => {
+    const guess = { base: ["Musk"], heart: ["Rose Otto"], top: ["Bergamot"] };
+    const answer = { base: ["rose"], heart: ["Iris"], top: ["Bergamot"] };
+    expect(countSharedNotes(guess, answer)).toBe(2);
+  });
+
+  it("counts a note named on several levels once", () => {
+    const notes = { base: ["Rose"], heart: ["Rose"], top: ["Iris"] };
+    expect(countSharedNotes(notes, notes)).toBe(2);
+  });
+
+  it("does not count an empty note name as a shared note", () => {
+    const blank = { ...NO_NOTES, top: ["", "Absolute"] };
+    expect(countSharedNotes(blank, blank)).toBe(0);
+  });
+
+  it("is 0 when a perfume has no notes", () => {
+    expect(countSharedNotes(NO_NOTES, { ...NO_NOTES, top: ["Iris"] })).toBe(0);
+  });
+});
+
 describe("notePyramidOf", () => {
   it("reads the middle column as the heart and a missing level as empty", () => {
     expect(
@@ -149,6 +172,7 @@ describe("calculateFeedback", () => {
       genderMatch: false,
       notesMatch: 0.5,
       perfumerMatch: "partial",
+      sharedNotes: 2,
       yearDirection: "lower",
       yearMatch: "close",
     });
@@ -161,6 +185,7 @@ describe("calculateFeedback", () => {
       genderMatch: true,
       notesMatch: 1,
       perfumerMatch: "full",
+      sharedNotes: 3,
       yearDirection: "equal",
       yearMatch: "correct",
     });

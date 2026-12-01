@@ -17,7 +17,7 @@ The game is live with a new puzzle every day, in English and Polish; you can pla
 - Brand and perfumer (letters revealed progressively)
 - Release year
 - Fragrance notes (top, heart, base)
-- Bottle image (progressively unblurred)
+- Bottle image (progressively unblurred), or the main accords when there is no image
 - Gender
 
 Fewer attempts give a higher score; harder perfumes earn a bonus.

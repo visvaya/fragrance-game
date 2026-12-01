@@ -115,6 +115,9 @@
     "feedbackCorrect": "Poprawne dopasowanie",
     "feedbackClose": "Częściowe dopasowanie",
     "feedbackWrong": "Niepoprawne",
+    "feedbackYear": "Rok: szukane perfumy są nowsze lub starsze",
+    "feedbackNotes": "Liczba wspólnych nut",
+    "feedbackMissing": "Nie mamy tych danych",
     "scoreTitle": "Punktacja:",
     "scoreDesc": "Mniej prób = wyższy wynik. Rzadkie zapachy mają bonus za trudność.",
     "doubleEnter": "Naciśnij Enter dwa razy, aby wybrać pierwszą sugestię z listy.",
@@ -243,13 +246,13 @@
       "genderUnknown": "Płeć: Nieznana",
       "genderCorrect": "Płeć: Poprawna",
       "genderIncorrect": "Płeć: Niepoprawna",
-      "notesCorrect": "Nuty: 100% poprawne",
-      "notesPercentage": "Nuty: {percent}% poprawne",
-      "brandMissing": "Marka: Brak danych",
-      "perfumerMissing": "Perfumiarz: Brak danych",
-      "yearMissing": "Rok: Brak danych",
-      "genderMissing": "Płeć: Brak danych",
-      "notesMissing": "Nuty: Brak danych"
+      "notesCorrect": "Nuty: Wszystkie poprawne",
+      "notesShared": "{count, plural, =0 {Brak wspólnych nut} one {# wspólna nuta} few {# wspólne nuty} many {# wspólnych nut} other {# wspólnej nuty}}",
+      "brandMissing": "Marka: Nie mamy tych danych o perfumach, które zgadujesz",
+      "perfumerMissing": "Perfumiarz: Nie mamy tych danych o perfumach, które zgadujesz",
+      "yearMissing": "Rok: Nie mamy tych danych o perfumach, które zgadujesz",
+      "genderMissing": "Płeć: Nie mamy tych danych o perfumach, które zgadujesz",
+      "notesMissing": "Nuty: Nie mamy tych danych o perfumach, które zgadujesz"
     }
   },
   "Difficulty": {

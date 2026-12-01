@@ -26,6 +26,7 @@ const FEEDBACK: AttemptFeedback = {
   genderMatch: false,
   notesMatch: 1,
   perfumerMatch: "none",
+  sharedNotes: 0,
   yearDirection: "higher",
   yearMatch: "wrong",
 };

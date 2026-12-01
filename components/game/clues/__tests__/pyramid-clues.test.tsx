@@ -163,6 +163,7 @@ function TestProvider({
           genderMatch: false,
           notesMatch: 0.1,
           perfumerMatch: "none",
+          sharedNotes: 0,
           yearDirection: "lower",
           yearMatch: "wrong",
         },

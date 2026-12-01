@@ -33,6 +33,7 @@ const emptyFeedback = {
   genderMatch: false,
   notesMatch: 0,
   perfumerMatch: "none" as const,
+  sharedNotes: 0,
   yearDirection: "equal" as const,
   yearMatch: "wrong" as const,
 };
@@ -87,6 +88,7 @@ describe("buildGuessHistory", () => {
         genderMatch: true,
         notesMatch: 0,
         perfumerMatch: "none",
+        sharedNotes: 1,
         yearDirection: "lower",
         yearMatch: "close",
       },
@@ -114,7 +116,7 @@ describe("buildGuessHistory", () => {
     });
   });
 
-  it("keeps stored feedback and adds a missing genderMatch", () => {
+  it("keeps stored feedback and adds a missing genderMatch and shared-note count", () => {
     const stored = {
       brandMatch: false,
       notesMatch: 0.5,
@@ -131,7 +133,17 @@ describe("buildGuessHistory", () => {
       ...emptyFeedback,
       genderMatch: true,
       notesMatch: 0.5,
+      sharedNotes: 1,
     });
+  });
+
+  it("keeps a stored shared-note count", () => {
+    const [item] = buildGuessHistory(
+      [guess({ feedback: { ...emptyFeedback, sharedNotes: 4 } })],
+      PERFUMES,
+      ANSWER,
+    );
+    expect(item?.feedback.sharedNotes).toBe(4);
   });
 
   it("marks a missing year and missing notes the way a fresh guess does", () => {

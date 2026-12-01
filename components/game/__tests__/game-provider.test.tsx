@@ -200,6 +200,7 @@ describe("GameProvider", () => {
         genderMatch: true,
         notesMatch: 1,
         perfumerMatch: "full",
+        sharedNotes: 0,
         yearDirection: "equal",
         yearMatch: "correct",
       },
@@ -268,6 +269,7 @@ describe("GameProvider", () => {
         genderMatch: false,
         notesMatch: 0,
         perfumerMatch: "none",
+        sharedNotes: 0,
         yearDirection: "higher",
         yearMatch: "wrong",
       },
@@ -323,6 +325,7 @@ describe("GameProvider – initialSession state restoration", () => {
     genderMatch: true,
     notesMatch: 0,
     perfumerMatch: "none",
+    sharedNotes: 0,
     yearDirection: "higher",
     yearMatch: "wrong",
   };

@@ -115,6 +115,9 @@
     "feedbackCorrect": "Correct match",
     "feedbackClose": "Partial match",
     "feedbackWrong": "Incorrect",
+    "feedbackYear": "Year: the mystery perfume is newer or older",
+    "feedbackNotes": "Number of shared notes",
+    "feedbackMissing": "We don't have this data",
     "scoreTitle": "Scoring:",
     "scoreDesc": "Fewer guesses = higher score. Rare fragrances carry a difficulty bonus.",
     "doubleEnter": "Press Enter twice to quickly select the first suggestion from the list.",
@@ -243,13 +246,13 @@
       "genderUnknown": "Gender: Unknown",
       "genderCorrect": "Gender: Correct",
       "genderIncorrect": "Gender: Incorrect",
-      "notesCorrect": "Notes: 100% correct",
-      "notesPercentage": "Notes: {percent}% correct",
-      "brandMissing": "Brand: No data available",
-      "perfumerMissing": "Perfumer: No data available",
-      "yearMissing": "Year: No data available",
-      "genderMissing": "Gender: No data available",
-      "notesMissing": "Notes: No data available"
+      "notesCorrect": "Notes: All correct",
+      "notesShared": "{count, plural, =0 {No shared notes} one {# shared note} other {# shared notes}}",
+      "brandMissing": "Brand: We don't have this data for the perfume you're guessing",
+      "perfumerMissing": "Perfumer: We don't have this data for the perfume you're guessing",
+      "yearMissing": "Year: We don't have this data for the perfume you're guessing",
+      "genderMissing": "Gender: We don't have this data for the perfume you're guessing",
+      "notesMissing": "Notes: We don't have this data for the perfume you're guessing"
     }
   },
   "Difficulty": {

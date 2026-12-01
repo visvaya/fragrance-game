@@ -52,6 +52,7 @@ const WRONG_ATTEMPT: Attempt = {
     genderMatch: false,
     notesMatch: 0,
     perfumerMatch: "none",
+    sharedNotes: 0,
     yearDirection: "higher",
     yearMatch: "wrong",
   },

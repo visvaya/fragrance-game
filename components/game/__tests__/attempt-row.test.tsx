@@ -1,7 +1,7 @@
 /**
  * Tests for the AttemptRow feedback cells driven by server feedback and clues.
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, it, expect, vi } from "vitest";
 
@@ -41,9 +41,10 @@ const MESSAGES = {
       genderIncorrect: "Gender: Incorrect",
       genderMissing: "Gender: No data",
       genderUnknown: "Gender: Unknown",
-      notesCorrect: "Notes: 100%",
+      notesCorrect: "Notes: All correct",
       notesMissing: "Notes: No data",
-      notesPercentage: "Notes: {percent}%",
+      notesShared:
+        "{count, plural, =0 {No shared notes} one {# shared note} other {# shared notes}}",
       perfumerFull: "Perfumer: Full",
       perfumerIncorrect: "Perfumer: Incorrect",
       perfumerMissing: "Perfumer: No data",
@@ -65,6 +66,7 @@ const ATTEMPT: Attempt = {
     genderMatch: true,
     notesMatch: 0,
     perfumerMatch: "none",
+    sharedNotes: 0,
     yearDirection: "higher",
     yearMatch: "wrong",
   },
@@ -172,6 +174,7 @@ describe("AttemptRow: matched and unmatched clues", () => {
           genderMatch: true,
           notesMatch: 1,
           perfumerMatch: "full",
+          sharedNotes: 7,
           yearDirection: "higher",
           yearMatch: "correct",
         },
@@ -183,7 +186,7 @@ describe("AttemptRow: matched and unmatched clues", () => {
       "Perfumer: Full",
       "Year: Correct",
       "Gender: Correct",
-      "Notes: 100%",
+      "Notes: All correct",
     ]) {
       expect(screen.getByTestId(`tooltip-${label}`)).toBeInTheDocument();
     }
@@ -195,5 +198,21 @@ describe("AttemptRow: matched and unmatched clues", () => {
     expect(
       screen.getByTestId("tooltip-Perfumer: Incorrect"),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    [0, "No shared notes", "text-muted-foreground"],
+    [1, "1 shared note", "text-foreground"],
+    [2, "2 shared notes", "text-foreground"],
+    [3, "3 shared notes", "text-warning"],
+  ])("shows %i shared notes as a number", (sharedNotes, tooltip, color) => {
+    renderRow(
+      { ...ATTEMPT, feedback: { ...ATTEMPT.feedback, sharedNotes } },
+      ALL_PRESENT,
+    );
+    const cell = within(screen.getByTestId(`tooltip-${tooltip}`)).getByText(
+      String(sharedNotes),
+    );
+    expect(cell).toHaveClass(color);
   });
 });

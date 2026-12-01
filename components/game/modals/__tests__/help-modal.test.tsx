@@ -18,4 +18,20 @@ describe("HelpModal", () => {
       en.HelpModal.intro,
     );
   });
+
+  it("explains the question mark, the year arrows and the shared-note number", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <HelpModal onClose={vi.fn()} open />
+      </NextIntlClientProvider>,
+    );
+
+    for (const text of [
+      en.HelpModal.feedbackMissing,
+      en.HelpModal.feedbackYear,
+      en.HelpModal.feedbackNotes,
+    ]) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+  });
 });

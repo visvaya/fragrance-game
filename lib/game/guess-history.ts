@@ -6,6 +6,7 @@ import {
   type RevealedClues,
 } from "@/lib/game/clue-reveal";
 import {
+  countSharedNotes,
   getYearDirection,
   getYearMatch,
   notePyramidOf,
@@ -34,9 +35,13 @@ export type GuessHistoryItem = {
   year?: number | undefined;
 };
 
+/** Feedback that games stored before it was added do not have. */
+type LaterFeedback = "genderMatch" | "sharedNotes";
+
 /** Stored shape of one entry of game_sessions.guesses. */
 export type StoredGuess = {
-  feedback?: Omit<AttemptFeedback, "genderMatch"> & { genderMatch?: boolean };
+  feedback?: Omit<AttemptFeedback, LaterFeedback> &
+    Partial<Pick<AttemptFeedback, LaterFeedback>>;
   isCorrect: boolean;
   isSkip?: boolean;
   perfumeId: string | null;
@@ -67,6 +72,7 @@ export const SKIP_FEEDBACK: AttemptFeedback = {
   genderMatch: false,
   notesMatch: 0,
   perfumerMatch: "none",
+  sharedNotes: 0,
   yearDirection: "equal",
   yearMatch: "wrong",
 };
@@ -121,10 +127,12 @@ function resolveFeedback(
   answer: ClueAnswer,
 ): AttemptFeedback {
   const genderMatch = isGenderMatch(perfume.gender, answer.gender);
+  const sharedNotes = countSharedNotes(notePyramidOf(perfume), answer.notes);
   if (guess.feedback) {
     return {
       ...guess.feedback,
       genderMatch: guess.feedback.genderMatch ?? genderMatch,
+      sharedNotes: guess.feedback.sharedNotes ?? sharedNotes,
     };
   }
   // Rows stored before feedback was saved: recompute what the stored row still allows.
@@ -135,6 +143,7 @@ function resolveFeedback(
     genderMatch,
     notesMatch: guess.isCorrect ? 1 : 0,
     perfumerMatch: guess.isCorrect ? "full" : "none",
+    sharedNotes,
     yearDirection: getYearDirection(yearDiff),
     yearMatch: guess.isCorrect ? "correct" : getYearMatch(yearDiff),
   };
