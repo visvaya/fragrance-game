@@ -120,8 +120,10 @@ export const AttemptLog = memo(function AttemptLog() {
       if (!isTouchReference.current) return;
 
       // Check if click is outside all attempt rows
-      const target = e.target as HTMLElement;
-      const attemptRow = target.closest("[data-attempt-row]");
+      const attemptRow =
+        e.target instanceof Element
+          ? e.target.closest("[data-attempt-row]")
+          : null;
 
       if (!attemptRow) {
         setActiveRowIndex(null);
@@ -253,7 +255,7 @@ export const AttemptLog = memo(function AttemptLog() {
             }
           };
 
-          const handleClick = (e: React.MouseEvent) => {
+          const handleClick = (e: React.SyntheticEvent) => {
             if (!isTouchReference.current) return;
             e.preventDefault();
             setActiveRowIndex((previous) =>

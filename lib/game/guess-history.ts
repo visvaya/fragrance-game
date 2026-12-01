@@ -15,7 +15,7 @@ import {
 } from "@/lib/game/guess-feedback";
 
 /** Fallback shown for a missing brand, gender, concentration or perfumer. */
-export const UNKNOWN_VALUE = "Unknown";
+const UNKNOWN_VALUE = "Unknown";
 
 /** One entry of the guess history sent to the browser, with guessed-perfume details. */
 export type GuessHistoryItem = {

@@ -3,6 +3,8 @@
 // Usage: next analyze --experimental-app-only -o && tsx scripts/check-startup-js.ts
 import { readFileSync } from "node:fs";
 
+import { z } from "zod";
+
 import { isMainModule } from "./is-main";
 
 /**
@@ -15,13 +17,17 @@ const MAX_STARTUP_JS_BYTES = 345_000;
 const FORBIDDEN_AT_STARTUP = ["zod", "@sentry/", "posthog-js", "@supabase/", "sonner/"];
 const ANALYZE_PATH = ".next/diagnostics/analyze/data/[locale]/analyze.data";
 
+const analyzeDataSchema = z.object({
+  chunk_groups: z.array(z.object({ kind: z.string(), output_file_indices: z.array(z.number()) })),
+  chunk_parts: z.array(
+    z.object({ compressed_size: z.number(), output_file_index: z.number(), source_index: z.number() }),
+  ),
+  output_files: z.array(z.object({ filename: z.string() })),
+  sources: z.array(z.object({ parent_source_index: z.number().nullish(), path: z.string() })),
+});
+
 /** The parts of the `analyze.data` JSON this check reads. */
-export type AnalyzeData = {
-  chunk_groups: { kind: string; output_file_indices: number[] }[];
-  chunk_parts: { compressed_size: number; output_file_index: number; source_index: number }[];
-  output_files: { filename: string }[];
-  sources: { parent_source_index?: number | null; path: string }[];
-};
+export type AnalyzeData = z.infer<typeof analyzeDataSchema>;
 
 /** Chunk parts of the browser files that load at start-up (every group except `async`). */
 function startupParts(data: AnalyzeData) {
@@ -79,7 +85,7 @@ export function startupProblem(measured: ReturnType<typeof measureStartup>, limi
 
 function main(): number {
   const buffer = readFileSync(ANALYZE_PATH);
-  const data = JSON.parse(buffer.subarray(4, 4 + buffer.readUInt32BE(0)).toString("utf8")) as AnalyzeData;
+  const data = analyzeDataSchema.parse(JSON.parse(buffer.subarray(4, 4 + buffer.readUInt32BE(0)).toString("utf8")));
   const measured = measureStartup(data, FORBIDDEN_AT_STARTUP);
   console.log(`Start-up JS: ${measured.bytes} bytes compressed (limit ${MAX_STARTUP_JS_BYTES}).`);
   const problem = startupProblem(measured, MAX_STARTUP_JS_BYTES);

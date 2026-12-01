@@ -18,6 +18,7 @@ export default getRequestConfig(async ({ locale: override }) => {
     ? requested
     : routing.defaultLocale;
 
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion -- the dynamic import is typed any; every locale file has the shape of pl.json (checked by the message-key tests)
   const messagesModule = (await import(`../messages/${locale}.json`)) as {
     default: Messages;
   };

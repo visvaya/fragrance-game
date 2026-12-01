@@ -1470,9 +1470,6 @@ describe("game-actions", () => {
           user: { id: mockUserId },
         });
 
-        // Move callCount outside to persist across multiple from("perfumes") calls
-        let _perfumeCallCount = 0;
-
         const mockAdminClient = {
           from: vi.fn((table: string) => {
             const chain: Record<string, unknown> = {
@@ -1504,25 +1501,22 @@ describe("game-actions", () => {
                 break;
               }
               case "perfumes": {
-                // For both guessed and answer perfume (same ID) - called twice in Promise.all
-                chain["single"] = vi.fn().mockImplementation(() => {
-                  _perfumeCallCount++;
-                  // Both queries should return the same data since it's the correct guess
-                  return {
-                    data: {
-                      base_notes: ["Musk"],
-                      brand_id: "brand-123",
-                      concentrations: { name: "EDP" },
-                      gender: "Unisex",
-                      middle_notes: ["Rose"],
-                      name: "Correct Perfume",
-                      perfumers: ["Test Perfumer"],
-                      release_year: 2020,
-                      top_notes: ["Bergamot"],
-                      xsolve_score: 100,
-                    },
-                    error: null,
-                  };
+                // Guessed and answer perfume are the same (correct guess): both queries get this row
+                chain["single"] = vi.fn().mockReturnValue({
+                  data: {
+                    base_notes: ["Musk"],
+                    brand_id: "brand-123",
+                    brands: { name: "Test Brand" },
+                    concentrations: { name: "EDP" },
+                    gender: "Unisex",
+                    middle_notes: ["Rose"],
+                    name: "Correct Perfume",
+                    perfumers: ["Test Perfumer"],
+                    release_year: 2020,
+                    top_notes: ["Bergamot"],
+                    xsolve_score: 100,
+                  },
+                  error: null,
                 });
 
                 break;
@@ -1670,9 +1664,11 @@ describe("game-actions", () => {
                         data: {
                           base_notes: ["Amber"],
                           brand_id: "brand-wrong",
+                          brands: { name: "Other Brand" },
                           concentrations: { name: "EDT" },
                           gender: "Male",
                           middle_notes: ["Lavender"],
+                          name: "Wrong Perfume",
                           perfumers: ["Other Perfumer"],
                           release_year: 2015,
                           top_notes: ["Lemon"],

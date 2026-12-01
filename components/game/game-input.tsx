@@ -346,7 +346,8 @@ export function GameInput() {
     function handleClickOutside(event: MouseEvent) {
       if (
         wrapperReference.current &&
-        !wrapperReference.current.contains(event.target as Node)
+        event.target instanceof Node &&
+        !wrapperReference.current.contains(event.target)
       ) {
         dispatch({ payload: false, type: "SET_SHOW_SUGGESTIONS" });
       }

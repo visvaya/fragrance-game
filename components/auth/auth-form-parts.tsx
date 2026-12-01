@@ -334,6 +334,7 @@ export async function acceptPassword<TValues extends FieldValues>(
     await import("@/app/actions/security-actions");
   const { isSafe } = await validatePasswordSafety(password);
   if (!isSafe)
+    // eslint-disable-next-line typescript/no-unsafe-type-assertion -- every form using this helper has a "password" field, which the generic TValues cannot express
     form.setError("password" as FieldPath<TValues>, {
       message,
       type: "manual",

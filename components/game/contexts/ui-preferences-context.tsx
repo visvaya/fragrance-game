@@ -26,6 +26,15 @@ type UIPreferencesContextType = {
   };
 };
 
+/** Reads a stored preference, accepting only the known values (anything else counts as unsaved). */
+function savedChoice<T extends string>(
+  key: string,
+  allowed: readonly T[],
+): T | null {
+  const stored = localStorage.getItem(key);
+  return allowed.find((value) => value === stored) ?? null;
+}
+
 const SSR_DEFAULTS: UIPreferencesContextType = {
   isInputFocused: false,
   setIsInputFocused: () => {
@@ -161,18 +170,12 @@ export function UIPreferencesProvider({
   // spurious re-renders (and LCP repaint) on Lighthouse/cold loads with empty localStorage.
   useEffect(() => {
     requestAnimationFrame(() => {
-      const savedLayout = localStorage.getItem("fragrance-game-layout") as
-        | "narrow"
-        | "wide"
-        | null;
-      const savedFont = localStorage.getItem("fragrance-game-font") as
-        | "normal"
-        | "large"
-        | null;
-      const savedTheme = localStorage.getItem("fragrance-game-theme") as
-        | "light"
-        | "dark"
-        | null;
+      const savedLayout = savedChoice("fragrance-game-layout", [
+        "narrow",
+        "wide",
+      ]);
+      const savedFont = savedChoice("fragrance-game-font", ["normal", "large"]);
+      const savedTheme = savedChoice("fragrance-game-theme", ["light", "dark"]);
       const savedAutoScroll = localStorage.getItem(
         "fragrance-game-auto-scroll",
       );

@@ -34,7 +34,11 @@ function SkipConfirm({
   useMountEffect(() => {
     cancelReference.current?.focus();
     const handlePointerDown = (event: PointerEvent) => {
-      if (!groupReference.current?.contains(event.target as Node)) onCancel();
+      if (
+        event.target instanceof Node &&
+        !groupReference.current?.contains(event.target)
+      )
+        onCancel();
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onCancel();
