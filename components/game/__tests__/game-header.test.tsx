@@ -64,14 +64,6 @@ vi.mock("@/components/game/game-tooltip", () => ({
   GameTooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("@/components/game/mobile-reset-item", () => ({
-  MobileResetItem: () => <li data-testid="mobile-reset-item" />,
-}));
-
-vi.mock("@/components/game/reset-button", () => ({
-  ResetButton: () => <button data-testid="reset-button">Reset</button>,
-}));
-
 import { GameHeader } from "../game-header";
 
 import type { User } from "@supabase/supabase-js";

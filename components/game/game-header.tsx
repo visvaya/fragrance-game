@@ -30,8 +30,7 @@ import { useUIPreferences } from "./contexts";
 import { useGame } from "./game-provider";
 import { GameTooltip } from "./game-tooltip";
 import { AppearanceToggle, MenuItem } from "./header-menu-parts";
-import { MobileResetItem } from "./mobile-reset-item";
-import { ResetButton } from "./reset-button";
+import { MobileResetItem, ResetButton } from "./reset-controls";
 
 const SessionsModal = dynamic(
   async () =>
