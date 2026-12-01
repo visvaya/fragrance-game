@@ -48,6 +48,6 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
 
-  // return the user to an error page with instructions
-  return NextResponse.redirect(`${origin}/auth/auth-code-error`);
+  // A cancelled or expired sign-in: the login page shows the error as a message.
+  return NextResponse.redirect(`${origin}/auth/login?error=AuthCodeError`);
 }
