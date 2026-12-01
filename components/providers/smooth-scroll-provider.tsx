@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type Lenis from "lenis";
 
 import { useMountEffect } from "@/lib/hooks/use-mount-effect";
+import { prefersReducedMotion } from "@/lib/motion";
 
 /** Narrowest viewport that gets smooth scrolling; phones keep native scrolling. */
 const SMOOTH_SCROLL_MIN_WIDTH_PX = 1024;
@@ -33,7 +34,7 @@ export function lenisScrollTo(
 function wantsSmoothScroll(): boolean {
   return (
     globalThis.innerWidth >= SMOOTH_SCROLL_MIN_WIDTH_PX &&
-    !globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches
+    !prefersReducedMotion()
   );
 }
 

@@ -208,12 +208,23 @@ async function fetchChallengeTiming(challengeId: string) {
 }
 
 /** Perfume id of a challenge, read with the service-role client; undefined when missing. */
+/** A read that failed is not a missing row: throws, so that the caller does not treat it as one. */
+function throwIfReadFailed(
+  error: { code?: string; message: string } | null,
+  what: string,
+): void {
+  if (error && !isNoRowMatched(error)) {
+    throw new Error(`Reading ${what} failed: ${error.message}`);
+  }
+}
+
 async function fetchChallengePerfumeId(challengeId: string) {
-  const { data } = await createAdminClient()
+  const { data, error } = await createAdminClient()
     .from("daily_challenges")
     .select("perfume_id")
     .eq("id", challengeId)
     .single();
+  throwIfReadFailed(error, "the challenge");
   return z.object({ perfume_id: z.string() }).nullable().parse(data)
     ?.perfume_id;
 }
@@ -1071,7 +1082,7 @@ export const getDailyChallengeSSR = cacheFound(
 
     if (perfumeId === undefined) return null;
 
-    const { data: perfume } = (await adminSupabase
+    const { data: perfume, error: perfumeError } = (await adminSupabase
       .from("perfumes")
       .select(
         `
@@ -1081,8 +1092,12 @@ export const getDailyChallengeSSR = cacheFound(
       `,
       )
       .eq("id", perfumeId)
-      .single()) as { data: Omit<AnswerPerfumeRow, "name"> | null };
+      .single()) as {
+      data: Omit<AnswerPerfumeRow, "name"> | null;
+      error: { code?: string; message: string } | null;
+    };
 
+    throwIfReadFailed(perfumeError, "the puzzle's perfume");
     if (!perfume) return null;
     const { snapshot_metadata: snapshot, ...challenge } = data;
     const xsolve = challengeXsolve(snapshot, perfume.xsolve_score);
@@ -1110,21 +1125,23 @@ export const getDailyStep1ImageUrl = cacheFound(
   async (targetDate: string): Promise<string | null> => {
     const adminSupabase = createAdminClient();
 
-    const { data: challenge } = await adminSupabase
+    const { data: challenge, error: challengeError } = await adminSupabase
       .from("daily_challenges")
       .select("perfume_id")
       .eq("challenge_date", targetDate)
       .limit(1)
       .single();
 
+    throwIfReadFailed(challengeError, "the day's challenge");
     if (!challenge) return null;
 
-    const { data: assets } = await adminSupabase
+    const { data: assets, error: assetsError } = await adminSupabase
       .from("perfume_assets")
       .select("image_key_step_1")
       .eq("perfume_id", challenge.perfume_id)
       .single();
 
+    throwIfReadFailed(assetsError, "the puzzle's picture");
     if (!assets?.image_key_step_1) return null;
 
     return assetUrl(assets.image_key_step_1, env.NEXT_PUBLIC_ASSETS_HOST);

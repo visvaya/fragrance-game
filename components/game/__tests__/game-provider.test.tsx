@@ -200,7 +200,7 @@ describe("GameProvider", () => {
         brandMatch: true,
         genderMatch: true,
         perfumerMatch: "full",
-        sharedNotes: 0,
+        sharedNotes: 5,
         yearDirection: "equal",
         yearMatch: "correct",
       },

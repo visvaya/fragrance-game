@@ -119,24 +119,21 @@ const MESSAGES = {
     title: "Investigation Log",
     titleTooltip: "History of your attempts",
     tooltips: {
+      answerMissing: "{clue}: No answer data",
       brandCorrect: "Brand: Correct",
       brandIncorrect: "Brand: Incorrect",
-      brandMissing: "Brand: No data",
       genderCorrect: "Gender: Correct",
       genderIncorrect: "Gender: Incorrect",
-      genderMissing: "Gender: No data",
       genderUnknown: "Gender: Unknown",
+      guessMissing: "{clue}: No guess data",
       notesCorrect: "Notes: All correct",
-      notesMissing: "Notes: No data",
       notesShared: "{count} shared notes",
       perfumerFull: "Perfumer: Full",
       perfumerIncorrect: "Perfumer: Incorrect",
-      perfumerMissing: "Perfumer: No data",
       perfumerPartial: "Perfumer: Partial",
       yearCloseHigher: "Year: Close higher",
       yearCloseLower: "Year: Close lower",
       yearCorrect: "Year: Correct",
-      yearMissing: "Year: No data",
       yearWrongHigher: "Year: Higher",
       yearWrongLower: "Year: Lower",
     },
@@ -449,7 +446,9 @@ describe("AttemptLog – autoScroll behavior", () => {
       vi.advanceTimersByTime(200);
     });
 
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(
+      expect.objectContaining({ behavior: "smooth" }),
+    );
   });
 
   it("does not call scrollIntoView when autoScroll is disabled", () => {

@@ -11,11 +11,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { publicEnv } from "@/lib/public-env";
 
 import { useGameActions } from "./contexts";
 
-// Debug component: enabled only when NEXT_PUBLIC_GAME_RESET_ENABLED=true
 /**
  * Button to reset the game state (available only in development/test mode).
  * @param props - Component properties.
@@ -29,8 +27,6 @@ export function ResetButton({
   const [isResetting, setIsResetting] = useState(false);
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const t = useTranslations("ResetButton");
-
-  if (publicEnv.NEXT_PUBLIC_GAME_RESET_ENABLED !== "true") return null;
 
   const handleConfirmedReset = async () => {
     setIsResetting(true);

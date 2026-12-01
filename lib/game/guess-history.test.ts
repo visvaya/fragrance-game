@@ -136,6 +136,30 @@ describe("buildGuessHistory", () => {
     });
   });
 
+  it("finds identical notes again for a game stored with the old similarity", () => {
+    const sameNotes = {
+      ...guessedRow,
+      base_notes: ["Vanilla"],
+      middle_notes: ["Rose"],
+    };
+    const stored = {
+      brandMatch: false,
+      notesMatch: 1,
+      perfumerMatch: "none" as const,
+      yearDirection: "equal" as const,
+      yearMatch: "wrong" as const,
+    };
+    const [item] = buildGuessHistory(
+      [guess({ feedback: stored })],
+      new Map([[GUESS_ID, sameNotes]]),
+      ANSWER,
+    );
+    expect(item?.feedback).toMatchObject({
+      allNotesMatch: true,
+      sharedNotes: 3,
+    });
+  });
+
   it("keeps a stored shared-note count", () => {
     const [item] = buildGuessHistory(
       [guess({ feedback: { ...emptyFeedback, sharedNotes: 4 } })],

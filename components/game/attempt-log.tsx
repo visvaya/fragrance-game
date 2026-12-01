@@ -24,6 +24,7 @@ import {
 } from "@/hooks/use-is-overflowing";
 import { useScaleOnTap } from "@/hooks/use-scale-on-tap";
 import { useMountEffect } from "@/lib/hooks/use-mount-effect";
+import { scrollBehavior } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { AttemptRow } from "./attempt-row";
@@ -83,7 +84,10 @@ export const AttemptLog = memo(function AttemptLog() {
         const element = document.querySelector(`#attempt-${lastIndex}`);
         if (element) {
           const scrollTimer = setTimeout(() => {
-            element.scrollIntoView({ behavior: "smooth", block: "center" });
+            element.scrollIntoView({
+              behavior: scrollBehavior(),
+              block: "center",
+            });
           }, 100);
           return () => clearTimeout(scrollTimer);
         }
