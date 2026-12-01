@@ -12,6 +12,9 @@ export type FragranceRow = {
   year: number | null;
 };
 
+/** Queries with fewer characters find only a perfume or brand of exactly that name. */
+export const WHOLE_NAME_ONLY_BELOW = 3;
+
 const DEFAULT_LIMIT = 10;
 const EXACT_MATCH_LIMIT = 30;
 
@@ -247,7 +250,10 @@ export function selectSuggestions(
   return {
     hiddenCount: candidates.length - suggestions.length,
     // Rows sort best first, so an irrelevant row within the limit means the matches ended.
-    mayHaveMore: candidates.length >= search.limit,
+    // A short query skips the names that only contain it.
+    mayHaveMore:
+      candidates.length >= search.limit ||
+      normalizedQuery.length < WHOLE_NAME_ONLY_BELOW,
     suggestions,
   };
 }

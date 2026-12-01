@@ -16,7 +16,7 @@ import {
 import type { SearchResult } from "@/lib/types/game";
 import { useMountTransition } from "@/hooks/use-mount-transition";
 import { MASK_CHAR, BULLET_CHAR } from "@/lib/constants";
-import { showsBrand } from "@/lib/game/suggestions";
+import { showsBrand, WHOLE_NAME_ONLY_BELOW } from "@/lib/game/suggestions";
 import { useMountEffect } from "@/lib/hooks/use-mount-effect";
 import { cn, normalizeText } from "@/lib/utils";
 
@@ -141,6 +141,16 @@ function hiddenResultsText(
   if (suggestions.length === 0) return null;
   if (hiddenCount === 0) return mayHaveMore ? t("hiddenMore") : null;
   return t(mayHaveMore ? "hiddenAtLeast" : "hidden", { count: hiddenCount });
+}
+
+/** Why the list is empty; a short query is told that it matches whole names only. */
+function emptyListText(
+  t: ReturnType<typeof useTranslations<"Game.input">>,
+  { isError, query }: GameInputState,
+): string {
+  if (isError) return t("searchFailed");
+  const isShort = normalizeText(query.trim()).length < WHOLE_NAME_ONLY_BELOW;
+  return t(isShort ? "queryTooShort" : "noResults");
 }
 
 /** The hint under the list: its text and, when there is one, the id the input refers to. */
@@ -308,7 +318,7 @@ export function GameInput() {
       void (async () => {
         dispatch({ type: "SEARCH_START" });
         try {
-          // Ranked by the server; a query it finds too short returns nothing.
+          // Ranked by the server; a short query returns only whole-name matches.
           const result = await searchPerfumes(tq, sid, currentAttempt);
           if (ignore) return;
           dispatch({ payload: result, type: "SEARCH_SUCCESS" });
@@ -785,7 +795,7 @@ export function GameInput() {
             !isCurrentlyLoading &&
             shouldShowList ? (
               <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-                {isError ? t("searchFailed") : t("noResults")}
+                {emptyListText(t, state)}
               </div>
             ) : (
               suggestionsWithDuplicates.map((perfume, index) => {

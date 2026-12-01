@@ -22,6 +22,18 @@ SELECT md5('chanel-n5-leau-edp')::uuid, b.id, 'N°5 L''Eau', 'chanel-n5-leau-edp
 FROM public.brands b, public.concentrations c
 WHERE b.slug = 'chanel' AND c.slug = 'edp';
 
+-- A two-letter name and a two-letter brand, which the search finds by whole-name match only; both
+-- exist in the production catalogue too.
+INSERT INTO public.brands (name, slug) VALUES ('Giorgio Armani', 'giorgio-armani'), ('LR', 'lr');
+INSERT INTO public.perfumes (id, brand_id, name, source_record_slug, release_year, concentration_id)
+SELECT md5('giorgio-armani-si-edp')::uuid, b.id, 'Sì', 'giorgio-armani-si-edp', 2013, c.id
+FROM public.brands b, public.concentrations c
+WHERE b.slug = 'giorgio-armani' AND c.slug = 'edp';
+INSERT INTO public.perfumes (id, brand_id, name, source_record_slug, release_year, concentration_id)
+SELECT md5('lr-racing-edp')::uuid, b.id, 'Racing', 'lr-racing-edp', 2000, c.id
+FROM public.brands b, public.concentrations c
+WHERE b.slug = 'lr' AND c.slug = 'edp';
+
 -- Brands the e2e loss flow guesses one by one (e2e/game-completion.spec.ts), each with one invented
 -- perfume. Without notes or a difficulty score they never become a puzzle.
 INSERT INTO public.brands (name, slug) VALUES

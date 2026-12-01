@@ -2,7 +2,7 @@
 -- Run: supabase test db
 --
 -- Verifies search_perfumes_unaccent_v2 behavior:
--- minimum query length, return shape, no SQL injection, queries normalized like the cache.
+-- whole-name matches for short queries, return shape, no SQL injection, queries normalized like the cache.
 -- Requires perfume data to be seeded (won't pass on empty DB).
 
 BEGIN;
@@ -10,7 +10,7 @@ BEGIN;
 -- supabase test db installs pgTAP for the run; switch to postgres for this transaction.
 SET LOCAL ROLE postgres;
 SET LOCAL search_path = public, extensions;
-SELECT plan(18);
+SELECT plan(20);
 
 -- ============================================================
 -- FUNCTION SIGNATURE
@@ -36,17 +36,40 @@ SELECT function_returns(
 );
 
 -- ============================================================
--- BEHAVIOR: query shorter than 3 chars → 0 results
+-- BEHAVIOR: query shorter than 3 chars → only whole names and brands
 -- ============================================================
 
+-- The perfume is in the seed and on production.
 SELECT ok(
-  (SELECT COUNT(*) FROM public.search_perfumes_unaccent_v2('C', 10)) = 0,
-  'query "C" (1 char) returns 0 results – minimum length enforced'
+  EXISTS (
+    SELECT 1 FROM public.search_perfumes_unaccent_v2('si', 60)
+    WHERE name = 'Sì' AND brand_name = 'Giorgio Armani'
+  ),
+  'query "si" (2 chars) finds the perfume with exactly that name ("Sì")'
+);
+
+SELECT is(
+  (
+    SELECT COUNT(*)::int
+    FROM unnest(ARRAY['c', 'ch', 'si', 'l']) AS q (query)
+    CROSS JOIN LATERAL public.search_perfumes_unaccent_v2(q.query, 10000) AS r
+    WHERE q.query NOT IN (
+      lower(public.normalize_search_text(r.name)),
+      lower(public.normalize_search_text(r.brand_name))
+    )
+  ),
+  0,
+  'queries of 1 or 2 chars return only perfumes whose whole name or brand matches'
 );
 
 SELECT ok(
-  (SELECT COUNT(*) FROM public.search_perfumes_unaccent_v2('Ch', 10)) = 0,
-  'query "Ch" (2 chars) returns 0 results – minimum length enforced'
+  EXISTS (SELECT 1 FROM public.search_perfumes_unaccent_v2('lr', 60) WHERE brand_name = 'LR'),
+  'query "lr" (2 chars) finds the brand with exactly that name'
+);
+
+SELECT ok(
+  (SELECT COUNT(*) FROM public.search_perfumes_unaccent_v2('', 10)) = 0,
+  'an empty query returns 0 results'
 );
 
 -- ============================================================

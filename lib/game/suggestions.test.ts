@@ -311,6 +311,14 @@ describe("rankSuggestions and selectSuggestions", () => {
     });
   });
 
+  it.each([
+    ["si", true],
+    ["sis", false],
+  ])("says whether %s may have more matches: %s", (query, mayHaveMore) => {
+    const list = toSuggestions([row({ name: query })], 5);
+    expect(shownOf(list, query).mayHaveMore).toBe(mayHaveMore);
+  });
+
   it("shows everything on the last attempt", () => {
     const list = toSuggestions(
       rows(40, (index) => ({ name: `Sauvage ${index}` })),
