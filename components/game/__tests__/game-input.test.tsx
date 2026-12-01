@@ -521,12 +521,12 @@ describe("GameInput", () => {
     });
 
     /** Types a query and waits until the list shows the given message. */
-    async function searchUntil(message: string) {
+    async function searchUntil(message: string, query = "chanel") {
       renderGameInput();
       const input = screen.getByTestId("game-input");
       const user = userEvent.setup();
       await user.click(input);
-      await user.type(input, "chanel");
+      await user.type(input, query);
       return screen.findByText(message, {}, { timeout: 2000 });
     }
 
@@ -535,6 +535,19 @@ describe("GameInput", () => {
 
       expect(await searchUntil("noResults")).toBeInTheDocument();
       expect(screen.queryByText("searchFailed")).not.toBeInTheDocument();
+    });
+
+    it("asks for a longer query when one or two letters match no name", async () => {
+      mockSearchPerfumes.mockResolvedValue(found([]));
+
+      expect(await searchUntil("queryTooShort", "xq")).toBeInTheDocument();
+      expect(screen.queryByText("noResults")).not.toBeInTheDocument();
+    });
+
+    it("says nothing matched for a query of three letters", async () => {
+      mockSearchPerfumes.mockResolvedValue(found([]));
+
+      expect(await searchUntil("noResults", "xqz")).toBeInTheDocument();
     });
 
     it("says the search failed, not that nothing matched, when it fails", async () => {
