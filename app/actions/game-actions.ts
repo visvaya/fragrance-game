@@ -173,7 +173,8 @@ async function beginMove(
   sessionId: string,
   clientNonce: string,
 ) {
-  // One time for the whole move: a guess made before the deadline counts, even when the writes end after it.
+  // One time for the whole move of a started game: a guess made before the deadline counts, even
+  // when the writes end after it. A game's first move is dated after its session is created.
   const now = new Date();
   const { supabase, user } = await requireUser(
     `${action}: Unauthorized access`,
@@ -381,7 +382,6 @@ export async function getDailyChallenge(): Promise<DailyChallenge | null> {
 
 /**
  * Refuses to start a challenge that does not exist or whose UTC day has not begun.
- * @param challengeId - The challenge the player wants to start.
  */
 async function assertChallengeStartable(
   challengeId: string,

@@ -105,8 +105,7 @@ describe("generate-daily cron failures", () => {
     vi.clearAllMocks();
     queries.length = 0;
     resolveQuery.mockImplementation(healthyResponse);
-    // The route logs each step and each failure.
-    vi.spyOn(console, "error").mockReturnValue(undefined);
+    // The route logs each step.
     vi.spyOn(console, "warn").mockReturnValue(undefined);
   });
 
@@ -208,6 +207,7 @@ describe("generate-daily cron failures", () => {
   });
 
   it("fails without inserting when no perfume is eligible", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     resolveQuery.mockImplementation((table: string, calls: unknown[][]) =>
       table === PICK
         ? { data: null, error: null }
@@ -223,6 +223,7 @@ describe("generate-daily cron failures", () => {
   });
 
   it("fails and reports when the existing-challenge lookup errors", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     resolveQuery.mockImplementation((table: string, calls: unknown[][]) =>
       firstSelect(calls) === "id, challenge_number, perfume_id"
         ? { data: null, error: { message: "connection reset" } }
@@ -237,6 +238,7 @@ describe("generate-daily cron failures", () => {
   });
 
   it("fails instead of picking at random when the perfume pick errors", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     resolveQuery.mockImplementation((table: string, calls: unknown[][]) =>
       table === PICK
         ? { data: null, error: { message: "timeout" } }
@@ -251,6 +253,7 @@ describe("generate-daily cron failures", () => {
   });
 
   it("fails instead of numbering from 1 when the challenge number lookup errors", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     resolveQuery.mockImplementation((table: string, calls: unknown[][]) =>
       firstSelect(calls) === "challenge_number"
         ? { data: null, error: { message: "timeout" } }
@@ -278,6 +281,7 @@ describe("generate-daily cron failures", () => {
   });
 
   it("refreshes the cached puzzle when tomorrow fails after today was saved", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     resolveQuery.mockImplementation((table: string, calls: unknown[][]) =>
       table === PICK && inserted().length > 0
         ? { data: null, error: { message: "timeout" } }

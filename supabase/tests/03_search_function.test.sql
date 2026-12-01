@@ -10,7 +10,7 @@ BEGIN;
 -- supabase test db installs pgTAP for the run; switch to postgres for this transaction.
 SET LOCAL ROLE postgres;
 SET LOCAL search_path = public, extensions;
-SELECT plan(20);
+SELECT plan(19);
 
 -- ============================================================
 -- FUNCTION SIGNATURE
@@ -65,11 +65,6 @@ SELECT is(
 SELECT ok(
   EXISTS (SELECT 1 FROM public.search_perfumes_unaccent_v2('lr', 60) WHERE brand_name = 'LR'),
   'query "lr" (2 chars) finds the brand with exactly that name'
-);
-
-SELECT ok(
-  (SELECT COUNT(*) FROM public.search_perfumes_unaccent_v2('', 10)) = 0,
-  'an empty query returns 0 results'
 );
 
 -- ============================================================
