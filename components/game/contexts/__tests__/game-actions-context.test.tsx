@@ -189,9 +189,9 @@ describe("GameActionsContext", () => {
     const mockAttempts: Attempt[] = Array.from({ length: 6 }, () => ({
       brand: "Test",
       feedback: {
+        allNotesMatch: false,
         brandMatch: false,
         genderMatch: false,
-        notesMatch: 0,
         perfumerMatch: "none",
         sharedNotes: 0,
         yearDirection: "higher",
@@ -239,9 +239,9 @@ const SUCCESS_GUESS_RESULT = {
   answerConcentration: undefined,
   answerName: undefined,
   feedback: {
+    allNotesMatch: false,
     brandMatch: false,
     genderMatch: false,
-    notesMatch: 0,
     perfumerMatch: "none" as const,
     sharedNotes: 0,
     yearDirection: "higher" as const,

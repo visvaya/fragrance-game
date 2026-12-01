@@ -6,7 +6,7 @@ import {
   type RevealedClues,
 } from "@/lib/game/clue-reveal";
 import {
-  countSharedNotes,
+  compareNotes,
   getYearDirection,
   getYearMatch,
   notePyramidOf,
@@ -36,7 +36,7 @@ export type GuessHistoryItem = {
 };
 
 /** Feedback that games stored before it was added do not have. */
-type LaterFeedback = "genderMatch" | "sharedNotes";
+type LaterFeedback = "allNotesMatch" | "genderMatch" | "sharedNotes";
 
 /** Stored shape of one entry of game_sessions.guesses. */
 export type StoredGuess = {
@@ -68,9 +68,9 @@ export function hasNotes(perfume: NoteColumns): boolean {
 
 /** Feedback stored for skips: nothing matched. */
 export const SKIP_FEEDBACK: AttemptFeedback = {
+  allNotesMatch: false,
   brandMatch: false,
   genderMatch: false,
-  notesMatch: 0,
   perfumerMatch: "none",
   sharedNotes: 0,
   yearDirection: "equal",
@@ -127,23 +127,30 @@ function resolveFeedback(
   answer: ClueAnswer,
 ): AttemptFeedback {
   const genderMatch = isGenderMatch(perfume.gender, answer.gender);
-  const sharedNotes = countSharedNotes(notePyramidOf(perfume), answer.notes);
-  if (guess.feedback) {
+  const notes = compareNotes(notePyramidOf(perfume), answer.notes);
+  const stored = guess.feedback;
+  if (stored) {
+    // Field by field: older games also stored how similar the notes are, which would tell the
+    // browser how many notes the answer has.
     return {
-      ...guess.feedback,
-      genderMatch: guess.feedback.genderMatch ?? genderMatch,
-      sharedNotes: guess.feedback.sharedNotes ?? sharedNotes,
+      allNotesMatch: stored.allNotesMatch ?? notes.allNotesMatch,
+      brandMatch: stored.brandMatch,
+      genderMatch: stored.genderMatch ?? genderMatch,
+      perfumerMatch: stored.perfumerMatch,
+      sharedNotes: stored.sharedNotes ?? notes.sharedNotes,
+      yearDirection: stored.yearDirection,
+      yearMatch: stored.yearMatch,
     };
   }
   // Rows stored before feedback was saved: recompute what the stored row still allows.
   const brandName = perfume.brands?.name ?? UNKNOWN_VALUE;
   const yearDiff = (perfume.release_year ?? 0) - answer.year;
   return {
+    allNotesMatch: guess.isCorrect || notes.allNotesMatch,
     brandMatch: brandName.toLowerCase() === answer.brand.toLowerCase(),
     genderMatch,
-    notesMatch: guess.isCorrect ? 1 : 0,
     perfumerMatch: guess.isCorrect ? "full" : "none",
-    sharedNotes,
+    sharedNotes: notes.sharedNotes,
     yearDirection: getYearDirection(yearDiff),
     yearMatch: guess.isCorrect ? "correct" : getYearMatch(yearDiff),
   };
@@ -199,10 +206,10 @@ export function buildSessionClues(
   const guesses: ClueGuess[] = history
     .filter((item) => !item.isSkip)
     .map((item) => ({
+      allNotesMatch: item.feedback.allNotesMatch,
       brandMatch: item.feedback.brandMatch,
       genderMatch: item.feedback.genderMatch,
       guessedPerfumers: item.perfumers ?? [],
-      notesMatch: item.feedback.notesMatch,
       perfumerMatch: item.feedback.perfumerMatch,
       yearMatch: item.feedback.yearMatch,
     }));

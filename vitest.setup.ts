@@ -192,8 +192,8 @@ export function createMockGuessHistoryItem(
   return {
     brandName: "Test Brand",
     feedback: {
+      allNotesMatch: false,
       brandMatch: false,
-      notesMatch: 0.3,
       perfumerMatch: "none" as const,
       yearDirection: "higher" as const,
       yearMatch: "wrong" as const,

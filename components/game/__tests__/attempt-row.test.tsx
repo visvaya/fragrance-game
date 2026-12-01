@@ -62,9 +62,9 @@ const MESSAGES = {
 const ATTEMPT: Attempt = {
   brand: "Chanel",
   feedback: {
+    allNotesMatch: false,
     brandMatch: false,
     genderMatch: true,
-    notesMatch: 0,
     perfumerMatch: "none",
     sharedNotes: 0,
     yearDirection: "higher",
@@ -170,9 +170,9 @@ describe("AttemptRow: matched and unmatched clues", () => {
       {
         ...ATTEMPT,
         feedback: {
+          allNotesMatch: true,
           brandMatch: true,
           genderMatch: true,
-          notesMatch: 1,
           perfumerMatch: "full",
           sharedNotes: 7,
           yearDirection: "higher",
