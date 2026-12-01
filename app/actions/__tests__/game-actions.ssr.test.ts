@@ -34,6 +34,11 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(),
 }));
 
+vi.mock("@sentry/nextjs", () => ({
+  captureException: vi.fn(),
+  setUser: vi.fn(),
+}));
+
 vi.mock("@/lib/redis", () => ({
   checkRateLimit: vi.fn().mockResolvedValue(true),
 }));
@@ -49,6 +54,8 @@ vi.mock("@/lib/env", () => ({
     NODE_ENV: "test",
   },
 }));
+
+import * as Sentry from "@sentry/nextjs";
 
 import { checkRateLimit } from "@/lib/redis";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
@@ -409,6 +416,9 @@ describe("getDailyStep1ImageUrl", () => {
     const result = await getDailyStep1ImageUrl(TODAY);
 
     expect(result).toBeNull();
+    expect(Sentry.captureException).toHaveBeenLastCalledWith(
+      expect.objectContaining({ message: "Unexpected failure" }),
+    );
   });
 
   it("keeps no failed lookup in the cache, so the next request finds the image", async () => {
@@ -440,6 +450,43 @@ describe("getDailyStep1ImageUrl", () => {
     expect(await getDailyStep1ImageUrl(TODAY)).toBe(
       "https://assets.test.com/perfumes/abc/step1.jpg",
     );
+  });
+});
+
+describe("getDailyChallengeSSR during a database failure", () => {
+  it("answers null and reports the failure", async () => {
+    vi.mocked(createAdminClient).mockReturnValue({
+      from: vi.fn().mockReturnValue(
+        makeChain({
+          data: null,
+          error: { code: "57014", message: "statement timeout" },
+        }),
+      ),
+    } as never);
+    vi.spyOn(console, "error").mockReturnValueOnce();
+
+    expect(await getDailyChallengeSSR(TODAY)).toBeNull();
+
+    expect(Sentry.captureException).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        message: "Failed to fetch the daily challenge: statement timeout",
+      }),
+    );
+  });
+
+  it("does not report a day without a puzzle", async () => {
+    vi.mocked(Sentry.captureException).mockClear();
+    vi.mocked(createAdminClient).mockReturnValue({
+      from: vi
+        .fn()
+        .mockReturnValue(
+          makeChain({ data: null, error: { code: "PGRST116", message: "0" } }),
+        ),
+    } as never);
+
+    expect(await getDailyChallengeSSR(TODAY)).toBeNull();
+
+    expect(Sentry.captureException).not.toHaveBeenCalled();
   });
 });
 
@@ -539,6 +586,9 @@ describe("getPlayerDailySession", () => {
     const result = await getPlayerDailySession(VALID_CHALLENGE_ID);
 
     expect(result).toBeNull();
+    expect(Sentry.captureException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Supabase unavailable" }),
+    );
   });
 });
 

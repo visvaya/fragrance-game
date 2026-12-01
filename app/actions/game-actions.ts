@@ -575,6 +575,7 @@ export async function initializeGame(): Promise<InitializeGameResponse> {
       return { challenge, session: null };
     }
     console.error("Error in initializeGame:", error);
+    Sentry.captureException(error);
     return { challenge: null, session: null };
   }
 }
@@ -631,7 +632,9 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
   if (!assets) {
     // No row is expected: a puzzle without a picture shows its accords instead.
     if (!isNoRowMatched(assetsError)) {
-      console.warn(`Reading the assets of perfume ${perfumeId} failed`);
+      Sentry.captureException(new Error("Reading the puzzle picture failed"), {
+        extra: { dbError: assetsError.message, perfumeId },
+      });
     }
     return MISSING_IMAGE_URL;
   }
@@ -644,7 +647,9 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
     `image_key_step_${step}`
   ];
   if (!key) {
-    console.warn(`No image key for step ${step} of perfume ${perfumeId}`);
+    Sentry.captureException(new Error("Puzzle picture without a step"), {
+      extra: { perfumeId, step },
+    });
     return MISSING_IMAGE_URL;
   }
 
@@ -1056,11 +1061,7 @@ export const getDailyChallengeSSR = cacheFound(
 
     if (error) {
       if (error.code === "PGRST116") return null;
-      console.error(
-        "[getDailyChallengeSSR] Error fetching public challenge:",
-        error,
-      );
-      return null;
+      throw new Error(`Failed to fetch the daily challenge: ${error.message}`);
     }
 
     const { id } = data;
@@ -1167,6 +1168,7 @@ export async function getPlayerDailySession(
     // Graceful degradation: if anything fails (an exceeded limit included), GameProvider
     // falls back to client-side init, whose own limits still apply
     console.warn("[getPlayerDailySession] Falling back to client init:", error);
+    Sentry.captureException(error);
     return null;
   }
 }
