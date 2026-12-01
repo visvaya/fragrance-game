@@ -12,12 +12,12 @@ import {
   type FragranceRow,
   rankSuggestions,
   remaskSuggestions,
+  searchKey,
   selectSuggestions,
   toSuggestions,
 } from "@/lib/game/suggestions";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getRequestUser } from "@/lib/supabase/request-user";
-import { normalizeText } from "@/lib/utils";
 import { autocompleteSchema } from "@/lib/validations/game.schema";
 
 import type { SearchResult } from "@/lib/types/game";
@@ -67,7 +67,7 @@ export async function searchPerfumes(
   const dbLimit = isLastAttempt ? 50 : 30;
 
   // 3. Redis Cache – checked BEFORE auth (saves ~50-100ms on cache hit)
-  const nq = normalizeText(validatedQuery);
+  const nq = searchKey(validatedQuery);
   const search = { isLastAttempt, limit: dbLimit };
   const cached = await getCachedAutocomplete(validatedQuery, dbLimit);
 

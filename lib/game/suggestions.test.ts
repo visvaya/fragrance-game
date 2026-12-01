@@ -5,6 +5,7 @@ import {
   rankSuggestions,
   relevanceScore,
   remaskSuggestions,
+  searchKey,
   selectSuggestions,
   showsBrand,
   toSuggestions,
@@ -31,7 +32,77 @@ const shownOf = (
   list: PerfumeSuggestion[],
   query: string,
   isLastAttempt = false,
-) => selectSuggestions(list, query.toLowerCase(), { isLastAttempt, limit: 30 });
+) => selectSuggestions(list, searchKey(query), { isLastAttempt, limit: 30 });
+
+// Pairs as normalize_search_text returns them on the database (2026-12-01).
+describe("searchKey", () => {
+  it.each([
+    ["N°5", "n5"],
+    ["№5", "n5"],
+    ["no5", "n5"],
+    ["No 5", "no 5"],
+    ["Nº 1", "n 1"],
+    ["So…?", "so"],
+    ["H&M", "hm"],
+    ["H＆M", "hm"],
+    ["L'Occitane", "loccitane"],
+    ["L’Occitane", "loccitane"],
+    ["9.0", "90"],
+    ["A–B", "ab"],
+    ["½", "12"],
+    ["Œuvre", "oeuvre"],
+    ["Straße", "strasse"],
+    ["Łódź", "lodz"],
+    ["Ørn Æ Đ ð ı", "orn ae d d i"],
+    ["„x”", "x"],
+    ["?!.&", ""],
+  ])("reads %s as the database does: %s", (text, key) => {
+    expect(searchKey(text)).toBe(key);
+  });
+
+  it("joins the words around a dropped character with one space", () => {
+    expect(searchKey(" Dolce & Gabbana ")).toBe("dolce gabbana");
+  });
+});
+
+describe("punctuation in names", () => {
+  const ids = (query: string, list: FragranceRow[]) => {
+    const key = searchKey(query);
+    return shownOf(
+      rankSuggestions(toSuggestions(list, 5), key),
+      query,
+    ).suggestions.map((item) => item.perfume_id);
+  };
+  const number5 = row({ brand_name: "Chanel", id: "n5", name: "N°5" });
+  const extra = row({ brand_name: "Other", id: "extra", name: "N5 Extra" });
+
+  it.each(["n5", "no5", "N°5", "№5"])(
+    "puts the exact name first for %s",
+    (query) => {
+      expect(ids(query, [extra, number5])).toEqual(["n5", "extra"]);
+    },
+  );
+
+  it("keeps a brand next to a name that only contains its letters", () => {
+    const list = [
+      row({ brand_name: "Comme des Garçons", id: "exact", name: "H&M" }),
+      row({ brand_name: "H&M", id: "brand", name: "Berries" }),
+      row({ brand_name: "H&M", id: "cashmere", name: "Cashmere" }),
+    ];
+    expect(ids("hm", list)).toEqual(["exact", "brand", "cashmere"]);
+  });
+
+  it("matches nothing by punctuation alone", () => {
+    const [suggestion] = toSuggestions([row()], 5);
+    expect(suggestion && relevanceScore(suggestion, searchKey("&"))).toBe(0);
+  });
+
+  it("shows names and brands as written", () => {
+    const [suggestion] = toSuggestions([number5], 6);
+    expect(suggestion?.display_name).toContain("Chanel - N°5");
+    expect(suggestion?.name).toBe("N°5");
+  });
+});
 
 describe("relevanceScore", () => {
   const [suggestion] = toSuggestions([row({ brand_name: "Tom Ford" })], 5);
@@ -314,6 +385,9 @@ describe("rankSuggestions and selectSuggestions", () => {
   it.each([
     ["si", true],
     ["sis", false],
+    ["n°5", true],
+    ["no5", true],
+    ["h&m", true],
   ])("says whether %s may have more matches: %s", (query, mayHaveMore) => {
     const list = toSuggestions([row({ name: query })], 5);
     expect(shownOf(list, query).mayHaveMore).toBe(mayHaveMore);

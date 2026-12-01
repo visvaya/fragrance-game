@@ -1,7 +1,7 @@
 /**
  * Redis-based caching layer for autocomplete results
  *
- * Cache key format: autocomplete:v3:{database host}:{query}:{limit}
+ * Cache key format: autocomplete:v4:{database host}:{query}:{limit}
  * TTL: 300 seconds (dataset changes once daily via cron)
  *
  * The database host scopes the key because the results hold perfume ids of one database: a test
@@ -13,7 +13,7 @@ import { redis } from "@/lib/redis";
 
 import type { PerfumeSuggestion } from "@/lib/types/game";
 
-const CACHE_PREFIX = "autocomplete:v3";
+const CACHE_PREFIX = "autocomplete:v4";
 const CACHE_TTL = 300; // seconds – perfume dataset refreshes once daily
 
 /**

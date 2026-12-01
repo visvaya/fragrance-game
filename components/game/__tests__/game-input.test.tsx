@@ -537,17 +537,16 @@ describe("GameInput", () => {
       expect(screen.queryByText("searchFailed")).not.toBeInTheDocument();
     });
 
-    it("asks for a longer query when one or two letters match no name", async () => {
+    // The search ignores punctuation, so "x&q" has two characters.
+    it.each([
+      ["xq", "queryTooShort", "noResults"],
+      ["x&q", "queryTooShort", "noResults"],
+      ["xqz", "noResults", "queryTooShort"],
+    ])("explains an empty list for %s with %s", async (query, shown, other) => {
       mockSearchPerfumes.mockResolvedValue(found([]));
 
-      expect(await searchUntil("queryTooShort", "xq")).toBeInTheDocument();
-      expect(screen.queryByText("noResults")).not.toBeInTheDocument();
-    });
-
-    it("says nothing matched for a query of three letters", async () => {
-      mockSearchPerfumes.mockResolvedValue(found([]));
-
-      expect(await searchUntil("noResults", "xqz")).toBeInTheDocument();
+      expect(await searchUntil(shown, query)).toBeInTheDocument();
+      expect(screen.queryByText(other)).not.toBeInTheDocument();
     });
 
     it("says the search failed, not that nothing matched, when it fails", async () => {
