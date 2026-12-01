@@ -111,6 +111,26 @@ describe("searchPerfumes – cache-hit path", () => {
     expect(result[0]?.year).toBe("20⎵⎵");
   });
 
+  it("ranks by the query without its punctuation", async () => {
+    const [sample] = CACHED_SAUVAGE;
+    mockGetCached.mockResolvedValueOnce([
+      {
+        ...sample,
+        name: "N5 Extra",
+        name_norm: "n5 extra",
+        perfume_id: "extra",
+      },
+      { ...sample, name: "N°5", name_norm: "n5", perfume_id: "exact" },
+    ]);
+
+    const { suggestions } = await searchPerfumes("N°5", "session-123", 3);
+
+    expect(suggestions.map((item) => item.perfume_id)).toEqual([
+      "exact",
+      "extra",
+    ]);
+  });
+
   it("tracks analytics with cache_hit: true when cache is hit", async () => {
     mockGetCached.mockResolvedValueOnce(CACHED_SAUVAGE);
 

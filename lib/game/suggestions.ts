@@ -12,7 +12,30 @@ export type FragranceRow = {
   year: number | null;
 };
 
-/** Queries with fewer characters find only a perfume or brand of exactly that name. */
+/** What `normalize_search_text` drops on the database, after compatibility decomposition. */
+const IGNORED_CHARACTERS =
+  /[°©′″‘’“”„‹›–\u2014…⁄±×÷¿¡\u2010\u2015.\-_/:;,!?'"«»()[\]{}|@#$%^&*+=<>~`]/g;
+
+/**
+ * Text as the database search compares it: letters and digits without accents and punctuation,
+ * "no5" and "№5" as "n5". Only for comparing, never for display.
+ * @param text - Name, brand or query.
+ */
+export const searchKey = (text: string): string =>
+  normalizeText(
+    // Dropped first: decomposition would make letters of them ("o", "TM").
+    text.replaceAll(/[º™]/g, "").replaceAll("®", "r").normalize("NFKD"),
+  )
+    .replaceAll(/[đð]/g, "d")
+    .replaceAll("ı", "i")
+    .replaceAll(IGNORED_CHARACTERS, "")
+    .replaceAll(/\bno(\d)/g, "n$1")
+    .replaceAll(/\s+/g, " ")
+    .trim()
+    // Kana and Hangul count as the database counts them.
+    .normalize("NFC");
+
+/** Queries whose search key is shorter find only a perfume or brand of exactly that name. */
 export const WHOLE_NAME_ONLY_BELOW = 3;
 
 const DEFAULT_LIMIT = 10;
@@ -99,12 +122,13 @@ function isExactName(
  * Word-boundary check ensures "ford" in "Tom Ford" (score 3) ranks above
  * "ford" embedded in "Oxford" (score 2).
  * @param suggestion - Suggestion with normalized brand and name.
- * @param normalizedQuery - Query after `normalizeText`.
+ * @param normalizedQuery - Query after `searchKey`.
  */
 export function relevanceScore(
   suggestion: PerfumeSuggestion,
   normalizedQuery: string,
 ): number {
+  if (normalizedQuery === "") return 0;
   const { brand_norm: brand, name_norm: name } = suggestion;
   const texts = [brand, name, `${brand} ${name}`, `${name} ${brand}`];
   if (texts.includes(normalizedQuery)) return 4;
@@ -130,11 +154,11 @@ export function toSuggestions(
   // Year and display name are decided in one place, remaskSuggestions.
   const unmasked = rows.map((row) => ({
     brand_masked: row.brand_name,
-    brand_norm: normalizeText(row.brand_name),
+    brand_norm: searchKey(row.brand_name),
     concentration: row.concentration ?? null,
     display_name: "",
     name: row.name,
-    name_norm: normalizeText(row.name),
+    name_norm: searchKey(row.name),
     perfume_id: row.id,
     raw_year: row.year ?? null,
     year: null,
@@ -172,7 +196,7 @@ const yearOrder = (year: number | null): number =>
  * Variants of one name then stand together at the place of the best of them, ordered by
  * year (unknown last), so the player sees that there is more than one.
  * @param suggestions - Suggestions to sort.
- * @param normalizedQuery - Query after `normalizeText`.
+ * @param normalizedQuery - Query after `searchKey`.
  */
 export function rankSuggestions(
   suggestions: PerfumeSuggestion[],
@@ -192,7 +216,7 @@ export function rankSuggestions(
  * The first 10 suggestions, or up to 30 exact name matches, never splitting a group of
  * same-name variants at the cut. On the last attempt everything is shown.
  * @param candidates - Suggestions that match the query, best first.
- * @param normalizedQuery - Query after `normalizeText`.
+ * @param normalizedQuery - Query after `searchKey`.
  * @param isLastAttempt - Whether the player is on the last attempt.
  */
 function cutSuggestions(
@@ -228,7 +252,7 @@ function cutSuggestions(
  * The suggestions shown to the player and how many matches stay hidden. Only relevant
  * suggestions match, or all of them when none is relevant.
  * @param ranked - Suggestions sorted by {@link rankSuggestions}.
- * @param normalizedQuery - Query after `normalizeText`.
+ * @param normalizedQuery - Query after `searchKey`.
  * @param search - The search the suggestions come from.
  * @param search.isLastAttempt - Whether the player is on the last attempt.
  * @param search.limit - Number of rows the search stops at.

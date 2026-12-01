@@ -59,7 +59,7 @@ describe("autocomplete-cache", () => {
     await getCachedAutocomplete("chanel", 10);
 
     expect(mockGet).toHaveBeenCalledWith(
-      "autocomplete:v3:127.0.0.1:54321:chanel:10",
+      "autocomplete:v4:127.0.0.1:54321:chanel:10",
     );
   });
 
@@ -94,7 +94,7 @@ describe("autocomplete-cache", () => {
       await getCachedAutocomplete("CHANEL", 10);
 
       expect(mockGet).toHaveBeenCalledWith(
-        "autocomplete:v3:db.example.test:chanel:10",
+        "autocomplete:v4:db.example.test:chanel:10",
       );
     });
 
@@ -104,7 +104,7 @@ describe("autocomplete-cache", () => {
       await getCachedAutocomplete("  rose  ", 5);
 
       expect(mockGet).toHaveBeenCalledWith(
-        "autocomplete:v3:db.example.test:rose:5",
+        "autocomplete:v4:db.example.test:rose:5",
       );
     });
 
@@ -114,7 +114,7 @@ describe("autocomplete-cache", () => {
       await getCachedAutocomplete("oud", 20);
 
       expect(mockGet).toHaveBeenCalledWith(
-        "autocomplete:v3:db.example.test:oud:20",
+        "autocomplete:v4:db.example.test:oud:20",
       );
     });
   });
@@ -126,7 +126,7 @@ describe("autocomplete-cache", () => {
       await setCachedAutocomplete("chanel", 10, mockSuggestions);
 
       expect(mockSet).toHaveBeenCalledWith(
-        "autocomplete:v3:db.example.test:chanel:10",
+        "autocomplete:v4:db.example.test:chanel:10",
         mockSuggestions,
         { ex: 300 },
       );
@@ -154,7 +154,7 @@ describe("autocomplete-cache", () => {
       await setCachedAutocomplete("JASMINE", 5, mockSuggestions);
 
       expect(mockSet).toHaveBeenCalledWith(
-        "autocomplete:v3:db.example.test:jasmine:5",
+        "autocomplete:v4:db.example.test:jasmine:5",
         mockSuggestions,
         expect.anything(),
       );

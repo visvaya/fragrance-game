@@ -16,9 +16,13 @@ import {
 import type { SearchResult } from "@/lib/types/game";
 import { useMountTransition } from "@/hooks/use-mount-transition";
 import { MASK_CHAR, BULLET_CHAR } from "@/lib/constants";
-import { showsBrand, WHOLE_NAME_ONLY_BELOW } from "@/lib/game/suggestions";
+import {
+  searchKey,
+  showsBrand,
+  WHOLE_NAME_ONLY_BELOW,
+} from "@/lib/game/suggestions";
 import { useMountEffect } from "@/lib/hooks/use-mount-effect";
-import { cn, normalizeText } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 import { useGameState, useGameActions, useUIPreferences } from "./contexts";
 import { HighlightedText } from "./highlighted-text";
@@ -107,9 +111,7 @@ function gameInputReducer(
       };
     }
     case "CLEAR_SUGGESTIONS": {
-      // Clears suggestions + resets loading without touching hasSearched.
-      // Used when the query falls below search threshold – cancels any in-flight
-      // request effect and ensures the spinner stops even if the async never resolves.
+      // Used when the player is rate-limited: stops the spinner even if the request never resolves.
       return { ...state, isError: false, isLoading: false, suggestions: [] };
     }
     case "SET_SHOW_SUGGESTIONS": {
@@ -149,7 +151,7 @@ function emptyListText(
   { isError, query }: GameInputState,
 ): string {
   if (isError) return t("searchFailed");
-  const isShort = normalizeText(query.trim()).length < WHOLE_NAME_ONLY_BELOW;
+  const isShort = searchKey(query).length < WHOLE_NAME_ONLY_BELOW;
   return t(isShort ? "queryTooShort" : "noResults");
 }
 
@@ -301,7 +303,7 @@ export function GameInput() {
       previousResultsReference.current &&
       tq.startsWith(previousResultsReference.current.query)
     ) {
-      const nq = normalizeText(tq);
+      const nq = searchKey(tq);
       const localFiltered = previousResultsReference.current.results.filter(
         (r) => r.brand_norm.includes(nq) || r.name_norm.includes(nq),
       );

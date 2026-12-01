@@ -29,7 +29,7 @@
       "hiddenAtLeast": "...and at least {count, plural, one {# more match} other {# more matches}}; refine the brand or name",
       "hiddenMore": "...there may be more matches; refine the brand or name",
       "noResults": "No results found",
-      "queryTooShort": "No perfume or brand has exactly this name. Type at least 3 characters to search inside perfume and brand names.",
+      "queryTooShort": "No perfume or brand has exactly this name. Type at least 3 letters or digits to search inside perfume and brand names.",
       "searchFailed": "Search is not working right now. Try again in a moment.",
       "noPuzzle": "No puzzle today",
       "startFailed": "Today's puzzle could not load",
