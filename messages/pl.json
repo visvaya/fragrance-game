@@ -29,7 +29,7 @@
       "hiddenAtLeast": "...i jeszcze co najmniej {count, plural, one {# wynik} few {# wyniki} many {# wyników} other {# wyniku}}; sprecyzuj markę lub nazwę",
       "hiddenMore": "...wyników może być więcej; sprecyzuj markę lub nazwę",
       "noResults": "Brak wyników",
-      "queryTooShort": "Nie ma perfum ani marki o dokładnie takiej nazwie. Wpisz co najmniej 3 znaki, aby szukać także we fragmentach nazw.",
+      "queryTooShort": "Nie ma perfum ani marki o dokładnie takiej nazwie. Wpisz co najmniej 3 znaki, aby szukać także we fragmentach nazw perfum i marek.",
       "searchFailed": "Wyszukiwarka chwilowo nie działa. Spróbuj za chwilę.",
       "noPuzzle": "Brak zagadki na dziś",
       "startFailed": "Nie udało się wczytać zagadki",
