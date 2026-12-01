@@ -55,6 +55,9 @@ describe("searchKey", () => {
     ["Łódź", "lodz"],
     ["Ørn Æ Đ ð ı", "orn ae d d i"],
     ["„x”", "x"],
+    ["x\u2010y", "xy"],
+    ["¿x?", "x"],
+    ["ベビ", "ベビ"],
     ["?!.&", ""],
   ])("reads %s as the database does: %s", (text, key) => {
     expect(searchKey(text)).toBe(key);
@@ -95,6 +98,18 @@ describe("punctuation in names", () => {
   it("matches nothing by punctuation alone", () => {
     const [suggestion] = toSuggestions([row()], 5);
     expect(suggestion && relevanceScore(suggestion, searchKey("&"))).toBe(0);
+  });
+
+  it("keeps the year hidden of names that differ by punctuation only", () => {
+    const list = [
+      row({ brand_name: "Commodity", id: "book", name: "Book", year: 2021 }),
+      row({ brand_name: "Commodity", id: "plus", name: "Book+", year: 2021 }),
+    ];
+    expect(
+      toSuggestions(list, 0).every(
+        (item) => !item.display_name.includes("2021"),
+      ),
+    ).toBe(true);
   });
 
   it("shows names and brands as written", () => {

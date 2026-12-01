@@ -12,9 +12,9 @@ export type FragranceRow = {
   year: number | null;
 };
 
-/** What `normalize_search_text` drops on the database, with the typographic forms it unifies. */
+/** What `normalize_search_text` drops on the database, after compatibility decomposition. */
 const IGNORED_CHARACTERS =
-  /[°º™©′″‘’“”„–\u2014…⁄±×.\-_/:;,!?'"«»()[\]{}|@#$%^&*+=<>~`]/g;
+  /[°©′″‘’“”„‹›–\u2014…⁄±×÷¿¡\u2010\u2015.\-_/:;,!?'"«»()[\]{}|@#$%^&*+=<>~`]/g;
 
 /**
  * Text as the database search compares it: letters and digits without accents and punctuation,
@@ -23,17 +23,17 @@ const IGNORED_CHARACTERS =
  */
 export const searchKey = (text: string): string =>
   normalizeText(
-    text
-      .replaceAll(IGNORED_CHARACTERS, "")
-      .replaceAll("®", "r")
-      .normalize("NFKD"),
+    // Dropped first: decomposition would make letters of them ("o", "TM").
+    text.replaceAll(/[º™]/g, "").replaceAll("®", "r").normalize("NFKD"),
   )
     .replaceAll(/[đð]/g, "d")
     .replaceAll("ı", "i")
     .replaceAll(IGNORED_CHARACTERS, "")
     .replaceAll(/\bno(\d)/g, "n$1")
     .replaceAll(/\s+/g, " ")
-    .trim();
+    .trim()
+    // Kana and Hangul count as the database counts them.
+    .normalize("NFC");
 
 /** Queries whose search key is shorter find only a perfume or brand of exactly that name. */
 export const WHOLE_NAME_ONLY_BELOW = 3;
@@ -51,7 +51,7 @@ const variantKey = ({
   concentration,
   name,
 }: Pick<PerfumeSuggestion, "brand_norm" | "concentration" | "name">): string =>
-  `${brand_norm}|${searchKey([name, concentration].filter(Boolean).join(" "))}`;
+  `${brand_norm}|${normalizeText([name, concentration].filter(Boolean).join(" "))}`;
 
 function countVariants(keys: string[]): Map<string, number> {
   const counts = new Map<string, number>();
