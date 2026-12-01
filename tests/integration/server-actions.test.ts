@@ -207,6 +207,7 @@ describe("Game Actions Integration (Mocked)", () => {
             data: {
               base_notes: [],
               brand_id: "b1",
+              brands: { name: "Test Brand" },
               concentrations: { name: "EDP" },
               id: perfumeId,
               middle_notes: [],
