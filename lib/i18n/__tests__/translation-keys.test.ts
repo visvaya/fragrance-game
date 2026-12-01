@@ -147,6 +147,24 @@ describe("Translation Keys Parity", () => {
   });
 });
 
+// The search matches perfume names and brands, so each of its hints names both.
+describe("Search hints", () => {
+  it.each(["hidden", "hiddenAtLeast", "hiddenMore", "queryTooShort"] as const)(
+    "%s says that the search covers names and brands",
+    (key) => {
+      // The last sentence is the one that tells the player how to search.
+      const advice = (text: string) => /[^.;]+\.?$/.exec(text)?.[0];
+
+      expect(advice(enMessages.Game.input[key])).toMatch(
+        /brand.*name|name.*brand/,
+      );
+      expect(advice(plMessages.Game.input[key])).toMatch(
+        /mark.*nazw|nazw.*mar(?:k|ek)/,
+      );
+    },
+  );
+});
+
 describe("Translation File Structure", () => {
   it("should have top-level categories", () => {
     const topLevelKeys = Object.keys(enMessages);
