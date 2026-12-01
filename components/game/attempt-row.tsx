@@ -98,6 +98,34 @@ function ClueMiss({ content }: Readonly<{ content: string }>) {
   );
 }
 
+/** From this many shared notes the number is marked as close. */
+const CLOSE_SHARED_NOTES = 3;
+
+/** Number of notes the guess shares with the answer: faded for none, amber when there are many. */
+function SharedNotes({
+  content,
+  count,
+}: Readonly<{ content: string; count: number }>) {
+  const isClose = count >= CLOSE_SHARED_NOTES;
+  const color = count === 0 ? "text-muted-foreground" : "text-foreground";
+  return (
+    <GameTooltip className={CLUE_TOOLTIP_CLASS} content={content}>
+      <IconCell
+        as="span"
+        className="font-hand text-sm leading-none sm:text-base"
+        layout="text"
+        variant={count === 0 ? "muted" : "warning"}
+      >
+        <span
+          className={cn(iconInnerVariants(), isClose ? "text-warning" : color)}
+        >
+          {count}
+        </span>
+      </IconCell>
+    </GameTooltip>
+  );
+}
+
 type AttemptRowProperties = Readonly<{
   activeRowIndex: number | null;
   attempt: Attempt;
@@ -519,30 +547,12 @@ export function AttemptRow({
                 iconClassName="size-5"
               />
             ) : (
-              <GameTooltip
-                className="size-7 items-center justify-center sm:size-8"
-                content={t("tooltips.notesPercentage", {
-                  percent: Math.round(attempt.feedback.notesMatch * 100),
+              <SharedNotes
+                content={t("tooltips.notesShared", {
+                  count: attempt.feedback.sharedNotes,
                 })}
-              >
-                <IconCell
-                  as="span"
-                  className={cn(
-                    "font-hand text-sm leading-none sm:text-base",
-                    attempt.feedback.notesMatch >= 0.4
-                      ? "text-warning"
-                      : "text-muted-foreground",
-                  )}
-                  layout="text"
-                  variant={
-                    attempt.feedback.notesMatch >= 0.4 ? "warning" : "muted"
-                  }
-                >
-                  <span className={iconInnerVariants()}>
-                    {Math.round(attempt.feedback.notesMatch * 100)}%
-                  </span>
-                </IconCell>
-              </GameTooltip>
+                count={attempt.feedback.sharedNotes}
+              />
             );
           })()}
         </div>

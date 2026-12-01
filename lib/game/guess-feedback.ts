@@ -7,6 +7,8 @@ export type AttemptFeedback = {
   /** Jaccard similarity of the notes, 0-1. */
   notesMatch: number;
   perfumerMatch: "full" | "partial" | "none";
+  /** How many notes the guess and the answer have in common. */
+  sharedNotes: number;
   yearDirection: "higher" | "lower" | "equal";
   yearMatch: "correct" | "close" | "wrong";
 };
@@ -70,11 +72,16 @@ export const notePyramidOf = (row: NoteColumns): NotePyramid => ({
   top: row.top_notes ?? [],
 });
 
-/** The cleaned note names of all pyramid levels together. */
+/** The cleaned note names of all pyramid levels together, without empty ones. */
 const noteSet = (notes: NotePyramid) =>
   new Set(
-    [...notes.top, ...notes.heart, ...notes.base].map((n) => cleanNote(n)),
+    [...notes.top, ...notes.heart, ...notes.base]
+      .map((n) => cleanNote(n))
+      .filter(Boolean),
   );
+
+const intersectionSize = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+  [...a].filter((note) => b.has(note)).length;
 
 /** The lowercased, trimmed perfumer names without empty or missing entries. */
 const perfumerSet = (perfumers: (string | null | undefined)[]) =>
@@ -95,13 +102,21 @@ export function calculateNotesMatch(
   const guessSet = noteSet(guessNotes);
   const answerSet = noteSet(answerNotes);
 
-  const intersection = new Set(
-    [...guessSet].filter((note) => answerSet.has(note)),
-  );
   const union = new Set([...guessSet, ...answerSet]);
 
-  return union.size === 0 ? 0 : intersection.size / union.size;
+  return union.size === 0
+    ? 0
+    : intersectionSize(guessSet, answerSet) / union.size;
 }
+
+/**
+ * How many notes the guess and the answer have in common, all pyramid levels together, after
+ * {@link cleanNote}.
+ */
+export const countSharedNotes = (
+  guessNotes: NotePyramid,
+  answerNotes: NotePyramid,
+): number => intersectionSize(noteSet(guessNotes), noteSet(answerNotes));
 
 /**
  * Compares perfumer lists case-insensitively: "full" when both name the same perfumers,
@@ -171,18 +186,18 @@ export function calculateFeedback(
 ): AttemptFeedback {
   const yearDiff =
     (guessedPerfume.release_year ?? 0) - (answerPerfume.release_year ?? 0);
+  const guessNotes = notePyramidOf(guessedPerfume);
+  const answerNotes = notePyramidOf(answerPerfume);
 
   return {
     brandMatch: guessedPerfume.brand_id === answerPerfume.brand_id,
     genderMatch: isGenderMatch(guessedPerfume.gender, answerPerfume.gender),
-    notesMatch: calculateNotesMatch(
-      notePyramidOf(guessedPerfume),
-      notePyramidOf(answerPerfume),
-    ),
+    notesMatch: calculateNotesMatch(guessNotes, answerNotes),
     perfumerMatch: calculatePerfumerMatch(
       guessedPerfume.perfumers ?? null,
       answerPerfume.perfumers ?? null,
     ),
+    sharedNotes: countSharedNotes(guessNotes, answerNotes),
     yearDirection: getYearDirection(yearDiff),
     yearMatch: getYearMatch(yearDiff),
   };

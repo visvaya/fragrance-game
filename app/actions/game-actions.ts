@@ -25,6 +25,7 @@ import {
 import { calculateFeedback } from "@/lib/game/guess-feedback";
 import {
   buildSessionClues,
+  SKIP_FEEDBACK,
   skipHistoryItem,
   toClueAnswer,
   type ClueSourceRow,
@@ -676,14 +677,7 @@ export async function submitGuess(
   if (session.status !== "active") {
     const finishedAnswer = await requireChallengeAnswer(session.challenge_id);
     return {
-      feedback: {
-        brandMatch: false,
-        genderMatch: false,
-        notesMatch: 0,
-        perfumerMatch: "none",
-        yearDirection: "equal",
-        yearMatch: "wrong",
-      },
+      feedback: SKIP_FEEDBACK,
       gameStatus: session.status as SubmitGuessResult["gameStatus"],
       hasGuessedNotes: false,
       newNonce: String(session.last_nonce),

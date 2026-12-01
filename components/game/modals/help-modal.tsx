@@ -1,14 +1,17 @@
 "use client";
 
-import { Waves, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Waves, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { BULLET_CHAR } from "@/lib/constants";
+import { BULLET_CHAR, GENERIC_PLACEHOLDER } from "@/lib/constants";
 
 import { MarkerCircle } from "../marker-circle";
 
 import { ModalHeader } from "./modal-header";
+
+/** Number drawn in the legend row about shared notes. */
+const EXAMPLE_SHARED_NOTES = 2;
 
 type HelpModalProperties = {
   onClose: () => void;
@@ -91,6 +94,29 @@ export function HelpModal({ onClose, open }: Readonly<HelpModalProperties>) {
               </span>
               <span className="text-muted-foreground">
                 {t("feedbackWrong")}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="flex size-5 items-center justify-center text-muted-foreground">
+                <ArrowUp className="size-3 -skew-x-12 transform" />
+                <ArrowDown className="size-3 -skew-x-12 transform" />
+              </span>
+              <span className="text-muted-foreground">{t("feedbackYear")}</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="flex size-5 items-center justify-center font-hand text-base leading-none text-foreground">
+                {EXAMPLE_SHARED_NOTES}
+              </span>
+              <span className="text-muted-foreground">
+                {t("feedbackNotes")}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="flex size-5 items-center justify-center font-hand text-base leading-none text-muted-foreground">
+                {GENERIC_PLACEHOLDER}
+              </span>
+              <span className="text-muted-foreground">
+                {t("feedbackMissing")}
               </span>
             </div>
           </div>

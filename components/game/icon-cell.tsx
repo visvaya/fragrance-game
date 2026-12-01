@@ -21,7 +21,7 @@ const iconCellVariants = cva("group/icon rounded-sm transition", {
       icon: "flex size-6  items-center justify-center",
       /** Padded container for inline content (?, ×) */
       pad: "inline-flex p-1",
-      /** Horizontal container for text content (%) */
+      /** Horizontal container for text content (a number) */
       text: "flex items-center justify-center px-1.5 py-1",
     },
     variant: {
