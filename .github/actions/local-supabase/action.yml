@@ -8,6 +8,11 @@ inputs:
       "true" makes sign-ups require a Turnstile token, as production does, with Cloudflare's
       always-pass test keys, and exports the matching site key for the app build.
     default: "false"
+  mail:
+    description: >-
+      "true" also starts the mail catcher, which keeps the e-mails the auth server sends, and
+      exports its address for the tests.
+    default: "false"
 runs:
   using: composite
   steps:
@@ -28,8 +33,19 @@ runs:
         echo "NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA" >> "$GITHUB_ENV"
     - name: Start the local stack
       shell: bash
-      # Database, auth, REST API and gateway only: the app and its tests call nothing else.
-      run: pnpm exec supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,mailpit,postgres-meta,supavisor
+      # Database, auth, REST API and gateway only (and the mail catcher when asked for): the app and
+      # its tests call nothing else.
+      env:
+        MAIL: ${{ inputs.mail }}
+      run: |
+        set -euo pipefail
+        unused=studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,supavisor
+        if [ "$MAIL" = "true" ]; then
+          echo "E2E_MAILPIT_URL=http://127.0.0.1:24324" >> "$GITHUB_ENV"
+        else
+          unused="$unused,mailpit"
+        fi
+        pnpm exec supabase start -x "$unused"
     - name: Export the stack's URL and keys
       shell: bash
       # The keys belong to this throwaway stack and open nothing outside the runner.

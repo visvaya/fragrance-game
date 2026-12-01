@@ -9,6 +9,7 @@ declare namespace NodeJS {
     ANALYZE?: string;
     CI?: string;
     CRON_SECRET?: string;
+    E2E_MAILPIT_URL?: string;
     E2E_TEST_PASSWORD?: string;
     GUEST_TICKET_SECRET?: string;
     NEXT_PUBLIC_ASSETS_HOST?: string;
