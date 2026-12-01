@@ -6,7 +6,7 @@
 export type SearchResult = {
   /** Matches found but not shown. */
   hiddenCount: number;
-  /** True when the search stopped at its limit, so there may be more than `hiddenCount`. */
+  /** True when the search stopped at its limit or matched whole names only (short query). */
   mayHaveMore: boolean;
   suggestions: PerfumeSuggestion[];
 };
