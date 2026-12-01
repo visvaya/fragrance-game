@@ -173,6 +173,8 @@ async function beginMove(
   sessionId: string,
   clientNonce: string,
 ) {
+  // One time for the whole move: a guess made before the deadline counts, even when the writes end after it.
+  const now = new Date();
   const { supabase, user } = await requireUser(
     `${action}: Unauthorized access`,
     { sessionId },
@@ -183,7 +185,7 @@ async function beginMove(
   if (String(session.last_nonce) !== clientNonce) {
     throw new Error(`CONFLICT:${session.last_nonce}`);
   }
-  return { session, user };
+  return { now, session, user };
 }
 
 const challengeTimingSchema = z
@@ -254,13 +256,14 @@ async function queryPublicChallenge(targetDate: string) {
     : { data: publicChallengeSchema.parse(data), error: null };
 }
 
-/** Records the result of a session that has just ended; `now` is read here. */
+/** Records the result of a session that ended with the move made at `now`. */
 async function recordSessionEnd(
   playerId: string,
   session: { challenge_id: string; metadata: unknown; start_time: string },
   outcome: {
     attempts: number;
     graceDeadline: string;
+    now: Date;
     score: number;
     scoreRaw: number;
     sessionId: string;
@@ -273,7 +276,6 @@ async function recordSessionEnd(
       ...outcome,
       challengeId: session.challenge_id,
       metadata: session.metadata,
-      now: new Date(),
       startTime: session.start_time,
     }),
   );
@@ -381,7 +383,10 @@ export async function getDailyChallenge(): Promise<DailyChallenge | null> {
  * Refuses to start a challenge that does not exist or whose UTC day has not begun.
  * @param challengeId - The challenge the player wants to start.
  */
-async function assertChallengeStartable(challengeId: string): Promise<void> {
+async function assertChallengeStartable(
+  challengeId: string,
+  now: Date,
+): Promise<void> {
   // The base table, not daily_challenges_public: the view may be limited to a window
   // of recent days, which would hide tomorrow's challenge and report it as missing.
   const { data: challenge, error } = (await createAdminClient()
@@ -400,7 +405,7 @@ async function assertChallengeStartable(challengeId: string): Promise<void> {
   if (!challenge) {
     throw new Error("Challenge not found");
   }
-  if (!isChallengeAvailable(challenge.challenge_date, new Date())) {
+  if (!isChallengeAvailable(challenge.challenge_date, now)) {
     throw new Error("Challenge not available yet");
   }
 }
@@ -486,7 +491,8 @@ async function createNewGameSession(
   userId: string,
 ): Promise<StartGameResponse> {
   await checkRateLimit("startGame", userId);
-  await assertChallengeStartable(challengeId);
+  const now = new Date();
+  await assertChallengeStartable(challengeId, now);
 
   const nonce = generateNonce();
   const { data: session, error: insertError } = await insertGameSession(
@@ -497,7 +503,7 @@ async function createNewGameSession(
       guesses: [],
       last_guess: null,
       last_nonce: nonce,
-      start_time: new Date().toISOString(),
+      start_time: now.toISOString(),
       status: "active",
     },
   );
@@ -685,7 +691,7 @@ export async function submitGuess(
     throw new Error("Invalid perfume ID");
   }
 
-  const { session, user } = await beginMove(
+  const { now, session, user } = await beginMove(
     "submitGuess",
     sessionId,
     clientNonce,
@@ -747,7 +753,7 @@ export async function submitGuess(
     feedback,
     isCorrect,
     perfumeId,
-    timestamp: new Date().toISOString(),
+    timestamp: now.toISOString(),
   };
 
   const newStatus: SubmitGuessResult["gameStatus"] = (() => {
@@ -787,7 +793,7 @@ export async function submitGuess(
   const updatePayload = {
     attempts_count: nextAttempts,
     guesses: nextGuesses,
-    last_guess: new Date().toISOString(),
+    last_guess: now.toISOString(),
     last_nonce: newNonce,
     status: newStatus,
   } satisfies TablesUpdate<"game_sessions">;
@@ -834,6 +840,7 @@ export async function submitGuess(
     await recordSessionEnd(user.id, session, {
       attempts: nextAttempts,
       graceDeadline: challenge.grace_deadline_at_utc,
+      now,
       score,
       scoreRaw: baseScore,
       sessionId,
@@ -883,6 +890,7 @@ async function recordSkipLoss(
   sessionId: string,
   playerId: string,
   attemptCount: number,
+  now: Date,
 ): Promise<{
   answerConcentration?: string | undefined;
   answerName?: string | undefined;
@@ -895,6 +903,7 @@ async function recordSkipLoss(
   await recordSessionEnd(playerId, session, {
     attempts: attemptCount,
     graceDeadline: challenge.grace_deadline_at_utc,
+    now,
     score: 0,
     scoreRaw: 0,
     sessionId,
@@ -918,7 +927,7 @@ export async function skipAttempt(
   }
   // jscpd:ignore-end
 
-  const { session, user } = await beginMove(
+  const { now, session, user } = await beginMove(
     "skipAttempt",
     sessionId,
     clientNonce,
@@ -943,7 +952,7 @@ export async function skipAttempt(
     isCorrect: false,
     isSkip: true,
     perfumeId: null,
-    timestamp: new Date().toISOString(),
+    timestamp: now.toISOString(),
   };
 
   const nextGuesses = [...(session.guesses ?? []), skipEntry];
@@ -964,7 +973,7 @@ export async function skipAttempt(
     {
       attempts_count: nextAttempts,
       guesses: nextGuesses,
-      last_guess: new Date().toISOString(),
+      last_guess: now.toISOString(),
       last_nonce: newNonce,
       status: newStatus,
     },
@@ -986,7 +995,7 @@ export async function skipAttempt(
   );
 
   const { answerConcentration, answerName } = isGameOver
-    ? await recordSkipLoss(session, sessionId, user.id, nextAttempts)
+    ? await recordSkipLoss(session, sessionId, user.id, nextAttempts, now)
     : { answerConcentration: undefined, answerName: undefined };
 
   const imageUrl = await getImageUrlForStep(sessionId);

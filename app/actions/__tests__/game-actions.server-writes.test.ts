@@ -5,6 +5,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { trackEvent } from "@/lib/analytics-server";
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -124,6 +125,33 @@ describe("game state writes go through the service role", () => {
       }),
     );
   });
+
+  it.each([
+    ["guess", async () => submitGuess(SESSION_ID, ANSWER_ID, NONCE)],
+    ["skip", async () => skipAttempt(SESSION_ID, NONCE)],
+  ])(
+    "dates the whole %s by its arrival, however long the writes take",
+    async (_kind, move) => {
+      const writes = useClients({ session: makeSession(5) });
+      vi.mocked(trackEvent).mockImplementationOnce(async () => {
+        await Promise.resolve();
+        vi.setSystemTime(NOW.getTime() + 60_000);
+      });
+
+      await move();
+
+      const startTime = new Date(makeSession(5).start_time);
+      expect(writes.map(({ values }) => values)).toEqual([
+        expect.objectContaining({
+          guesses: [expect.objectContaining({ timestamp: NOW.toISOString() })],
+          last_guess: NOW.toISOString(),
+        }),
+        expect.objectContaining({
+          time_seconds: (NOW.getTime() - startTime.getTime()) / 1000,
+        }),
+      ]);
+    },
+  );
 
   it("records the loss after the final skip", async () => {
     const writes = useClients({ session: makeSession(5) });
