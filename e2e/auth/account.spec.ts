@@ -1,0 +1,193 @@
+import { expect, test } from "@playwright/test";
+import { z } from "zod";
+
+import {
+  buildSessionCookies,
+  loadSupabaseAdminConfig,
+  parseProjectReference,
+  type AuthSession,
+} from "../global-setup";
+import {
+  createE2eAdminClient,
+  deleteTestUser,
+  type E2eAdminClient,
+} from "../support/admin";
+import { expectHydrated } from "../support/hydration";
+
+// What an account holder does to stay in control: resets a forgotten password from the e-mail and
+// signs another device out. Needs the local stack with a mail catcher (the local-supabase action
+// with mail: "true"); the nightly run starts it.
+
+const config = loadSupabaseAdminConfig();
+const mailpitUrl = process.env.E2E_MAILPIT_URL;
+
+test.skip(
+  !config || !mailpitUrl,
+  "Needs the Supabase Admin API and E2E_MAILPIT_URL",
+);
+
+// Sessions and reset links pass through these tests, and CI artifacts are public.
+test.use({ screenshot: "off", trace: "off", video: "off" });
+
+const OLD_PASSWORD = "OldStrongPass123!";
+const NEW_PASSWORD = "NewStrongPass456!";
+/** Sent by the second device's sign-in, so its row in the list differs from the browser's. */
+const PHONE_USER_AGENT =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+
+const sessionSchema = z.looseObject({
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1),
+  user: z.looseObject({ id: z.string() }),
+});
+const searchSchema = z.object({
+  messages: z.array(z.object({ ID: z.string() })),
+});
+const messageSchema = z.object({ HTML: z.string() });
+
+function requireConfig() {
+  if (!config) throw new Error("No Supabase Admin API configuration");
+  return config;
+}
+
+let admin: E2eAdminClient;
+let email: string;
+let userId: string;
+
+test.beforeEach(async ({}, testInfo) => {
+  admin = createE2eAdminClient(requireConfig());
+  email = `account-${testInfo.workerIndex}-${Date.now()}@example.com`;
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    password: OLD_PASSWORD,
+  });
+  if (error) throw error;
+  userId = data.user.id;
+});
+
+test.afterEach(async () => {
+  await deleteTestUser(admin, userId);
+});
+
+/** Signs in with a password from Node; the service role key skips the captcha. */
+async function signIn(
+  password: string,
+  userAgent = "node",
+): Promise<{ session: AuthSession | undefined; status: number }> {
+  const { serviceRoleKey, supabaseUrl } = requireConfig();
+  const response = await fetch(
+    `${supabaseUrl}/auth/v1/token?grant_type=password`,
+    {
+      body: JSON.stringify({ email, password }),
+      headers: {
+        apikey: serviceRoleKey,
+        authorization: `Bearer ${serviceRoleKey}`,
+        "content-type": "application/json",
+        "user-agent": userAgent,
+      },
+      method: "POST",
+    },
+  );
+  const parsed = sessionSchema.safeParse(await response.json());
+  return { session: parsed.data, status: response.status };
+}
+
+async function signedInSession(userAgent?: string): Promise<AuthSession> {
+  const { session, status } = await signIn(OLD_PASSWORD, userAgent);
+  if (!session) throw new Error(`Sign-in answered ${status}`);
+  return session;
+}
+
+/** The session as cookies of the browser under test. */
+function cookiesOf(session: AuthSession) {
+  const projectReference = parseProjectReference(requireConfig().supabaseUrl);
+  if (!projectReference) throw new Error("Unknown Supabase URL");
+  return buildSessionCookies(session, projectReference);
+}
+
+/** Whether the auth server, which every server action asks, still accepts the session. */
+async function isAccepted(session: AuthSession): Promise<boolean> {
+  const { data } = await admin.auth.getUser(session.access_token);
+  return data.user !== null;
+}
+
+/** The link in the newest e-mail to the test user. */
+async function linkFromEmail(): Promise<string> {
+  let id = "";
+  await expect
+    .poll(
+      async () => {
+        const found = await fetch(
+          `${mailpitUrl}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
+        );
+        id = searchSchema.parse(await found.json()).messages[0]?.ID ?? "";
+        return id;
+      },
+      { timeout: 20_000 },
+    )
+    .not.toBe("");
+  const message = await fetch(`${mailpitUrl}/api/v1/message/${id}`);
+  const { HTML } = messageSchema.parse(await message.json());
+  const link = /href="([^"]*\/auth\/v1\/verify[^"]*)"/.exec(HTML)?.[1];
+  if (!link) throw new Error("The e-mail has no verification link");
+  return link.replaceAll("&amp;", "&");
+}
+
+test("A forgotten password is reset from the e-mail and other devices are signed out", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const otherDevice = await signedInSession();
+
+  await page.goto("/auth/forgot-password");
+  await expectHydrated(page.locator('form button[type="submit"]').first());
+  // The form refuses to submit without a captcha token.
+  await expect(page.locator('input[name="cf-turnstile-response"]')).toHaveValue(
+    /.+/,
+    { timeout: 15_000 },
+  );
+  await page.getByPlaceholder("mail@example.com").fill(email);
+  await page.getByRole("button", { name: "Send Reset Link" }).click();
+  await expect(page.getByText("Check your email")).toBeVisible();
+
+  await page.goto(await linkFromEmail());
+  await expect(page).toHaveURL(/\/auth\/reset-password$/);
+  await expectHydrated(page.locator('form button[type="submit"]').first());
+  await page.getByLabel("New Password").fill(NEW_PASSWORD);
+  await page.getByLabel("Confirm Password").fill(NEW_PASSWORD);
+  await page.getByRole("button", { name: "Reset Password" }).click();
+  await expect(page).toHaveURL(/\/(en|pl)\/?$/);
+
+  expect((await signIn(OLD_PASSWORD)).status).toBe(400);
+  expect((await signIn(NEW_PASSWORD)).status).toBe(200);
+  expect(await isAccepted(otherDevice)).toBe(false);
+});
+
+test("Revoking a session signs that device out at once", async ({
+  context,
+  page,
+}) => {
+  const thisDevice = await signedInSession();
+  const phone = await signedInSession(PHONE_USER_AGENT);
+  await context.addCookies(cookiesOf(thisDevice));
+
+  await page.goto("/en");
+  const menuButton = page.locator('button[aria-label="Menu"]');
+  await expectHydrated(menuButton);
+  await menuButton.click();
+  await page.getByRole("button", { name: "Active Sessions" }).click();
+  const dialog = page.getByRole("dialog", { name: "Active Sessions" });
+  await expect(
+    dialog.getByRole("button", { name: "Revoke Session" }),
+  ).toHaveCount(2);
+
+  await dialog
+    .locator("div.rounded-lg.border", { hasText: "Safari on iOS" })
+    .getByRole("button", { name: "Revoke Session" })
+    .click();
+  await expect(page.getByText("Session revoked successfully")).toBeVisible();
+
+  expect(await isAccepted(phone)).toBe(false);
+  expect(await isAccepted(thisDevice)).toBe(true);
+});

@@ -57,6 +57,7 @@ jobs:
       - uses: ./.github/actions/local-supabase # zizmor: ignore[self-repository]
         with:
           captcha: "true"
+          mail: "true"
       - name: Build application
         run: pnpm run build
       - name: Get Playwright version
