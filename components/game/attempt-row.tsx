@@ -112,7 +112,7 @@ function SharedNotes({
     <GameTooltip className={CLUE_TOOLTIP_CLASS} content={content}>
       <IconCell
         as="span"
-        className="font-hand text-sm leading-none sm:text-base"
+        className="font-hand text-lg leading-none"
         layout="text"
         variant={count === 0 ? "muted" : "warning"}
       >

@@ -104,7 +104,7 @@ export function HelpModal({ onClose, open }: Readonly<HelpModalProperties>) {
               <span className="text-muted-foreground">{t("feedbackYear")}</span>
             </div>
             <div className="flex items-center gap-3">
-              <span className="flex size-5 items-center justify-center font-hand text-base leading-none text-foreground">
+              <span className="flex size-5 items-center justify-center font-hand text-lg leading-none text-foreground">
                 {EXAMPLE_SHARED_NOTES}
               </span>
               <span className="text-muted-foreground">
