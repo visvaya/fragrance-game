@@ -43,6 +43,14 @@ Object.defineProperty(globalThis, "matchMedia", {
   writable: true,
 });
 
+// jsdom has no scrollTo and reports every call.
+// eslint-disable-next-line fp/no-mutating-methods -- Object.defineProperty required for browser API mocking
+Object.defineProperty(globalThis, "scrollTo", {
+  configurable: true,
+  value: vi.fn(),
+  writable: true,
+});
+
 // ==================== Global Mocks ====================
 
 // Mock Redis and Ratelimit

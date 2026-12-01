@@ -136,48 +136,14 @@ describe("Translation Keys Parity", () => {
   });
 
   it("should not contain placeholder text in production", () => {
-    const enFlat = flattenObject(enMessages);
-    const plFlat = flattenObject(plMessages);
+    const placeholder = /TODO|FIXME|\[[^\]]*\]|xxx/i;
+    const leftovers = [enMessages, plMessages].flatMap((messages) =>
+      Object.entries(flattenObject(messages)).filter(([, value]) =>
+        placeholder.test(String(value)),
+      ),
+    );
 
-    // Check for common placeholder patterns
-    const placeholderPatterns = [
-      /TODO/i,
-      /FIXME/i,
-      /\[[^\]]*\]/,
-      /\{[^}]*\}/,
-      /xxx/i,
-    ];
-
-    const enPlaceholders: string[] = [];
-    const plPlaceholders: string[] = [];
-
-    for (const key of Object.keys(enFlat)) {
-      const enValue = String(enFlat[key]);
-      const plValue = String(plFlat[key]);
-
-      for (const pattern of placeholderPatterns) {
-        if (pattern.test(enValue) && !enValue.includes("{{")) {
-          // Allow ICU message format
-          enPlaceholders.push(`${key}: ${enValue}`);
-        }
-
-        if (pattern.test(plValue) && !plValue.includes("{{")) {
-          plPlaceholders.push(`${key}: ${plValue}`);
-        }
-      }
-    }
-
-    if (enPlaceholders.length > 0) {
-      console.warn("Possible placeholders in English:", enPlaceholders);
-    }
-
-    if (plPlaceholders.length > 0) {
-      console.warn("Possible placeholders in Polish:", plPlaceholders);
-    }
-
-    // Placeholders are reported as a soft warning above, not a failure;
-    // assert only that the scan covered the translation keys.
-    expect(Object.keys(enFlat).length).toBeGreaterThan(0);
+    expect(leftovers).toEqual([]);
   });
 });
 

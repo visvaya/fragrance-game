@@ -29,7 +29,7 @@ const config = {
   // TypeScript 7 has no compiler API, which Stryker 10 calls to rewrite tsconfig project
   // references (stryker-js #6110). This project has no references, so a missing file skips it.
   tsconfigFile: "tsconfig.stryker-none.json",
-  vitest: { configFile: "vitest.config.ts", related: true },
+  vitest: { configFile: "vitest.config.mts", related: true },
 };
 
 export default config;
