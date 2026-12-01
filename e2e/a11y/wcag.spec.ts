@@ -48,6 +48,32 @@ test("game page should have no serious accessibility violations", async ({
   expect(results.violations).toEqual([]);
 });
 
+test("motion stops when the player asks for less of it", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/en");
+  await expect(page.locator("main")).toBeVisible();
+
+  // The confetti sets its timing inline, which the rule has to win against as well.
+  const timing = await page.evaluate(() => {
+    const particle = document.createElement("div");
+    particle.className =
+      "animate-confetti-fall transition-opacity duration-500";
+    particle.style.animationDelay = "2s";
+    particle.style.animationDuration = "3s";
+    document.body.append(particle);
+    const style = getComputedStyle(particle);
+    const seconds = [
+      style.animationDelay,
+      style.animationDuration,
+      style.transitionDuration,
+    ].map((value) => Number.parseFloat(value));
+    particle.remove();
+    return seconds;
+  });
+
+  for (const seconds of timing) expect(seconds).toBeLessThan(0.001);
+});
+
 test("login modal should be accessible", async ({ page }) => {
   // Use explicit locale to ensure consistent translations (Sign In, not Zaloguj się)
   await page.goto("/en");

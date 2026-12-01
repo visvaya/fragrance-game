@@ -2,10 +2,10 @@ import { isGenderMatch } from "@/lib/game/clue-reveal";
 
 /** Feedback of one guess compared with the answer. */
 export type AttemptFeedback = {
+  /** Whether the guess and the answer have exactly the same notes. */
+  allNotesMatch: boolean;
   brandMatch: boolean;
   genderMatch: boolean;
-  /** Jaccard similarity of the notes, 0-1. */
-  notesMatch: number;
   perfumerMatch: "full" | "partial" | "none";
   /** How many notes the guess and the answer have in common. */
   sharedNotes: number;
@@ -80,9 +80,6 @@ const noteSet = (notes: NotePyramid) =>
       .filter(Boolean),
   );
 
-const intersectionSize = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
-  [...a].filter((note) => b.has(note)).length;
-
 /** The lowercased, trimmed perfumer names without empty or missing entries. */
 const perfumerSet = (perfumers: (string | null | undefined)[]) =>
   new Set(
@@ -92,31 +89,26 @@ const perfumerSet = (perfumers: (string | null | undefined)[]) =>
   );
 
 /**
- * Jaccard similarity of the guessed and the answer notes, all pyramid levels together,
- * after {@link cleanNote}; 0 when both have no notes.
+ * Compares the notes of the guess and the answer, all pyramid levels together, after
+ * {@link cleanNote}. Two perfumes without notes do not match.
  */
-export function calculateNotesMatch(
+export function compareNotes(
   guessNotes: NotePyramid,
   answerNotes: NotePyramid,
-): number {
+): Pick<AttemptFeedback, "allNotesMatch" | "sharedNotes"> {
   const guessSet = noteSet(guessNotes);
   const answerSet = noteSet(answerNotes);
-
-  const union = new Set([...guessSet, ...answerSet]);
-
-  return union.size === 0
-    ? 0
-    : intersectionSize(guessSet, answerSet) / union.size;
+  const sharedNotes = [...guessSet].filter((note) =>
+    answerSet.has(note),
+  ).length;
+  return {
+    allNotesMatch:
+      sharedNotes > 0 &&
+      sharedNotes === guessSet.size &&
+      sharedNotes === answerSet.size,
+    sharedNotes,
+  };
 }
-
-/**
- * How many notes the guess and the answer have in common, all pyramid levels together, after
- * {@link cleanNote}.
- */
-export const countSharedNotes = (
-  guessNotes: NotePyramid,
-  answerNotes: NotePyramid,
-): number => intersectionSize(noteSet(guessNotes), noteSet(answerNotes));
 
 /**
  * Compares perfumer lists case-insensitively: "full" when both name the same perfumers,
@@ -186,18 +178,18 @@ export function calculateFeedback(
 ): AttemptFeedback {
   const yearDiff =
     (guessedPerfume.release_year ?? 0) - (answerPerfume.release_year ?? 0);
-  const guessNotes = notePyramidOf(guessedPerfume);
-  const answerNotes = notePyramidOf(answerPerfume);
 
   return {
+    ...compareNotes(
+      notePyramidOf(guessedPerfume),
+      notePyramidOf(answerPerfume),
+    ),
     brandMatch: guessedPerfume.brand_id === answerPerfume.brand_id,
     genderMatch: isGenderMatch(guessedPerfume.gender, answerPerfume.gender),
-    notesMatch: calculateNotesMatch(guessNotes, answerNotes),
     perfumerMatch: calculatePerfumerMatch(
       guessedPerfume.perfumers ?? null,
       answerPerfume.perfumers ?? null,
     ),
-    sharedNotes: countSharedNotes(guessNotes, answerNotes),
     yearDirection: getYearDirection(yearDiff),
     yearMatch: getYearMatch(yearDiff),
   };

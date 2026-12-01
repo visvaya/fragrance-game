@@ -48,9 +48,9 @@ const SERVER_CLUES: RevealedClues = {
 const WRONG_ATTEMPT: Attempt = {
   brand: "Test",
   feedback: {
+    allNotesMatch: false,
     brandMatch: false,
     genderMatch: false,
-    notesMatch: 0,
     perfumerMatch: "none",
     sharedNotes: 0,
     yearDirection: "higher",

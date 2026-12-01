@@ -21,10 +21,10 @@ const ANSWER: ClueAnswer = {
 };
 
 const MISS: ClueGuess = {
+  allNotesMatch: false,
   brandMatch: false,
   genderMatch: false,
   guessedPerfumers: [],
-  notesMatch: 0,
   perfumerMatch: "none",
   yearMatch: "wrong",
 };
@@ -80,9 +80,9 @@ describe("buildRevealedClues", () => {
   it("reveals matched clues regardless of level", () => {
     const hit: ClueGuess = {
       ...MISS,
+      allNotesMatch: true,
       brandMatch: true,
       genderMatch: true,
-      notesMatch: 1,
       perfumerMatch: "full",
       yearMatch: "correct",
     };
@@ -265,7 +265,7 @@ describe("buildRevealedClues", () => {
     });
 
     it("reveals all notes after a perfect notes match", () => {
-      expect(lin(2, [{ ...MISS, notesMatch: 1 }]).notes).toEqual({
+      expect(lin(2, [{ ...MISS, allNotesMatch: true }]).notes).toEqual({
         kind: "linear",
         notes: ["Iris", "Pétales de rose", "Musk"],
       });

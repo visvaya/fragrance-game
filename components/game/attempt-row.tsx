@@ -541,7 +541,7 @@ export function AttemptRow({
               return <MissingClue content={t("tooltips.notesMissing")} />;
             }
 
-            return attempt.feedback.notesMatch >= 1 ? (
+            return attempt.feedback.allNotesMatch ? (
               <ClueCheck
                 content={t("tooltips.notesCorrect")}
                 iconClassName="size-5"

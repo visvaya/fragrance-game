@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   calculateFeedback,
-  calculateNotesMatch,
   calculatePerfumerMatch,
   cleanNote,
-  countSharedNotes,
+  compareNotes,
   getYearDirection,
   getYearMatch,
   type PerfumeForFeedback,
@@ -63,47 +62,50 @@ describe("cleanNote", () => {
   });
 });
 
-describe("calculateNotesMatch", () => {
-  it("is the Jaccard similarity over all pyramid levels together", () => {
-    const guess = { base: ["Musk"], heart: ["Rose"], top: ["Bergamot"] };
-    const answer = { base: ["Rose"], heart: ["Iris"], top: ["Bergamot"] };
-    // shared: bergamot, rose; union: bergamot, rose, musk, iris
-    expect(calculateNotesMatch(guess, answer)).toBe(0.5);
-  });
-
-  it("compares the cleaned names", () => {
-    expect(
-      calculateNotesMatch(
-        { ...NO_NOTES, top: ["Jasmine Absolute"] },
-        { ...NO_NOTES, base: ["jasmine"] },
-      ),
-    ).toBe(1);
-  });
-
-  it("is 0 when neither perfume has notes", () => {
-    expect(calculateNotesMatch(NO_NOTES, NO_NOTES)).toBe(0);
-  });
-});
-
-describe("countSharedNotes", () => {
+describe("compareNotes", () => {
   it("counts the notes both perfumes have, on any pyramid level", () => {
     const guess = { base: ["Musk"], heart: ["Rose Otto"], top: ["Bergamot"] };
     const answer = { base: ["rose"], heart: ["Iris"], top: ["Bergamot"] };
-    expect(countSharedNotes(guess, answer)).toBe(2);
+    expect(compareNotes(guess, answer)).toEqual({
+      allNotesMatch: false,
+      sharedNotes: 2,
+    });
   });
 
   it("counts a note named on several levels once", () => {
-    const notes = { base: ["Rose"], heart: ["Rose"], top: ["Iris"] };
-    expect(countSharedNotes(notes, notes)).toBe(2);
+    expect(
+      compareNotes(
+        { base: ["Rose"], heart: ["Rose"], top: ["Iris"] },
+        { base: ["Iris"], heart: ["Rose"], top: [] },
+      ),
+    ).toEqual({ allNotesMatch: true, sharedNotes: 2 });
+  });
+
+  it.each([
+    ["the guess has one note more", ["Iris", "Musk"], ["Iris"]],
+    ["the answer has one note more", ["Iris"], ["Iris", "Musk"]],
+  ])("does not match all notes when %s", (_case, guessTop, answerTop) => {
+    expect(
+      compareNotes(
+        { ...NO_NOTES, top: guessTop },
+        { ...NO_NOTES, top: answerTop },
+      ),
+    ).toEqual({ allNotesMatch: false, sharedNotes: 1 });
   });
 
   it("does not count an empty note name as a shared note", () => {
     const blank = { ...NO_NOTES, top: ["", "Absolute"] };
-    expect(countSharedNotes(blank, blank)).toBe(0);
+    expect(compareNotes(blank, blank)).toEqual({
+      allNotesMatch: false,
+      sharedNotes: 0,
+    });
   });
 
-  it("is 0 when a perfume has no notes", () => {
-    expect(countSharedNotes(NO_NOTES, { ...NO_NOTES, top: ["Iris"] })).toBe(0);
+  it("does not match when neither perfume has notes", () => {
+    expect(compareNotes(NO_NOTES, NO_NOTES)).toEqual({
+      allNotesMatch: false,
+      sharedNotes: 0,
+    });
   });
 });
 
@@ -168,9 +170,9 @@ describe("calculateFeedback", () => {
       release_year: 2012,
     });
     expect(calculateFeedback(guess, answer)).toEqual({
+      allNotesMatch: false,
       brandMatch: false,
       genderMatch: false,
-      notesMatch: 0.5,
       perfumerMatch: "partial",
       sharedNotes: 2,
       yearDirection: "lower",
@@ -181,9 +183,9 @@ describe("calculateFeedback", () => {
   it("matches everything for the answer itself", () => {
     const answer = perfume();
     expect(calculateFeedback(answer, answer)).toEqual({
+      allNotesMatch: true,
       brandMatch: true,
       genderMatch: true,
-      notesMatch: 1,
       perfumerMatch: "full",
       sharedNotes: 3,
       yearDirection: "equal",

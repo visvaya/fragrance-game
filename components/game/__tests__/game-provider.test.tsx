@@ -196,9 +196,9 @@ describe("GameProvider", () => {
     const mockGuessResult = {
       answerName: "N°5",
       feedback: {
+        allNotesMatch: true,
         brandMatch: true,
         genderMatch: true,
-        notesMatch: 1,
         perfumerMatch: "full",
         sharedNotes: 0,
         yearDirection: "equal",
@@ -265,9 +265,9 @@ describe("GameProvider", () => {
   it("handles making an incorrect guess", async () => {
     const mockGuessResult = {
       feedback: {
+        allNotesMatch: false,
         brandMatch: false,
         genderMatch: false,
-        notesMatch: 0,
         perfumerMatch: "none",
         sharedNotes: 0,
         yearDirection: "higher",
@@ -321,9 +321,9 @@ describe("GameProvider – initialSession state restoration", () => {
   };
 
   const SERVER_FEEDBACK = {
+    allNotesMatch: false,
     brandMatch: false,
     genderMatch: true,
-    notesMatch: 0,
     perfumerMatch: "none",
     sharedNotes: 0,
     yearDirection: "higher",

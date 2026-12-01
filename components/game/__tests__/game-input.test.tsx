@@ -828,8 +828,8 @@ describe("GameInput", () => {
           {
             brand: "Dior",
             feedback: {
+              allNotesMatch: false,
               brandMatch: true,
-              notesMatch: 0,
               perfumerMatch: "none" as const,
               sharedNotes: 0,
               yearDirection: "equal" as const,
