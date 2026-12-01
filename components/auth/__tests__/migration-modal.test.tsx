@@ -209,6 +209,7 @@ describe("MigrationModal", () => {
     });
 
     it("reloads on Escape after a decline that throws", async () => {
+      vi.spyOn(console, "error").mockReturnValue(undefined);
       await openPendingModal();
       confirmSpy.mockReturnValue(true);
       mockDecline.mockRejectedValue(new Error("Too many requests"));

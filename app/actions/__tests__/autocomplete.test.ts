@@ -257,6 +257,7 @@ describe("autocomplete", () => {
       });
 
       it("fails instead of answering 'no results' when the database fails", async () => {
+        vi.spyOn(console, "error").mockReturnValue(undefined);
         const mockSupabaseClient = {
           auth: {
             getUser: vi.fn().mockResolvedValue({
@@ -694,6 +695,7 @@ describe("autocomplete", () => {
       });
 
       it("tracks database errors", async () => {
+        vi.spyOn(console, "error").mockReturnValue(undefined);
         const mockSupabaseClient = {
           auth: {
             getUser: vi.fn().mockResolvedValue({

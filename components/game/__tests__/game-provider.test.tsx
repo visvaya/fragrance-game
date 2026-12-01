@@ -485,6 +485,7 @@ describe("GameProvider – error handling", () => {
   });
 
   it("sets loading to false when initializeGame throws", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     vi.mocked(gameActions.initializeGame).mockRejectedValue(
       new Error("Network error"),
     );
@@ -501,6 +502,7 @@ describe("GameProvider – error handling", () => {
   });
 
   it("keeps the sign-in valid when the start-up fetch fails and fetches again on retry", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     vi.mocked(gameActions.initializeGame)
       .mockRejectedValueOnce(new Error("Network error"))
       .mockResolvedValueOnce({

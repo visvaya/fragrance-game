@@ -251,6 +251,7 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
   });
 
   it("reports the check only for the first token", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     signInAnonymously.mockResolvedValueOnce({
       error: { message: "captcha protection: request disallowed" },
     });
@@ -345,6 +346,7 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
   });
 
   it("asks again with the dialog visible when the sign-in is rejected", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     signInAnonymously.mockResolvedValueOnce({
       error: { message: "captcha protection: request disallowed" },
     });
@@ -372,6 +374,7 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
   });
 
   it("stops after two rejected sign-ins and offers a reload", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     signInAnonymously.mockResolvedValue({
       error: { message: "captcha protection: request disallowed" },
     });
@@ -395,6 +398,7 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
   });
 
   it("says the server is unreachable, not that the check failed, when sign-in is down", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     signInAnonymously.mockResolvedValue({
       error: { message: "name resolution failed", status: 503 },
     });
