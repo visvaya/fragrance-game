@@ -526,7 +526,7 @@
     },
     // Project-wide TypeScript and React rules.
     {
-      "files": ["**/*.{ts,tsx}"],
+      "files": ["**/*.{ts,tsx,mts}"],
       "rules": {
         "react/display-name": "off",
         "react/self-closing-comp": "error",

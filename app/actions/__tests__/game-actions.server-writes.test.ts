@@ -5,7 +5,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { trackEvent } from "@/lib/analytics-server";
+import { checkRateLimit } from "@/lib/redis";
 import { createClient } from "@/lib/supabase/server";
 
 import {
@@ -130,10 +130,11 @@ describe("game state writes go through the service role", () => {
     ["guess", async () => submitGuess(SESSION_ID, ANSWER_ID, NONCE)],
     ["skip", async () => skipAttempt(SESSION_ID, NONCE)],
   ])(
-    "dates the whole %s by its arrival, however long the writes take",
+    "dates the whole %s by its arrival, however long the rest takes",
     async (_kind, move) => {
       const writes = useClients({ session: makeSession(5) });
-      vi.mocked(trackEvent).mockImplementationOnce(async () => {
+      // The first wait of a move: everything after it would read a later clock.
+      vi.mocked(checkRateLimit).mockImplementationOnce(async () => {
         await Promise.resolve();
         vi.setSystemTime(NOW.getTime() + 60_000);
       });
