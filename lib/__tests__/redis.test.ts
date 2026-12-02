@@ -33,7 +33,7 @@ vi.mock("@upstash/ratelimit", () => {
 });
 
 // Import after mocks are set up
-import { checkRateLimit, limiters } from "../redis";
+import { checkRateLimit, limits } from "../redis";
 
 describe("redis rate limiting", () => {
   beforeEach(() => {
@@ -43,17 +43,17 @@ describe("redis rate limiting", () => {
 
   describe("limiters configuration", () => {
     it("defines rate limiters for all critical actions", () => {
-      expect(limiters).toHaveProperty("autocomplete");
-      expect(limiters).toHaveProperty("getDailyChallenge");
-      expect(limiters).toHaveProperty("startGame");
-      expect(limiters).toHaveProperty("submitGuess");
+      expect(limits).toHaveProperty("autocomplete");
+      expect(limits).toHaveProperty("getDailyChallenge");
+      expect(limits).toHaveProperty("startGame");
+      expect(limits).toHaveProperty("submitGuess");
     });
 
     it("each limiter has a limit method", () => {
-      expect(typeof limiters.autocomplete.limit).toBe("function");
-      expect(typeof limiters.getDailyChallenge.limit).toBe("function");
-      expect(typeof limiters.startGame.limit).toBe("function");
-      expect(typeof limiters.submitGuess.limit).toBe("function");
+      expect(typeof limits.autocomplete.limiter.limit).toBe("function");
+      expect(typeof limits.getDailyChallenge.limiter.limit).toBe("function");
+      expect(typeof limits.startGame.limiter.limit).toBe("function");
+      expect(typeof limits.submitGuess.limiter.limit).toBe("function");
     });
   });
 
@@ -61,7 +61,7 @@ describe("redis rate limiting", () => {
     describe("success cases", () => {
       it("allows requests when under rate limit", async () => {
         // Mock limiter to return success
-        const mockLimiter = limiters.autocomplete;
+        const mockLimiter = limits.autocomplete.limiter;
         vi.mocked(mockLimiter.limit).mockResolvedValueOnce({
           limit: 60,
           pending: Promise.resolve(),
@@ -87,7 +87,7 @@ describe("redis rate limiting", () => {
         ] as const;
 
         for (const action of actions) {
-          const mockLimiter = limiters[action];
+          const mockLimiter = limits[action].limiter;
           vi.mocked(mockLimiter.limit).mockResolvedValueOnce({
             limit: 10,
             pending: Promise.resolve(),
@@ -103,7 +103,7 @@ describe("redis rate limiting", () => {
       });
 
       it("allows requests for different users independently", async () => {
-        const mockLimiter = limiters.submitGuess;
+        const mockLimiter = limits.submitGuess.limiter;
 
         vi.mocked(mockLimiter.limit).mockResolvedValueOnce({
           limit: 10,
@@ -136,7 +136,7 @@ describe("redis rate limiting", () => {
 
     describe("rate limit exceeded", () => {
       it("throws error when rate limit exceeded", async () => {
-        const mockLimiter = limiters.submitGuess;
+        const mockLimiter = limits.submitGuess.limiter;
         vi.mocked(mockLimiter.limit).mockResolvedValueOnce({
           limit: 10,
           pending: Promise.resolve(),
@@ -161,7 +161,7 @@ describe("redis rate limiting", () => {
         ] as const;
 
         for (const action of actions) {
-          const mockLimiter = limiters[action];
+          const mockLimiter = limits[action].limiter;
           vi.mocked(mockLimiter.limit).mockResolvedValueOnce({
             limit: 10,
             pending: Promise.resolve(),
@@ -177,7 +177,7 @@ describe("redis rate limiting", () => {
       });
 
       it("blocks rapid successive requests after limit reached", async () => {
-        const mockLimiter = limiters.submitGuess;
+        const mockLimiter = limits.submitGuess.limiter;
 
         // First request succeeds
         vi.mocked(mockLimiter.limit).mockResolvedValueOnce({
@@ -209,7 +209,7 @@ describe("redis rate limiting", () => {
 
     describe("edge cases", () => {
       it("handles empty user ID", async () => {
-        const mockLimiter = limiters.submitGuess;
+        const mockLimiter = limits.submitGuess.limiter;
         vi.mocked(mockLimiter.limit).mockResolvedValueOnce({
           limit: 10,
           pending: Promise.resolve(),
@@ -225,7 +225,7 @@ describe("redis rate limiting", () => {
 
       it("handles special characters in user ID", async () => {
         const specialUserId = "user@example.com:123!";
-        const mockLimiter = limiters.autocomplete;
+        const mockLimiter = limits.autocomplete.limiter;
 
         vi.mocked(mockLimiter.limit).mockResolvedValueOnce({
           limit: 60,
@@ -256,7 +256,7 @@ describe("redis rate limiting", () => {
         ] as const;
 
         for (const action of validActions) {
-          const mockLimiter = limiters[action];
+          const mockLimiter = limits[action].limiter;
           vi.mocked(mockLimiter.limit).mockResolvedValueOnce({
             limit: 10,
             pending: Promise.resolve(),
@@ -276,7 +276,7 @@ describe("redis rate limiting", () => {
   describe("integration scenarios", () => {
     it("simulates brute force attack prevention on submitGuess", async () => {
       const userId = "attacker-123";
-      const mockLimiter = limiters.submitGuess;
+      const mockLimiter = limits.submitGuess.limiter;
 
       // Simulate 9 rapid requests (limit is 10/minute)
       for (let i = 0; i < 9; i++) {
@@ -308,7 +308,7 @@ describe("redis rate limiting", () => {
 
     it("allows legitimate user behavior (spaced requests)", async () => {
       const userId = "legitimate-user";
-      const mockLimiter = limiters.autocomplete;
+      const mockLimiter = limits.autocomplete.limiter;
 
       // Simulate 3 spaced requests (well under 60/minute limit)
       for (let i = 0; i < 3; i++) {
@@ -329,7 +329,7 @@ describe("redis rate limiting", () => {
     });
 
     it("treats anonymous and authenticated users independently", async () => {
-      const mockLimiter = limiters.startGame;
+      const mockLimiter = limits.startGame.limiter;
 
       // Anonymous user (IP-based)
       vi.mocked(mockLimiter.limit).mockResolvedValueOnce({
