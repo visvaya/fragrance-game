@@ -31,19 +31,24 @@ SELECT ok(
   'client roles cannot call search_words'
 );
 
+-- The seed and production both hold Blood Orange & Basil (03_search_function).
 SELECT set_eq(
-  $$SELECT id FROM public.search_perfumes_unaccent_v2('dior dior sauvage sauvage', 10000)$$,
-  $$SELECT id FROM public.search_perfumes_unaccent_v2('dior sauvage', 10000)$$,
+  $$SELECT id FROM public.search_perfumes_unaccent_v2('blood orange basil blood basil', 10000)$$,
+  $$SELECT id FROM public.search_perfumes_unaccent_v2('blood orange basil', 10000)$$,
   'repeating a word does not change the results'
 );
 
+-- The timeout applies from the next top-level statement on, so it is set before the assertion
+-- and cleared after it.
+SET LOCAL statement_timeout = '3s';
 SELECT lives_ok(
   format(
-    $$SET LOCAL statement_timeout = '3s'; SELECT count(*) FROM public.search_perfumes_unaccent_v2(%L, 30)$$,
+    $$SELECT count(*) FROM public.search_perfumes_unaccent_v2(%L, 30)$$,
     btrim(repeat('a ', 50))
   ),
   'a long query of repeated words finishes within three seconds'
 );
+SET LOCAL statement_timeout = 0;
 
 SELECT * FROM finish();
 ROLLBACK;

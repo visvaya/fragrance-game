@@ -3,8 +3,8 @@
 -- The multi-word branch tests every word of the query against every catalogue row it scans, so its
 -- cost grows with the number of words. Repeated words add nothing to the match, so they are
 -- checked once; past eight distinct words the longest eight are kept, as they narrow the match
--- the most. Results of a query with at most eight distinct words do not
--- change. is_multiword is still counted before deduplication, so "a a" stays a multi-word query.
+-- the most. Results of a query with at most eight distinct words do not change. is_multiword is
+-- still counted before deduplication, so "a a" stays a multi-word query.
 --
 -- The search signature is unchanged, so CREATE OR REPLACE keeps its grants. Only the word list
 -- differs from 20261201100000_search_short_names.
