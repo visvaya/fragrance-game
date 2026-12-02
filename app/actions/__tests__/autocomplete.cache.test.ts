@@ -96,6 +96,35 @@ describe("searchPerfumes – cache-hit path", () => {
     mockGetCached.mockResolvedValue(null);
   });
 
+  it("limits searches per address before reading the cache", async () => {
+    const { headers } =
+      await vi.importMock<typeof import("next/headers")>("next/headers");
+    const fromAddress = (address: string) => {
+      vi.mocked(headers).mockResolvedValue(
+        new Map([["x-forwarded-for", address]]) as never,
+      );
+    };
+    mockGetCached.mockResolvedValue(CACHED_SAUVAGE);
+    fromAddress("203.0.113.20");
+    const searchInTurn = async (times: number): Promise<void> => {
+      if (times === 0) return;
+      await searchPerfumes("Sauvage", "session-123", 1);
+      await searchInTurn(times - 1);
+    };
+
+    await searchInTurn(120);
+
+    await expect(searchPerfumes("Sauvage", "session-123", 1)).rejects.toThrow(
+      "Rate limit exceeded",
+    );
+    expect(mockGetCached).toHaveBeenCalledTimes(120);
+    fromAddress("198.51.100.20");
+    await expect(
+      searchPerfumes("Sauvage", "session-123", 1),
+    ).resolves.toBeDefined();
+    vi.mocked(headers).mockResolvedValue(new Map() as never);
+  });
+
   it("returns re-masked results from cache without hitting DB", async () => {
     mockGetCached.mockResolvedValueOnce(CACHED_SAUVAGE);
 

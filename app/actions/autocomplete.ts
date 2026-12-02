@@ -7,6 +7,8 @@ import {
 } from "@/lib/cache/autocomplete-cache";
 import { getClientIp } from "@/lib/client-ip";
 import { MAX_GUESSES } from "@/lib/constants";
+import { createMemoryLimiter } from "@/lib/memory-rate-limit";
+import { RATE_LIMIT_MESSAGE_PREFIX } from "@/lib/rate-limit-error";
 import { checkRateLimit } from "@/lib/redis";
 import {
   type FragranceRow,
@@ -21,6 +23,15 @@ import { getRequestUser } from "@/lib/supabase/request-user";
 import { autocompleteSchema } from "@/lib/validations/game.schema";
 
 import type { SearchResult } from "@/lib/types/game";
+
+/**
+ * Searches per address and minute that this server instance answers at all, cached or not. A
+ * player sends at most about 17 a minute (PostHog, 30 days to 2026-12-03), so several players
+ * behind one address stay well below it; it keeps cache hits from spending the Redis quota.
+ */
+const SEARCHES_PER_ADDRESS = { requests: 120, windowMs: 60_000 };
+
+const isSearchAllowed = createMemoryLimiter(() => Date.now());
 
 const NOTHING_FOUND: SearchResult = {
   hiddenCount: 0,
@@ -66,7 +77,14 @@ export async function searchPerfumes(
   const isLastAttempt = currentAttempt === MAX_GUESSES;
   const dbLimit = isLastAttempt ? 50 : 30;
 
-  // 3. Redis Cache – checked BEFORE auth (saves ~50-100ms on cache hit)
+  // 3. Per-address limit in memory, before the cache read spends a Redis command.
+  if (!isSearchAllowed("search", await getClientIp(), SEARCHES_PER_ADDRESS)) {
+    throw new Error(
+      `${RATE_LIMIT_MESSAGE_PREFIX} for search. Please try again later.`,
+    );
+  }
+
+  // 4. Redis Cache – checked BEFORE auth (saves ~50-100ms on cache hit)
   const nq = searchKey(validatedQuery);
   const search = { isLastAttempt, limit: dbLimit };
   const cached = await getCachedAutocomplete(validatedQuery, dbLimit);
@@ -97,12 +115,12 @@ export async function searchPerfumes(
     return found;
   }
 
-  // 4. Cache miss – auth + rate limit
+  // 5. Cache miss – auth + rate limit
   const { user } = await getRequestUser();
 
   await applyRateLimit(user);
 
-  // 5. Database Query
+  // 6. Database Query
   const startTime = performance.now();
 
   // The service role runs the search, so client roles need no EXECUTE on it and a direct REST
@@ -136,7 +154,7 @@ export async function searchPerfumes(
 
   if (!perfumes) return NOTHING_FOUND;
 
-  // 6. Transform and rank; the cache keeps the whole ranked list, re-masked per attempt on a hit.
+  // 7. Transform and rank; the cache keeps the whole ranked list, re-masked per attempt on a hit.
   const ranked = rankSuggestions(toSuggestions(perfumes, attemptsCount), nq);
   if (ranked.length > 0)
     void setCachedAutocomplete(validatedQuery, dbLimit, ranked);
