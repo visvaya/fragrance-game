@@ -912,6 +912,10 @@ export type Database = {
           rows_refreshed: number;
         }[];
       };
+      reject_client_data_api: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
       search_perfumes_unaccent_v2: {
         Args: { limit_count?: number; search_query: string };
         Returns: {

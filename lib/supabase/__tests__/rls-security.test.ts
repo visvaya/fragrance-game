@@ -38,10 +38,12 @@ skipIfNoEnvironment("RLS Security - perfumes_public VIEW", () => {
     adminClient = createAdminClient(); // Service role client
   });
 
+  // The views leave out the hidden columns: asked with the service role, which sees the views
+  // as defined (client roles are rejected before any column is looked up).
   describe("perfumes_public VIEW - Column-Level Security", () => {
     it("CRITICAL: perfumes_public does NOT expose top_notes", async () => {
       // ATTACK: Try to read top_notes from public VIEW
-      const { data, error } = await anonClient
+      const { data, error } = await adminClient
         .from("perfumes_public")
         .select("top_notes")
         .limit(1);
@@ -53,7 +55,7 @@ skipIfNoEnvironment("RLS Security - perfumes_public VIEW", () => {
     });
 
     it("CRITICAL: perfumes_public does NOT expose middle_notes", async () => {
-      const { data, error } = await anonClient
+      const { data, error } = await adminClient
         .from("perfumes_public")
         .select("middle_notes")
         .limit(1);
@@ -64,7 +66,7 @@ skipIfNoEnvironment("RLS Security - perfumes_public VIEW", () => {
     });
 
     it("CRITICAL: perfumes_public does NOT expose base_notes", async () => {
-      const { data, error } = await anonClient
+      const { data, error } = await adminClient
         .from("perfumes_public")
         .select("base_notes")
         .limit(1);
@@ -76,7 +78,7 @@ skipIfNoEnvironment("RLS Security - perfumes_public VIEW", () => {
 
     it("CRITICAL: perfumes_public does NOT expose xsolve_score", async () => {
       // xsolve_score is proprietary difficulty algorithm
-      const { data, error } = await anonClient
+      const { data, error } = await adminClient
         .from("perfumes_public")
         .select("xsolve_score")
         .limit(1);
@@ -182,15 +184,17 @@ skipIfNoEnvironment("RLS Security - perfumes_public VIEW", () => {
 
 skipIfNoEnvironment("RLS Security - daily_challenges_public VIEW", () => {
   let anonClient: Awaited<ReturnType<typeof createClient>>;
+  let adminClient: ReturnType<typeof createAdminClient>;
 
   beforeAll(async () => {
     anonClient = await createClient();
+    adminClient = createAdminClient();
   });
 
   describe("daily_challenges_public VIEW - perfume_id Protection", () => {
     it("CRITICAL: daily_challenges_public does NOT expose perfume_id", async () => {
       // ATTACK: Try to read perfume_id from public VIEW
-      const { data, error } = await anonClient
+      const { data, error } = await adminClient
         .from("daily_challenges_public")
         .select("perfume_id")
         .limit(1);

@@ -45,7 +45,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run RLS security tests (read-only, safe on production DB)
-        run: pnpm vitest run lib/supabase/__tests__/rls-security.test.ts
+        run: pnpm vitest run lib/supabase/__tests__/rls-security.test.ts lib/supabase/__tests__/client-data-api.test.ts
       - name: Check that production requires a captcha for sign-ups
         # A sign-up without a Turnstile token must be refused; one that is accepted is deleted at once.
         if: ${{ !cancelled() }}
