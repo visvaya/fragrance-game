@@ -30,6 +30,27 @@ vi.mock("@/lib/supabase/server", () => ({
 const MOCK_IP = "127.0.0.1";
 const VALID_UUID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
 
+/** The player's client only authenticates; the sessions table is read with the service role. */
+function signIn(userId: string) {
+  vi.mocked(createClient).mockResolvedValue({
+    auth: {
+      getUser: vi.fn().mockResolvedValue({ data: { user: { id: userId } } }),
+    },
+  } as never);
+}
+
+/** `from` of an admin double whose ownership read finds a session with a token hash. */
+function ownedSessionRead() {
+  return vi.fn().mockReturnValue({
+    eq: vi.fn().mockReturnThis(),
+    select: vi.fn().mockReturnThis(),
+    single: vi.fn().mockResolvedValue({
+      data: { session_token_hash: "hash-xyz" },
+      error: null,
+    }),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // getSessions
 // ---------------------------------------------------------------------------
@@ -40,20 +61,15 @@ describe("getSessions", () => {
   });
 
   it("counts each call against the signed-in user", async () => {
-    const from = vi.fn().mockReturnValue({
-      eq: vi.fn().mockReturnThis(),
-      is: vi.fn().mockReturnThis(),
-      limit: vi.fn().mockResolvedValue({ data: [] }),
-      order: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-    });
-    vi.mocked(createClient).mockResolvedValue({
-      auth: {
-        getUser: vi
-          .fn()
-          .mockResolvedValue({ data: { user: { id: "user-123" } } }),
-      },
-      from,
+    signIn("user-123");
+    vi.mocked(createAdminClient).mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnThis(),
+        is: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue({ data: [] }),
+        order: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
+      }),
     } as never);
 
     await getSessions();
@@ -63,14 +79,8 @@ describe("getSessions", () => {
 
   it("rejects without a lookup once the limit is exceeded", async () => {
     const from = vi.fn();
-    vi.mocked(createClient).mockResolvedValue({
-      auth: {
-        getUser: vi
-          .fn()
-          .mockResolvedValue({ data: { user: { id: "user-123" } } }),
-      },
-      from,
-    } as never);
+    signIn("user-123");
+    vi.mocked(createAdminClient).mockReturnValue({ from } as never);
     vi.mocked(checkRateLimit).mockRejectedValueOnce(
       new Error("Rate limit exceeded"),
     );
@@ -104,14 +114,11 @@ describe("getSessions", () => {
       },
     ];
     const limit = vi.fn().mockResolvedValue({ data: mockSessions });
-    vi.mocked(createClient).mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: "user-123" } },
-        }),
-      },
+    const eq = vi.fn().mockReturnThis();
+    signIn("user-123");
+    vi.mocked(createAdminClient).mockReturnValue({
       from: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnThis(),
+        eq,
         is: vi.fn().mockReturnThis(),
         limit,
         order: vi.fn().mockReturnThis(),
@@ -122,16 +129,13 @@ describe("getSessions", () => {
     const result = await getSessions();
 
     expect(result).toEqual(mockSessions);
+    expect(eq).toHaveBeenCalledWith("user_id", "user-123");
     expect(limit).toHaveBeenCalledWith(MAX_LISTED_SESSIONS);
   });
 
   it("returns empty array when DB returns null", async () => {
-    vi.mocked(createClient).mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: "user-123" } },
-        }),
-      },
+    signIn("user-123");
+    vi.mocked(createAdminClient).mockReturnValue({
       from: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnThis(),
         is: vi.fn().mockReturnThis(),
@@ -174,12 +178,8 @@ describe("revokeSession", () => {
   });
 
   it("returns session-not-found error and calls Sentry when fetch fails", async () => {
-    vi.mocked(createClient).mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: "user-123" } },
-        }),
-      },
+    signIn("user-123");
+    vi.mocked(createAdminClient).mockReturnValue({
       from: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnThis(),
         select: vi.fn().mockReturnThis(),
@@ -189,7 +189,6 @@ describe("revokeSession", () => {
         }),
       }),
     } as never);
-    vi.mocked(createAdminClient).mockReturnValue({} as never);
 
     const result = await revokeSession(VALID_UUID);
 
@@ -199,22 +198,8 @@ describe("revokeSession", () => {
 
   it("returns the RPC error and leaves the session row untouched when RPC fails", async () => {
     // Marking the row revoked would hide a session that is still valid.
-    vi.mocked(createClient).mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: "user-123" } },
-        }),
-      },
-      from: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnThis(),
-        select: vi.fn().mockReturnThis(),
-        single: vi.fn().mockResolvedValue({
-          data: { session_token_hash: "hash-xyz" },
-          error: null,
-        }),
-      }),
-    } as never);
-    const adminFrom = vi.fn();
+    signIn("user-123");
+    const adminFrom = ownedSessionRead();
     vi.mocked(createAdminClient).mockReturnValue({
       from: adminFrom,
       rpc: vi.fn().mockResolvedValue({ error: { message: "RPC failed" } }),
@@ -224,26 +209,14 @@ describe("revokeSession", () => {
 
     expect(result).toEqual({ error: "RPC failed", success: false });
     expect(Sentry.captureException).toHaveBeenCalled();
-    expect(adminFrom).not.toHaveBeenCalled();
+    // Only the ownership read touched the table.
+    expect(adminFrom).toHaveBeenCalledTimes(1);
   });
 
   it("returns success and revalidates path when session revoked successfully", async () => {
-    vi.mocked(createClient).mockResolvedValue({
-      auth: {
-        getUser: vi.fn().mockResolvedValue({
-          data: { user: { id: "user-123" } },
-        }),
-      },
-      from: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnThis(),
-        select: vi.fn().mockReturnThis(),
-        single: vi.fn().mockResolvedValue({
-          data: { session_token_hash: "hash-xyz" },
-          error: null,
-        }),
-      }),
-    } as never);
+    signIn("user-123");
     vi.mocked(createAdminClient).mockReturnValue({
+      from: ownedSessionRead(),
       rpc: vi.fn().mockResolvedValue({ error: null }),
     } as never);
 

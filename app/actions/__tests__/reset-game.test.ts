@@ -60,8 +60,8 @@ function makeDeleteChain(): DeleteChain {
   return chain;
 }
 
-/** User client: authenticated user whose own session row points at CHALLENGE_ID. */
-function mockUserClient(userFrom: ReturnType<typeof vi.fn>): void {
+/** User client: only authenticates; the data API is read with the service role. */
+function mockUserClient(): void {
   vi.mocked(createClient).mockResolvedValue({
     auth: {
       getUser: vi.fn().mockResolvedValue({
@@ -69,7 +69,6 @@ function mockUserClient(userFrom: ReturnType<typeof vi.fn>): void {
         error: null,
       }),
     },
-    from: userFrom,
   } as never);
 }
 
@@ -89,18 +88,16 @@ describe("resetGame", () => {
   });
 
   it("deletes the caller's rows with the service role", async () => {
-    const sessionLookup = {
-      eq: vi.fn().mockReturnThis(),
+    mockUserClient();
+
+    const results = makeDeleteChain();
+    // The sessions table is first read for the challenge of the caller's row, then deleted from.
+    const sessions = Object.assign(makeDeleteChain(), {
       select: vi.fn().mockReturnThis(),
       single: vi
         .fn()
         .mockResolvedValue({ data: { challenge_id: CHALLENGE_ID } }),
-    };
-    const userFrom = vi.fn().mockReturnValue(sessionLookup);
-    mockUserClient(userFrom);
-
-    const results = makeDeleteChain();
-    const sessions = makeDeleteChain();
+    });
     const adminFrom = vi
       .fn()
       .mockImplementation((table: string) =>
@@ -118,6 +115,6 @@ describe("resetGame", () => {
       expect(chain.eq).toHaveBeenCalledWith("player_id", USER_ID);
       expect(chain.eq).toHaveBeenCalledWith("challenge_id", CHALLENGE_ID);
     }
-    expect(userFrom).not.toHaveBeenCalledWith("game_results");
+    expect(sessions.eq).toHaveBeenCalledWith("id", SESSION_ID);
   });
 });

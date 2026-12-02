@@ -31,80 +31,20 @@ import { createMockChallenge, createMockPerfume } from "../../../vitest.setup";
 import { initializeGame, startGame, submitGuess } from "../game-actions";
 import { createPublicViewChain, withPublicView } from "./helpers/public-view";
 
-// Helper to create comprehensive Supabase mock that handles all table operations
-function createComprehensiveSupabaseMock(config: {
-  dailyChallenges?: Record<string, unknown>;
-  gameResults?: { shouldFail?: boolean };
-  gameSessions?: Record<string, unknown>;
-  perfumeAssets?: Record<string, unknown>[];
-  perfumes?: Record<string, unknown>[];
-  user?: { id: string } | null;
-}) {
+/**
+ * The player's client only authenticates: every data read goes through the service role
+ * (scoped by owner), so a call to `from` is a regression and throws.
+ */
+function authOnlyClient(userId: string) {
   return {
     auth: {
       getUser: vi.fn().mockResolvedValue({
-        data: { user: config.user ?? { id: "test-user" } },
-        error: config.user === null ? { message: "Not authenticated" } : null,
+        data: { user: { id: userId } },
+        error: null,
       }),
     },
-    from: vi.fn((table: string) => {
-      const chain: Record<string, unknown> = {
-        eq: vi.fn().mockReturnThis(),
-        in: vi.fn().mockReturnThis(),
-        limit: vi.fn().mockReturnThis(),
-        order: vi.fn().mockReturnThis(),
-        select: vi.fn().mockReturnThis(),
-        update: vi.fn().mockReturnThis(),
-      };
-
-      switch (table) {
-        case "game_sessions": {
-          chain["maybeSingle"] = vi.fn().mockResolvedValue({
-            data: config.gameSessions ?? null,
-            error: null,
-          });
-          chain["single"] = vi.fn().mockResolvedValue({
-            data: config.gameSessions ?? null,
-            error: config.gameSessions ? null : { message: "Not found" },
-          });
-          chain["insert"] = vi.fn().mockReturnThis();
-
-          break;
-        }
-        case "daily_challenges_public": {
-          chain["single"] = vi.fn().mockResolvedValue({
-            data: config.dailyChallenges ?? null,
-            error: null,
-          });
-
-          break;
-        }
-        case "perfume_assets": {
-          chain["maybeSingle"] = vi.fn().mockResolvedValue({
-            data: config.perfumeAssets?.[0] ?? null,
-            error: null,
-          });
-          chain["single"] = vi.fn().mockResolvedValue({
-            data: config.perfumeAssets?.[0] ?? null,
-            error: config.perfumeAssets?.[0] ? null : { message: "Not found" },
-          });
-
-          break;
-        }
-        case "game_results": {
-          chain["insert"] = vi.fn().mockResolvedValue({
-            data: config.gameResults?.shouldFail ? null : { id: "result-123" },
-            error: config.gameResults?.shouldFail
-              ? { message: "Insert failed" }
-              : null,
-          });
-
-          break;
-        }
-        // No default
-      }
-
-      return chain;
+    from: vi.fn(() => {
+      throw new Error("the player's client must not read the data API");
     }),
   };
 }
@@ -180,34 +120,52 @@ function createAdminClientMock(config: {
 }
 
 /**
- * Routes the game state writes (game_sessions and game_results) of an admin client
- * mock to dedicated chains: server actions write game state only with the service
- * role. The session chain resolves `.single()` to `session`.
+ * Routes the game_sessions and game_results queries of an admin client mock to dedicated
+ * chains: server actions read and write game state only with the service role. A
+ * session chain resolves `.single()` to `reads.read` (default: `session`) until it is
+ * written to, then to `session`; `.maybeSingle()` (the lookup by player and challenge)
+ * resolves to `reads.lookup` (default: no row).
  */
 function withGameWrites<T extends { from: (table: string) => unknown }>(
   admin: T,
   session: { data: unknown; error: unknown },
+  reads: {
+    lookup?: { data: unknown; error: unknown };
+    read?: { data: unknown; error: unknown };
+  } = {},
 ) {
-  const sessionChain = {
-    eq: vi.fn().mockReturnThis(),
-    insert: vi.fn().mockReturnThis(),
-    limit: vi.fn().mockReturnThis(),
-    select: vi.fn().mockReturnThis(),
-    single: vi.fn().mockResolvedValue(session),
-    update: vi.fn().mockReturnThis(),
-  };
   const resultChain = {
     insert: vi.fn().mockResolvedValue({ data: null, error: null }),
+  };
+  const makeSessionChain = () => {
+    let written = false;
+    const markWritten = () => {
+      written = true;
+      return chain;
+    };
+    const chain: Record<string, ReturnType<typeof vi.fn>> = {
+      eq: vi.fn().mockReturnThis(),
+      insert: vi.fn(markWritten),
+      limit: vi.fn().mockReturnThis(),
+      maybeSingle: vi
+        .fn()
+        .mockResolvedValue(reads.lookup ?? { data: null, error: null }),
+      select: vi.fn().mockReturnThis(),
+      single: vi.fn(async () =>
+        written ? session : await Promise.resolve(reads.read ?? session),
+      ),
+      update: vi.fn(markWritten),
+    };
+    return chain;
   };
   return {
     ...admin,
     from: vi.fn((table: string) => {
-      if (table === "game_sessions") return sessionChain;
+      if (table === "game_sessions") return makeSessionChain();
       if (table === "game_results") return resultChain;
       return admin.from(table);
     }),
     resultChain,
-    sessionChain,
   };
 }
 
@@ -245,52 +203,6 @@ describe("game-actions", () => {
         async (_label, perfumeAssets, imageUrl) => {
           const mockNonce = "test-nonce-123";
 
-          const mockSupabaseClient = {
-            auth: {
-              getUser: vi.fn().mockResolvedValue({
-                data: { user: { id: mockUserId } },
-                error: null,
-              }),
-            },
-            from: vi.fn((table: string) => {
-              if (table === "game_sessions") {
-                return {
-                  eq: vi.fn().mockReturnThis(),
-                  insert: vi.fn().mockReturnThis(),
-                  limit: vi.fn().mockReturnThis(),
-                  maybeSingle: vi.fn().mockResolvedValue({ data: null }),
-                  order: vi.fn().mockReturnThis(),
-                  select: vi.fn().mockReturnThis(),
-                  single: vi.fn().mockResolvedValue({
-                    data: {
-                      attempts_count: 0,
-                      challenge_id: mockChallengeId,
-                      id: "123e4567-e89b-12d3-a456-426614174000",
-                      last_nonce: mockNonce,
-                      player_id: mockUserId,
-                      start_time: new Date().toISOString(),
-                      status: "active",
-                    },
-                    error: null,
-                  }),
-                };
-              } else if (table === "daily_challenges_public") {
-                return {
-                  eq: vi.fn().mockReturnThis(),
-                  select: vi.fn().mockReturnThis(),
-                  single: vi.fn().mockResolvedValue({
-                    data: {
-                      grace_deadline_at_utc: "2026-02-13T00:00:00Z",
-                      mode: "daily",
-                    },
-                    error: null,
-                  }),
-                };
-              }
-              return {};
-            }),
-          };
-
           // Mock admin client for getImageUrlForStep
           const mockAdminClient = createAdminClientMock({
             dailyChallenges: {
@@ -302,7 +214,7 @@ describe("game-actions", () => {
           });
 
           vi.mocked(createClient).mockResolvedValue(
-            mockSupabaseClient as never,
+            authOnlyClient(mockUserId) as never,
           );
 
           vi.mocked(createAdminClient).mockReturnValue(
@@ -320,6 +232,7 @@ describe("game-actions", () => {
                   attempts_count: 0,
                   id: "123e4567-e89b-12d3-a456-426614174000",
                   last_nonce: mockNonce,
+                  player_id: mockUserId,
                   status: "active",
                 },
                 error: null,
@@ -356,28 +269,9 @@ describe("game-actions", () => {
 
       it("throws error when session creation fails", async () => {
         vi.spyOn(console, "error").mockReturnValue(undefined);
-        const mockSupabaseClient = {
-          auth: {
-            getUser: vi.fn().mockResolvedValue({
-              data: { user: { id: mockUserId } },
-              error: null,
-            }),
-          },
-          from: vi.fn(() => ({
-            eq: vi.fn().mockReturnThis(),
-            insert: vi.fn().mockReturnThis(),
-            limit: vi.fn().mockReturnThis(),
-            maybeSingle: vi.fn().mockResolvedValue({ data: null }),
-            order: vi.fn().mockReturnThis(),
-            select: vi.fn().mockReturnThis(),
-            single: vi.fn().mockResolvedValue({
-              data: null,
-              error: { message: "Insert failed" },
-            }),
-          })),
-        };
-
-        vi.mocked(createClient).mockResolvedValue(mockSupabaseClient as never);
+        vi.mocked(createClient).mockResolvedValue(
+          authOnlyClient(mockUserId) as never,
+        );
         vi.mocked(createAdminClient).mockReturnValue(
           withGameWrites(
             createAdminClientMock({
@@ -417,20 +311,6 @@ describe("game-actions", () => {
           player_id: mockUserId,
           status: "active",
         };
-
-        // First createClient call for startGame
-        const mockSupabaseClient1 = createComprehensiveSupabaseMock({
-          dailyChallenges: { grace_deadline_at_utc: "2026-02-13T00:00:00Z" },
-          gameSessions: existingSessionData,
-          user: { id: mockUserId },
-        });
-
-        // Second createClient call for getImageUrlForStep
-        const mockSupabaseClient2 = createComprehensiveSupabaseMock({
-          gameSessions: existingSessionData,
-          perfumeAssets: [{ image_url: "https://example.com/perfume.jpg" }],
-          user: { id: mockUserId },
-        });
 
         const mockAdminClient = {
           from: vi.fn((table: string) => {
@@ -500,11 +380,17 @@ describe("game-actions", () => {
           }),
         };
 
-        vi.mocked(createClient)
-          .mockResolvedValueOnce(mockSupabaseClient1 as never)
-          .mockResolvedValueOnce(mockSupabaseClient2 as never);
+        vi.mocked(createClient).mockResolvedValue(
+          authOnlyClient(mockUserId) as never,
+        );
 
-        vi.mocked(createAdminClient).mockReturnValue(mockAdminClient as never);
+        vi.mocked(createAdminClient).mockReturnValue(
+          withGameWrites(
+            mockAdminClient,
+            { data: existingSessionData, error: null },
+            { lookup: { data: existingSessionData, error: null } },
+          ) as never,
+        );
 
         const result = await startGame(mockChallengeId);
 
@@ -526,20 +412,6 @@ describe("game-actions", () => {
           player_id: mockUserId,
           status: "won",
         };
-
-        // First createClient call for startGame
-        const mockSupabaseClient1 = createComprehensiveSupabaseMock({
-          dailyChallenges: { grace_deadline_at_utc: "2026-02-13T00:00:00Z" },
-          gameSessions: wonSessionData,
-          user: { id: mockUserId },
-        });
-
-        // Second createClient call for getImageUrlForStep
-        const mockSupabaseClient2 = createComprehensiveSupabaseMock({
-          gameSessions: wonSessionData,
-          perfumeAssets: [{ image_url: "https://example.com/perfume.jpg" }],
-          user: { id: mockUserId },
-        });
 
         const mockAdminClient = {
           from: vi.fn((table: string) => {
@@ -597,11 +469,17 @@ describe("game-actions", () => {
           }),
         };
 
-        vi.mocked(createClient)
-          .mockResolvedValueOnce(mockSupabaseClient1 as never)
-          .mockResolvedValueOnce(mockSupabaseClient2 as never);
+        vi.mocked(createClient).mockResolvedValue(
+          authOnlyClient(mockUserId) as never,
+        );
 
-        vi.mocked(createAdminClient).mockReturnValue(mockAdminClient as never);
+        vi.mocked(createAdminClient).mockReturnValue(
+          withGameWrites(
+            mockAdminClient,
+            { data: wonSessionData, error: null },
+            { lookup: { data: wonSessionData, error: null } },
+          ) as never,
+        );
 
         const result = await startGame(mockChallengeId);
 
@@ -704,65 +582,11 @@ describe("game-actions", () => {
         }),
       );
 
-      // Mock startGame (game_sessions only; daily_challenges_public now comes
-      // from the admin client mock above via createNewGameSession)
-      const mockSupabaseClientForStart = {
-        auth: {
-          getUser: vi.fn().mockResolvedValue({
-            data: { user: { id: "user-123" } },
-            error: null,
-          }),
-        },
-        from: vi.fn((table: string) => {
-          if (table === "game_sessions") {
-            return {
-              eq: vi.fn().mockReturnThis(),
-              insert: vi.fn().mockReturnThis(),
-              limit: vi.fn().mockReturnThis(),
-              maybeSingle: vi.fn().mockResolvedValue({ data: null }),
-              order: vi.fn().mockReturnThis(),
-              select: vi.fn().mockReturnThis(),
-              single: vi.fn().mockResolvedValue({
-                data: {
-                  attempts_count: 0,
-                  challenge_id: mockChallenge.id,
-                  id: "123e4567-e89b-12d3-a456-426614174000",
-                  last_nonce: "nonce-123",
-                  player_id: "user-123",
-                  start_time: new Date().toISOString(),
-                  status: "active",
-                },
-                error: null,
-              }),
-            };
-          }
-          return {};
-        }),
-      };
-
-      // Mock getImageUrlForStep
-      const mockSupabaseClientForImage = createComprehensiveSupabaseMock({
-        gameSessions: {
-          attempts_count: 0,
-          challenge_id: mockChallenge.id,
-          id: "123e4567-e89b-12d3-a456-426614174000",
-          player_id: "user-123",
-          status: "active",
-        },
-        perfumeAssets: [
-          {
-            image_url:
-              "https://example.com/f47ac10b-58cc-4372-a567-0e02b2c3d479.jpg",
-          },
-        ],
-        user: { id: "user-123" },
-      });
-
       // First call for getDailyChallenge, second for startGame, third for getImageUrlForStep
       vi.mocked(createClient)
         .mockResolvedValueOnce(mockSupabaseClientForChallenge as never)
-        .mockResolvedValueOnce(mockSupabaseClientForStart as never)
-        .mockResolvedValueOnce(mockSupabaseClientForImage as never);
+        .mockResolvedValueOnce(authOnlyClient("user-123") as never)
+        .mockResolvedValueOnce(authOnlyClient("user-123") as never);
 
       vi.mocked(createAdminClient).mockReturnValue(
         withGameWrites(mockAdminClient, {
@@ -771,6 +595,7 @@ describe("game-actions", () => {
             challenge_id: mockChallenge.id,
             id: "123e4567-e89b-12d3-a456-426614174000",
             last_nonce: "nonce-123",
+            player_id: "user-123",
             status: "active",
           },
           error: null,
@@ -914,62 +739,6 @@ describe("game-actions", () => {
           status: "active",
         };
 
-        // Move callCount outside to persist across multiple from("game_sessions") calls
-        let sessionCallCount = 0;
-
-        // First createClient for submitGuess
-        const mockSupabaseClient1 = {
-          auth: {
-            getUser: vi.fn().mockResolvedValue({
-              data: { user: { id: mockUserId } },
-              error: null,
-            }),
-          },
-          from: vi.fn((table: string) => {
-            const chain: Record<string, unknown> = {
-              eq: vi.fn().mockReturnThis(),
-              insert: vi
-                .fn()
-                .mockResolvedValue({ data: { id: "result-123" }, error: null }),
-              limit: vi.fn().mockReturnThis(),
-              order: vi.fn().mockReturnThis(),
-              select: vi.fn().mockReturnThis(),
-              update: vi.fn().mockReturnThis(),
-            };
-
-            if (table === "game_sessions") {
-              // First call: initial session query, Second call: after update
-              chain["single"] = vi.fn().mockImplementation(() => {
-                sessionCallCount++;
-                return sessionCallCount === 1
-                  ? { data: sessionData, error: null }
-                  : {
-                      data: {
-                        ...sessionData,
-                        attempts_count: 3,
-                        status: "won",
-                      },
-                      error: null,
-                    };
-              });
-            } else if (table === "game_results") {
-              chain["insert"] = vi.fn().mockResolvedValue({
-                data: { id: "result-123" },
-                error: null,
-              });
-            }
-
-            return chain;
-          }),
-        };
-
-        // Second createClient for getImageUrlForStep
-        const mockSupabaseClient2 = createComprehensiveSupabaseMock({
-          gameSessions: sessionData,
-          perfumeAssets: [{ image_url: "https://example.com/won-perfume.jpg" }],
-          user: { id: mockUserId },
-        });
-
         const mockAdminClient = {
           from: vi.fn((table: string) => {
             const chain: Record<string, unknown> = {
@@ -1036,15 +805,19 @@ describe("game-actions", () => {
           }),
         };
 
-        vi.mocked(createClient)
-          .mockResolvedValueOnce(mockSupabaseClient1 as never)
-          .mockResolvedValueOnce(mockSupabaseClient2 as never);
+        vi.mocked(createClient).mockResolvedValue(
+          authOnlyClient(mockUserId) as never,
+        );
 
         vi.mocked(createAdminClient).mockReturnValue(
-          withGameWrites(mockAdminClient, {
-            data: { ...sessionData, attempts_count: 3, status: "won" },
-            error: null,
-          }) as never,
+          withGameWrites(
+            mockAdminClient,
+            {
+              data: { ...sessionData, attempts_count: 3, status: "won" },
+              error: null,
+            },
+            { read: { data: sessionData, error: null } },
+          ) as never,
         );
 
         const result = await submitGuess(
@@ -1073,54 +846,6 @@ describe("game-actions", () => {
           start_time: new Date().toISOString(),
           status: "active",
         };
-
-        // First createClient for submitGuess
-        const mockSupabaseClient1 = {
-          auth: {
-            getUser: vi.fn().mockResolvedValue({
-              data: { user: { id: mockUserId } },
-              error: null,
-            }),
-          },
-          from: vi.fn((table: string) => {
-            const chain: Record<string, unknown> = {
-              eq: vi.fn().mockReturnThis(),
-              limit: vi.fn().mockReturnThis(),
-              order: vi.fn().mockReturnThis(),
-              select: vi.fn().mockReturnThis(),
-              update: vi.fn().mockReturnThis(),
-            };
-
-            if (table === "game_sessions") {
-              chain["single"] = vi.fn().mockResolvedValueOnce({
-                data: sessionData,
-                error: null,
-              });
-              // After update
-              chain["single"] = vi.fn().mockResolvedValue({
-                data: { ...sessionData, attempts_count: 3 },
-                error: null,
-              });
-            }
-
-            if (table === "game_results") {
-              chain["insert"] = vi
-                .fn()
-                .mockResolvedValue({ data: { id: "result-123" }, error: null });
-            }
-
-            return chain;
-          }),
-        };
-
-        // Second createClient for getImageUrlForStep
-        const mockSupabaseClient2 = createComprehensiveSupabaseMock({
-          gameSessions: sessionData,
-          perfumeAssets: [
-            { image_url: "https://example.com/guess-perfume.jpg" },
-          ],
-          user: { id: mockUserId },
-        });
 
         // Move callCount outside to persist across multiple from("perfumes") calls
         let _perfumeCallCount = 0;
@@ -1207,15 +932,16 @@ describe("game-actions", () => {
           }),
         };
 
-        vi.mocked(createClient)
-          .mockResolvedValueOnce(mockSupabaseClient1 as never)
-          .mockResolvedValueOnce(mockSupabaseClient2 as never);
+        vi.mocked(createClient).mockResolvedValue(
+          authOnlyClient(mockUserId) as never,
+        );
 
         vi.mocked(createAdminClient).mockReturnValue(
-          withGameWrites(mockAdminClient, {
-            data: { ...sessionData, attempts_count: 3 },
-            error: null,
-          }) as never,
+          withGameWrites(
+            mockAdminClient,
+            { data: { ...sessionData, attempts_count: 3 }, error: null },
+            { read: { data: sessionData, error: null } },
+          ) as never,
         );
 
         const result = await submitGuess(
@@ -1252,25 +978,15 @@ describe("game-actions", () => {
       });
 
       it("throws error when session not found", async () => {
-        const mockSupabaseClient = {
-          auth: {
-            getUser: vi.fn().mockResolvedValue({
-              data: { user: { id: mockUserId } },
-              error: null,
-            }),
-          },
-          from: vi.fn(() => ({
-            eq: vi.fn().mockReturnThis(),
-            limit: vi.fn().mockReturnThis(),
-            select: vi.fn().mockReturnThis(),
-            single: vi.fn().mockResolvedValue({
-              data: null,
-              error: { message: "Not found" },
-            }),
-          })),
-        };
-
-        vi.mocked(createClient).mockResolvedValue(mockSupabaseClient as never);
+        vi.mocked(createClient).mockResolvedValue(
+          authOnlyClient(mockUserId) as never,
+        );
+        vi.mocked(createAdminClient).mockReturnValue(
+          withGameWrites(createAdminClientMock({}), {
+            data: null,
+            error: { message: "Not found" },
+          }) as never,
+        );
 
         await expect(
           submitGuess(mockSessionId, mockPerfumeId, mockClientNonce),
@@ -1280,34 +996,25 @@ describe("game-actions", () => {
       it("throws conflict error when nonce mismatch (optimistic locking)", async () => {
         const wrongNonce = "wrong-nonce-456";
 
-        const mockSupabaseClient = {
-          auth: {
-            getUser: vi.fn().mockResolvedValue({
-              data: { user: { id: mockUserId } },
-              error: null,
-            }),
+        const storedSession = {
+          data: {
+            attempts_count: 2,
+            challenge_id: "550e8400-e29b-41d4-a716-446655440000",
+            guesses: [],
+            id: mockSessionId,
+            last_nonce: "correct-nonce-789", // Different!
+            player_id: mockUserId,
+            start_time: new Date().toISOString(),
+            status: "active",
           },
-          from: vi.fn(() => ({
-            eq: vi.fn().mockReturnThis(),
-            limit: vi.fn().mockReturnThis(),
-            select: vi.fn().mockReturnThis(),
-            single: vi.fn().mockResolvedValue({
-              data: {
-                attempts_count: 2,
-                challenge_id: "550e8400-e29b-41d4-a716-446655440000",
-                guesses: [],
-                id: mockSessionId,
-                last_nonce: "correct-nonce-789", // Different!
-                player_id: mockUserId,
-                start_time: new Date().toISOString(),
-                status: "active",
-              },
-              error: null,
-            }),
-          })),
+          error: null,
         };
-
-        vi.mocked(createClient).mockResolvedValue(mockSupabaseClient as never);
+        vi.mocked(createClient).mockResolvedValue(
+          authOnlyClient(mockUserId) as never,
+        );
+        vi.mocked(createAdminClient).mockReturnValue(
+          withGameWrites(createAdminClientMock({}), storedSession) as never,
+        );
 
         await expect(
           submitGuess(mockSessionId, mockPerfumeId, wrongNonce),
@@ -1315,34 +1022,36 @@ describe("game-actions", () => {
       });
 
       it("returns inactive status when game already finished", async () => {
-        const mockSupabaseClient = {
-          auth: {
-            getUser: vi.fn().mockResolvedValue({
-              data: { user: { id: mockUserId } },
-              error: null,
-            }),
+        const storedSession = {
+          data: {
+            attempts_count: 3,
+            challenge_id: "550e8400-e29b-41d4-a716-446655440000",
+            guesses: [],
+            id: mockSessionId,
+            last_nonce: mockClientNonce,
+            player_id: mockUserId,
+            start_time: new Date().toISOString(),
+            status: "won", // Already won!
           },
-          from: vi.fn(() => ({
-            eq: vi.fn().mockReturnThis(),
-            limit: vi.fn().mockReturnThis(),
-            select: vi.fn().mockReturnThis(),
-            single: vi.fn().mockResolvedValue({
-              data: {
-                attempts_count: 3,
-                challenge_id: "550e8400-e29b-41d4-a716-446655440000",
-                guesses: [],
-                id: mockSessionId,
-                last_nonce: mockClientNonce,
-                player_id: mockUserId,
-                start_time: new Date().toISOString(),
-                status: "won", // Already won!
-              },
-              error: null,
-            }),
-          })),
+          error: null,
         };
-
-        vi.mocked(createClient).mockResolvedValue(mockSupabaseClient as never);
+        vi.mocked(createClient).mockResolvedValue(
+          authOnlyClient(mockUserId) as never,
+        );
+        vi.mocked(createAdminClient).mockReturnValue(
+          withGameWrites(
+            createAdminClientMock({
+              dailyChallenges: {
+                challenge_date: "2026-02-12",
+                grace_deadline_at_utc: "2026-02-13T00:00:00Z",
+                perfume_id: mockPerfumeId,
+              },
+              perfumeAssets: STEP_ASSETS,
+              perfumes: createMockPerfume(),
+            }),
+            storedSession,
+          ) as never,
+        );
 
         const result = await submitGuess(
           mockSessionId,
@@ -1409,7 +1118,14 @@ describe("game-actions", () => {
 
     const historyOk = { data: [guessedRow], error: null };
 
-    function mockAdmin(historyResult: unknown = historyOk) {
+    /** Update of the session chain, shared so a test can see that nothing was written. */
+    const sessionUpdate = vi.fn();
+
+    /** Admin double: `session` is the stored row every read of game_sessions finds. */
+    function mockAdmin(
+      session: Record<string, unknown>,
+      historyResult: unknown = historyOk,
+    ) {
       const from = vi.fn((table: string) => {
         switch (table) {
           case "daily_challenges": {
@@ -1450,15 +1166,17 @@ describe("game-actions", () => {
             return chain;
           }
           case "game_sessions": {
-            // Session writes echo the stored row, as the service role returns it.
-            const chain = thenable({ data: null, error: null });
-            chain["update"] = vi.fn((values: Record<string, unknown>) => {
-              chain["single"] = vi.fn().mockResolvedValue({
-                data: { ...baseSession, ...values },
-                error: null,
-              });
-              return chain;
-            });
+            // Reads find the stored row; writes echo it, as the service role returns it.
+            const chain = thenable({ data: session, error: null });
+            chain["update"] = sessionUpdate.mockImplementation(
+              (values: Record<string, unknown>) => {
+                chain["single"] = vi.fn().mockResolvedValue({
+                  data: { ...session, ...values },
+                  error: null,
+                });
+                return chain;
+              },
+            );
             return chain;
           }
           default: {
@@ -1468,23 +1186,6 @@ describe("game-actions", () => {
       });
       vi.mocked(createAdminClient).mockReturnValue({ from } as never);
       return from;
-    }
-
-    function mockUserClient(session: Record<string, unknown>) {
-      const client = {
-        auth: {
-          getUser: vi.fn().mockResolvedValue({
-            data: { user: { id: USER_ID } },
-            error: null,
-          }),
-        },
-        from: vi.fn((table: string) =>
-          table === "game_sessions"
-            ? thenable({ data: session, error: null })
-            : thenable({ data: null, error: null }),
-        ),
-      };
-      vi.mocked(createClient).mockResolvedValue(client as never);
     }
 
     const baseSession = {
@@ -1499,8 +1200,10 @@ describe("game-actions", () => {
     };
 
     it("startGame takes the level from attempts_count for a resumed session", async () => {
-      mockAdmin();
-      mockUserClient({ ...baseSession, attempts_count: 2 });
+      mockAdmin({ ...baseSession, attempts_count: 2 });
+      vi.mocked(createClient).mockResolvedValue(
+        authOnlyClient(USER_ID) as never,
+      );
 
       const result = await startGame(CHALLENGE_ID);
 
@@ -1509,8 +1212,10 @@ describe("game-actions", () => {
     });
 
     it("submitGuess on attempt 1 returns level-2 clues and genderMatch", async () => {
-      mockAdmin();
-      mockUserClient(baseSession);
+      mockAdmin(baseSession);
+      vi.mocked(createClient).mockResolvedValue(
+        authOnlyClient(USER_ID) as never,
+      );
 
       const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
 
@@ -1521,37 +1226,29 @@ describe("game-actions", () => {
     });
 
     it("submitGuess fails before saving when the guess history cannot be read", async () => {
-      const adminFrom = mockAdmin({
-        data: null,
-        error: { message: "connection reset" },
-      });
-      const sessionChain = thenable({
-        data: {
+      mockAdmin(
+        {
           ...baseSession,
           attempts_count: 1,
           guesses: [{ isCorrect: false, perfumeId: GUESS_ID, timestamp: "t" }],
         },
-        error: null,
-      });
-      vi.mocked(createClient).mockResolvedValue({
-        auth: {
-          getUser: vi.fn().mockResolvedValue({
-            data: { user: { id: USER_ID } },
-            error: null,
-          }),
-        },
-        from: vi.fn(() => sessionChain),
-      } as never);
+        { data: null, error: { message: "connection reset" } },
+      );
+      vi.mocked(createClient).mockResolvedValue(
+        authOnlyClient(USER_ID) as never,
+      );
 
       await expect(submitGuess(SESSION_ID, GUESS_ID, NONCE)).rejects.toThrow(
         "Guess history unavailable",
       );
-      expect(adminFrom).not.toHaveBeenCalledWith("game_sessions");
+      expect(sessionUpdate).not.toHaveBeenCalled();
     });
 
     it("submitGuess on a finished session returns fully revealed clues", async () => {
-      mockAdmin();
-      mockUserClient({ ...baseSession, attempts_count: 2, status: "lost" });
+      mockAdmin({ ...baseSession, attempts_count: 2, status: "lost" });
+      vi.mocked(createClient).mockResolvedValue(
+        authOnlyClient(USER_ID) as never,
+      );
 
       const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
 
@@ -1565,8 +1262,10 @@ describe("game-actions", () => {
     });
 
     it("a correct guess returns fully revealed clues", async () => {
-      mockAdmin();
-      mockUserClient(baseSession);
+      mockAdmin(baseSession);
+      vi.mocked(createClient).mockResolvedValue(
+        authOnlyClient(USER_ID) as never,
+      );
 
       const result = await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
 

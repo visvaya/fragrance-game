@@ -23,12 +23,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn().mockResolvedValue({
-    auth: {
-      getUser: vi
-        .fn()
-        .mockResolvedValue({ data: { user: { id: "user-123" } } }),
-    },
+  createAdminClient: vi.fn().mockReturnValue({
     from: vi.fn().mockReturnValue({
       eq: vi.fn().mockReturnThis(),
       is: vi.fn().mockReturnThis(),
@@ -38,6 +33,13 @@ vi.mock("@/lib/supabase/server", () => ({
       order: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
     }),
+  }),
+  createClient: vi.fn().mockResolvedValue({
+    auth: {
+      getUser: vi
+        .fn()
+        .mockResolvedValue({ data: { user: { id: "user-123" } } }),
+    },
   }),
 }));
 

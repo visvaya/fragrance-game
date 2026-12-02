@@ -6,7 +6,6 @@ import * as Sentry from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { checkRateLimit } from "@/lib/redis";
-import { createClient } from "@/lib/supabase/server";
 
 import {
   initializeAndGuess,
@@ -20,12 +19,12 @@ import {
   CHALLENGE_ID,
   FUTURE_DATE,
   GUESS_ID,
-  makeClient,
   makeSession,
   NONCE,
   NOW,
   OWNER_AND_NONCE,
   PAST_DATE,
+  type Query,
   SESSION_ID,
   USER_ID,
   useClients,
@@ -53,6 +52,8 @@ vi.mock("@sentry/nextjs", () => ({
   captureException: vi.fn(),
   setUser: vi.fn(),
 }));
+
+const OTHER_PLAYER_ID = "55555555-5555-4555-8555-555555555555";
 
 describe("game state writes go through the service role", () => {
   beforeEach(() => {
@@ -82,6 +83,35 @@ describe("game state writes go through the service role", () => {
       }),
     ]);
   });
+
+  it("reads the session of a move by its id and the signed-in player", async () => {
+    const reads: Query[] = [];
+    useClients({ reads, session: makeSession(2) });
+
+    await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
+
+    expect(reads).toContainEqual(
+      expect.objectContaining({
+        eqs: { id: SESSION_ID, player_id: USER_ID },
+        table: "game_sessions",
+      }),
+    );
+  });
+
+  it.each([
+    ["guess", async () => submitGuess(SESSION_ID, ANSWER_ID, NONCE)],
+    ["skip", async () => skipAttempt(SESSION_ID, NONCE)],
+  ])(
+    "refuses a %s in another player's session and writes nothing",
+    async (_kind, move) => {
+      const writes = useClients({
+        session: { ...makeSession(2), player_id: OTHER_PLAYER_ID },
+      });
+
+      await expect(move()).rejects.toThrow("Session not found");
+      expect(writes).toEqual([]);
+    },
+  );
 
   it("applies a winning guess and records the result", async () => {
     const writes = useClients({ session: makeSession(2) });
@@ -357,17 +387,11 @@ describe("game state writes go through the service role", () => {
   });
 
   it("reports a failed session lookup to Sentry and starts a new session", async () => {
-    const writes = useClients({ session: makeSession(0) });
     const lookupError = { code: "57014", message: "statement timeout" };
-    vi.mocked(createClient).mockResolvedValue(
-      makeClient(
-        ({ eqs }) =>
-          "player_id" in eqs
-            ? { data: null, error: lookupError }
-            : { data: makeSession(0), error: null },
-        null,
-      ) as never,
-    );
+    const writes = useClients({
+      admin: { lookupError },
+      session: makeSession(0),
+    });
 
     await startGame(CHALLENGE_ID);
 
@@ -427,6 +451,7 @@ describe("game state writes go through the service role", () => {
       guesses: [],
       id: SESSION_ID,
       last_nonce: "n1",
+      player_id: USER_ID,
       status,
     });
 
