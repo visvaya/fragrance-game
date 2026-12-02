@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { createFallbackLimiter } from "../rate-limit-fallback";
+import { createMemoryLimiter } from "../memory-rate-limit";
 
 const rule = { requests: 2, windowMs: 60_000 };
 
 /** A limiter whose clock the test moves. */
 const limiterAt = (startMs: number) => {
   let nowMs = startMs;
-  const allows = createFallbackLimiter(() => nowMs, 3);
+  const allows = createMemoryLimiter(() => nowMs, 3);
   return {
     allows,
     wait: (ms: number) => {
@@ -16,7 +16,7 @@ const limiterAt = (startMs: number) => {
   };
 };
 
-describe("createFallbackLimiter", () => {
+describe("createMemoryLimiter", () => {
   it("allows the rule's number of requests in one window, then refuses", () => {
     const { allows } = limiterAt(0);
 

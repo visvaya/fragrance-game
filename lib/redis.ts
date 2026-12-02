@@ -3,10 +3,7 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
 import { RATE_LIMIT_MESSAGE_PREFIX } from "@/lib/rate-limit-error";
-import {
-  createFallbackLimiter,
-  type FallbackRule,
-} from "@/lib/rate-limit-fallback";
+import { createMemoryLimiter, type MemoryRule } from "@/lib/memory-rate-limit";
 
 /** Longest wait for one Redis request. */
 const REDIS_TIMEOUT_MS = 1000;
@@ -83,7 +80,7 @@ const MINUTE_MS = 60_000;
  * @param prefix - Redis key prefix of the limiter.
  * @param rule - Requests per window.
  */
-export const slidingLimiter = (prefix: string, rule: FallbackRule): Ratelimit =>
+export const slidingLimiter = (prefix: string, rule: MemoryRule): Ratelimit =>
   new Ratelimit({
     limiter: Ratelimit.slidingWindow(rule.requests, `${rule.windowMs} ms`),
     prefix,
@@ -147,7 +144,7 @@ const MOVES: ReadonlySet<LimitedAction> = new Set<LimitedAction>([
 ]);
 
 /** The limits counted in this instance's memory while Redis does not answer. */
-const allowedWhileDown = createFallbackLimiter(() => Date.now());
+const allowedWhileDown = createMemoryLimiter(() => Date.now());
 
 /**
  * Checks the rate limit for a specific action and user.

@@ -1,5 +1,5 @@
-/** A limit counted in this server instance's memory, for when Redis does not answer. */
-export type FallbackRule = {
+/** A limit counted in this server instance's memory, without asking Redis. */
+export type MemoryRule = {
   readonly requests: number;
   readonly windowMs: number;
 };
@@ -20,7 +20,7 @@ const hasEnded = (window: Window, nowMs: number): boolean =>
 const afterRequest = (
   window: Window | undefined,
   nowMs: number,
-  rule: FallbackRule,
+  rule: MemoryRule,
 ): Window =>
   window !== undefined && !hasEnded(window, nowMs)
     ? { ...window, count: window.count + 1 }
@@ -28,17 +28,18 @@ const afterRequest = (
 
 /**
  * Makes a fixed-window limiter kept in memory. Each server instance counts only its own requests,
- * so it bounds a caller loosely; it stands in while the shared Redis limit is unavailable. When
- * every tracked window is still running and the bound is reached, a new key passes untracked:
- * clearing the counts instead would let a flood of new keys reset everyone's limit.
+ * so it bounds a caller loosely: in front of Redis reads, and in place of the shared Redis limit
+ * while Redis does not answer. When every tracked window is still running and the bound is
+ * reached, a new key passes untracked: clearing the counts instead would let a flood of new keys
+ * reset everyone's limit.
  * @param now - Clock in milliseconds.
  * @param maxKeys - Keys tracked at most.
  * @returns Whether a request of the key in the scope stays within the rule; counts it.
  */
-export function createFallbackLimiter(
+export function createMemoryLimiter(
   now: () => number,
   maxKeys = MAX_TRACKED_KEYS,
-): (scope: string, key: string, rule: FallbackRule) => boolean {
+): (scope: string, key: string, rule: MemoryRule) => boolean {
   const windows = new Map<string, Window>();
   return (scope, key, rule) => {
     const id = `${scope}:${key}`;
