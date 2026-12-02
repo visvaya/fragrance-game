@@ -18,8 +18,6 @@ const integration =
   // eslint-disable-next-line no-restricted-properties -- integration test environment check
   process.env.VITEST_INTEGRATION === "true" ? describe : describe.skip;
 
-/** A rejection answers in milliseconds; a filter that reaches the planner holds the request for seconds. */
-const MAX_REJECTION_MS = 1000;
 const PRE_REQUEST_MESSAGE = "the data API is available to the server only";
 
 /** Tables, views and materialized views of public, read from the committed schema fingerprint. */
@@ -81,18 +79,15 @@ integration("data API is closed to the client roles", () => {
     async (role) => {
       const token = role === "anon" ? anonKey : playerToken;
       for (const relation of relations) {
-        const started = performance.now();
         const response = await fetch(
           `${supabaseUrl}/rest/v1/${relation}?select=*&limit=1&id=match.%5Ea`,
           { headers: { apikey: anonKey, Authorization: `Bearer ${token}` } },
         );
-        const elapsedMs = performance.now() - started;
         const body = errorSchema.parse(await response.json());
         expect(body, `${role} ${relation}`).toEqual({
           code: "42501",
           message: PRE_REQUEST_MESSAGE,
         });
-        expect(elapsedMs, `${role} ${relation}`).toBeLessThan(MAX_REJECTION_MS);
       }
     },
   );

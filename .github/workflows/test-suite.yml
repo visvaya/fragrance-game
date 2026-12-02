@@ -44,7 +44,7 @@ jobs:
       # The documented local path after checkout; zizmor's $/ form is not in GitHub's docs yet.
       - uses: ./.github/actions/local-supabase # zizmor: ignore[self-repository]
       - name: Run the RLS tests
-        run: pnpm exec vitest run lib/supabase/__tests__/rls-security.test.ts
+        run: pnpm exec vitest run lib/supabase/__tests__/rls-security.test.ts lib/supabase/__tests__/client-data-api.test.ts
       # Write and delete users, so they run only here, on the local stack (the files skip any
       # database that is not on localhost).
       - name: Run the concurrent session write tests
