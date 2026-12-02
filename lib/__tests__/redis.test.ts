@@ -132,6 +132,20 @@ describe("redis rate limiting", () => {
         expect(mockLimiter.limit).toHaveBeenCalledWith("user-123");
         expect(mockLimiter.limit).toHaveBeenCalledWith("user-456");
       });
+
+      it("does not count in memory while Redis answers", async () => {
+        const search = async () =>
+          checkRateLimit("autocomplete_anon", "203.0.113.7");
+        const searchInTurn = async (times: number): Promise<void> => {
+          if (times === 0) return;
+          await search();
+          await searchInTurn(times - 1);
+        };
+
+        await searchInTurn(20);
+
+        await expect(search()).resolves.toBeUndefined();
+      });
     });
 
     describe("rate limit exceeded", () => {

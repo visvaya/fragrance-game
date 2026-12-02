@@ -4,10 +4,17 @@ export type FallbackRule = {
   readonly windowMs: number;
 };
 
-type Window = { readonly count: number; readonly startMs: number };
+type Window = {
+  readonly count: number;
+  readonly startMs: number;
+  readonly windowMs: number;
+};
 
-/** Keys one instance tracks at most; past that it forgets all, so memory stays bounded. */
+/** Keys one instance tracks at most, so memory stays bounded. */
 const MAX_TRACKED_KEYS = 10_000;
+
+const hasEnded = (window: Window, nowMs: number): boolean =>
+  nowMs - window.startMs >= window.windowMs;
 
 /** The window after one more request: counted in the current window or opening a new one. */
 const afterRequest = (
@@ -15,15 +22,17 @@ const afterRequest = (
   nowMs: number,
   rule: FallbackRule,
 ): Window =>
-  window !== undefined && nowMs - window.startMs < rule.windowMs
-    ? { count: window.count + 1, startMs: window.startMs }
-    : { count: 1, startMs: nowMs };
+  window !== undefined && !hasEnded(window, nowMs)
+    ? { ...window, count: window.count + 1 }
+    : { count: 1, startMs: nowMs, windowMs: rule.windowMs };
 
 /**
  * Makes a fixed-window limiter kept in memory. Each server instance counts only its own requests,
- * so it bounds a caller loosely; it stands in while the shared Redis limit is unavailable.
+ * so it bounds a caller loosely; it stands in while the shared Redis limit is unavailable. When
+ * every tracked window is still running and the bound is reached, a new key passes untracked:
+ * clearing the counts instead would let a flood of new keys reset everyone's limit.
  * @param now - Clock in milliseconds.
- * @param maxKeys - Keys tracked at most before all are forgotten.
+ * @param maxKeys - Keys tracked at most.
  * @returns Whether a request of the key in the scope stays within the rule; counts it.
  */
 export function createFallbackLimiter(
@@ -33,8 +42,14 @@ export function createFallbackLimiter(
   const windows = new Map<string, Window>();
   return (scope, key, rule) => {
     const id = `${scope}:${key}`;
-    if (!windows.has(id) && windows.size >= maxKeys) windows.clear();
-    const window = afterRequest(windows.get(id), now(), rule);
+    const nowMs = now();
+    if (!windows.has(id) && windows.size >= maxKeys) {
+      for (const [trackedId, window] of windows) {
+        if (hasEnded(window, nowMs)) windows.delete(trackedId);
+      }
+      if (windows.size >= maxKeys) return true;
+    }
+    const window = afterRequest(windows.get(id), nowMs, rule);
     windows.set(id, window);
     return window.count <= rule.requests;
   };

@@ -46,15 +46,27 @@ describe("createFallbackLimiter", () => {
     expect(allows("api", "a", rule)).toBe(true);
   });
 
-  it("forgets every key when it would track more than its bound", () => {
+  it("keeps the counts of running windows when new keys reach its bound", () => {
     const { allows } = limiterAt(0);
     allows("search", "a", rule);
     allows("search", "a", rule);
     allows("search", "b", rule);
     allows("search", "c", rule);
 
+    expect(allows("search", "d", rule)).toBe(true);
+    expect(allows("search", "a", rule)).toBe(false);
+  });
+
+  it("makes room for a new key by dropping ended windows", () => {
+    const { allows, wait } = limiterAt(0);
+    allows("search", "a", rule);
+    allows("search", "b", rule);
+    allows("search", "c", rule);
+    wait(60_000);
+
+    allows("search", "d", rule);
     allows("search", "d", rule);
 
-    expect(allows("search", "a", rule)).toBe(true);
+    expect(allows("search", "d", rule)).toBe(false);
   });
 });

@@ -201,7 +201,7 @@ describe("proxy middleware", () => {
     });
 
     it("keeps the /api limit in memory while Redis is down", async () => {
-      vi.spyOn(console, "error").mockReturnValue();
+      const consoleError = vi.spyOn(console, "error").mockReturnValue();
       mockRatelimitLimit.mockRejectedValue(new Error("Redis is down"));
       const request = async () =>
         proxy(
@@ -221,6 +221,7 @@ describe("proxy middleware", () => {
 
       expect(statuses.filter((status) => status === 200)).toHaveLength(100);
       expect(statuses.at(-1)).toBe(429);
+      consoleError.mockRestore();
     });
 
     it("returns 429 when rate limit is exceeded", async () => {

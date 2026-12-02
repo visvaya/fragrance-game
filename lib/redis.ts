@@ -42,7 +42,8 @@ let isOutageReported = false;
 
 /**
  * Asks the limiter about one request. A Redis that is down, over its quota or too slow must not
- * stop the game, so it answers null and the caller lets the request through; the outage is
+ * stop the game, so it answers null and the caller decides (moves pass, other limits are
+ * counted in memory); the outage is
  * reported once per server instance, until Redis answers again.
  * @param limiter - Limiter to ask.
  * @param key - Whose requests to count: a user id or an IP address.
@@ -64,7 +65,10 @@ export async function limitUnlessDown(
       // eslint-disable-next-line fp/no-mutation -- module-level flag, so that an outage is reported once
       isOutageReported = true;
       const reason = describeRedisError(error);
-      console.error("Rate limiter unavailable, requests pass:", reason);
+      console.error(
+        "Rate limiter unavailable, limits counted in memory:",
+        reason,
+      );
       Sentry.captureException(new Error("Rate limiter unavailable"), {
         extra: { reason },
       });
@@ -134,7 +138,8 @@ export const limits = {
 type LimitedAction = keyof typeof limits;
 
 /**
- * Moves pass while Redis is down: the game session already bounds them (six attempts), and a limit counted per server instance would only add false refusals.
+ * Moves pass while Redis is down: the game session already bounds them (one session per
+ * challenge, six attempts), so a count per server instance adds no protection.
  */
 const MOVES: ReadonlySet<LimitedAction> = new Set<LimitedAction>([
   "skipAttempt",
@@ -143,7 +148,7 @@ const MOVES: ReadonlySet<LimitedAction> = new Set<LimitedAction>([
 ]);
 
 /** The limits counted in this instance's memory while Redis does not answer. */
-export const allowedWhileDown = createFallbackLimiter(() => Date.now());
+const allowedWhileDown = createFallbackLimiter(() => Date.now());
 
 /**
  * Checks the rate limit for a specific action and user.

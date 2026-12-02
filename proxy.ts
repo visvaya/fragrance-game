@@ -4,7 +4,8 @@ import createMiddleware from "next-intl/middleware";
 
 import { env } from "@/lib/env";
 import { resolveAssetsHost } from "@/lib/game/asset-url";
-import { allowedWhileDown, limitUnlessDown, slidingLimiter } from "@/lib/redis";
+import { createFallbackLimiter } from "@/lib/rate-limit-fallback";
+import { limitUnlessDown, slidingLimiter } from "@/lib/redis";
 import { SECURITY_HEADERS } from "@/lib/security-headers";
 
 import { routing } from "./i18n/routing-config";
@@ -15,6 +16,8 @@ const intlMiddleware = createMiddleware(routing);
 const API_LIMIT = { requests: 100, windowMs: 60_000 };
 // The prefix is the library's default, which this limiter has always used.
 const ratelimit = slidingLimiter("@upstash/ratelimit", API_LIMIT);
+// Its own memory, so many /api addresses cannot crowd out the counts of the server actions.
+const allowedWhileDown = createFallbackLimiter(() => Date.now());
 
 /**
  * Content Security Policy for one response. Scripts run only with this request's nonce or when
