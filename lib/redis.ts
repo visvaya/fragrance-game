@@ -43,8 +43,7 @@ let isOutageReported = false;
 /**
  * Asks the limiter about one request. A Redis that is down, over its quota or too slow must not
  * stop the game, so it answers null and the caller decides (moves pass, other limits are
- * counted in memory); the outage is
- * reported once per server instance, until Redis answers again.
+ * counted in memory); the outage is reported once per server instance, until Redis answers again.
  * @param limiter - Limiter to ask.
  * @param key - Whose requests to count: a user id or an IP address.
  */
