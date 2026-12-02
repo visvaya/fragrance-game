@@ -926,6 +926,7 @@ export type Database = {
           year: number;
         }[];
       };
+      search_words: { Args: { search_norm: string }; Returns: string[] };
       slugify: { Args: { text_input: string }; Returns: string };
       transfer_guest_games: {
         Args: { p_account_id: string; p_guest_id: string; p_mode: string };
