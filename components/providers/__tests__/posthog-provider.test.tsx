@@ -55,6 +55,23 @@ describe("PostHogProvider", () => {
     expect(mountCount.current).toBe(1);
   });
 
+  it("keeps the address fragment, which can hold login tokens, out of PostHog", async () => {
+    const user = userEvent.setup();
+    render(
+      <PostHogProvider>
+        <StatefulChild />
+      </PostHogProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "count 0" }));
+    await waitFor(() => expect(init).toHaveBeenCalledTimes(1));
+
+    expect(init).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ disable_capture_url_hashes: true }),
+    );
+  });
+
   it("forwards events to PostHog once it has loaded", async () => {
     const user = userEvent.setup();
     render(

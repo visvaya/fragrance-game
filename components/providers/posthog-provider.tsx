@@ -53,6 +53,8 @@ async function initPostHog() {
       capture_heatmaps: false,
       // Page views and page leaves are the only traffic metrics; "history_change" also covers client-side navigation.
       capture_pageview: "history_change",
+      // A login link can carry session tokens in the address fragment.
+      disable_capture_url_hashes: true,
       disable_external_dependency_loading: true,
       disable_session_recording: true,
       disable_surveys: true,
