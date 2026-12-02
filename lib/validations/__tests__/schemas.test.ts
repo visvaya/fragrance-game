@@ -19,6 +19,16 @@ describe("autocompleteSchema", () => {
       expect(result.success).toBe(true);
     });
 
+    it("trims the query, so the cache key and the database get the same text", () => {
+      const result = autocompleteSchema.safeParse({ query: " oud\t\n" });
+      expect(result.data?.query).toBe("oud");
+    });
+
+    it("rejects a query of whitespace only", () => {
+      const result = autocompleteSchema.safeParse({ query: " \t " });
+      expect(result.success).toBe(false);
+    });
+
     it("rejects empty string (below min = 1)", () => {
       const result = autocompleteSchema.safeParse({ query: "" });
       expect(result.success).toBe(false);

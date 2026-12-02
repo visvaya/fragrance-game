@@ -69,6 +69,12 @@ function withPageRequestHeaders(
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // An encoded tab, line feed or carriage return has no use in a path, and locale routing decodes
+  // it later: "/en/.%09./api/x" would reach /api/x after the /api check below.
+  if (/%0[9ad]/i.test(pathname)) {
+    return new NextResponse(null, { status: 400 });
+  }
+
   // 0. Short-circuit for internal Next.js paths and static assets
   // This prevents intlMiddleware or other logic from interfering with asset loading
   if (

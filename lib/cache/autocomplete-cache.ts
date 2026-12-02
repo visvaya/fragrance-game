@@ -8,10 +8,29 @@
  * run on a local database that shares the production Redis must not swap ids with production.
  */
 
+import { z } from "zod";
+
 import { env } from "@/lib/env";
 import { redis } from "@/lib/redis";
 
 import type { PerfumeSuggestion } from "@/lib/types/game";
+
+/** What a cache entry must hold; anything else (a stale format, a foreign writer) is a miss. */
+// jscpd:ignore-start -- a run of string fields like other row schemas; each describes its own data
+const cachedSuggestionsSchema = z.array(
+  z.object({
+    brand_masked: z.string(),
+    brand_norm: z.string(),
+    concentration: z.string().nullable(),
+    display_name: z.string(),
+    name: z.string(),
+    name_norm: z.string(),
+    perfume_id: z.string().min(1),
+    raw_year: z.number().nullable(),
+    year: z.string().nullable(),
+  }),
+) satisfies z.ZodType<PerfumeSuggestion[]>;
+// jscpd:ignore-end
 
 const CACHE_PREFIX = "autocomplete:v4";
 const CACHE_TTL = 300; // seconds – perfume dataset refreshes once daily
@@ -40,7 +59,10 @@ export async function getCachedAutocomplete(
 ): Promise<PerfumeSuggestion[] | null> {
   try {
     const key = getCacheKey(query, limit);
-    return await redis.get<PerfumeSuggestion[]>(key);
+    const value = await redis.get<unknown>(key);
+    if (value === null) return null;
+    const parsed = cachedSuggestionsSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
   } catch {
     // Graceful degradation: if Redis fails, return null
     return null;
