@@ -29,9 +29,9 @@ const afterRequest = (
 /**
  * Makes a fixed-window limiter kept in memory. Each server instance counts only its own requests,
  * so it bounds a caller loosely: in front of Redis reads, and in place of the shared Redis limit
- * while Redis does not answer. When
- * every tracked window is still running and the bound is reached, a new key passes untracked:
- * clearing the counts instead would let a flood of new keys reset everyone's limit.
+ * while Redis does not answer. When every tracked window is still running and the bound is
+ * reached, a new key passes untracked: clearing the counts instead would let a flood of new keys
+ * reset everyone's limit.
  * @param now - Clock in milliseconds.
  * @param maxKeys - Keys tracked at most.
  * @returns Whether a request of the key in the scope stays within the rule; counts it.

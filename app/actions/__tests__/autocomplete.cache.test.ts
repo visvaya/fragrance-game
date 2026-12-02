@@ -91,9 +91,12 @@ const CACHED_SAUVAGE = [
 // ---------------------------------------------------------------------------
 
 describe("searchPerfumes – cache-hit path", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     mockGetCached.mockResolvedValue(null);
+    const { headers } =
+      await vi.importMock<typeof import("next/headers")>("next/headers");
+    vi.mocked(headers).mockResolvedValue(new Map() as never);
   });
 
   it("limits searches per address before reading the cache", async () => {
@@ -122,7 +125,6 @@ describe("searchPerfumes – cache-hit path", () => {
     await expect(
       searchPerfumes("Sauvage", "session-123", 1),
     ).resolves.toBeDefined();
-    vi.mocked(headers).mockResolvedValue(new Map() as never);
   });
 
   it("returns re-masked results from cache without hitting DB", async () => {
