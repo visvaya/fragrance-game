@@ -108,6 +108,18 @@ describe("proxy middleware", () => {
       expect(response.headers.get("X-Frame-Options")).toBeNull();
     });
 
+    it.each(["%09", "%0a", "%0D"])(
+      "refuses a path with an encoded control character (%s) before routing",
+      async (code) => {
+        const response = await proxy(
+          makeRequest(`/en/.${code}./api/healthcheck`),
+        );
+
+        expect(response.status).toBe(400);
+        expect(mockIntlHandler).not.toHaveBeenCalled();
+      },
+    );
+
     it("bypasses /api/db paths", async () => {
       const response = await proxy(makeRequest("/api/db/query"));
 

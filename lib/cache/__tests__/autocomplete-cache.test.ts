@@ -72,6 +72,24 @@ describe("autocomplete-cache", () => {
       expect(result).toEqual(mockSuggestions);
     });
 
+    it.each([
+      ["an object", {}],
+      ["a list with a null", [null]],
+      [
+        "a suggestion without an id",
+        [{ ...mockSuggestions[0], perfume_id: undefined }],
+      ],
+    ])(
+      "treats a malformed cached value (%s) as a miss",
+      async (_label, value) => {
+        mockGet.mockResolvedValueOnce(value);
+
+        const result = await getCachedAutocomplete("chanel", 10);
+
+        expect(result).toBeNull();
+      },
+    );
+
     it("returns null on cache miss", async () => {
       mockGet.mockResolvedValueOnce(null);
 
