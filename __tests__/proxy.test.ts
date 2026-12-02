@@ -200,6 +200,30 @@ describe("proxy middleware", () => {
       expect(response.status).toBe(200);
     });
 
+    it("keeps the /api limit in memory while Redis is down", async () => {
+      const consoleError = vi.spyOn(console, "error").mockReturnValue();
+      mockRatelimitLimit.mockRejectedValue(new Error("Redis is down"));
+      const request = async () =>
+        proxy(
+          makeRequest("/api/game/guess", {
+            headers: { "x-forwarded-for": "203.0.113.9" },
+          }),
+        );
+      const statuses: number[] = [];
+      const sendInTurn = async (times: number): Promise<void> => {
+        if (times === 0) return;
+        const response = await request();
+        statuses.push(response.status);
+        await sendInTurn(times - 1);
+      };
+
+      await sendInTurn(101);
+
+      expect(statuses.filter((status) => status === 200)).toHaveLength(100);
+      expect(statuses.at(-1)).toBe(429);
+      consoleError.mockRestore();
+    });
+
     it("returns 429 when rate limit is exceeded", async () => {
       mockRatelimitLimit.mockResolvedValueOnce({
         limit: 100,

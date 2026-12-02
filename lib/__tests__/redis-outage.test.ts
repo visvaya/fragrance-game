@@ -34,6 +34,16 @@ const dropsConnection: RequestListener = (request) => {
   request.socket.destroy();
 };
 
+/** Sends the request the given number of times, each after the previous one has finished. */
+const inTurn = async (
+  times: number,
+  request: () => Promise<void>,
+): Promise<void> => {
+  if (times === 0) return;
+  await request();
+  await inTurn(times - 1, request);
+};
+
 let server: Server;
 
 async function loadWithRedis(listener: RequestListener) {
@@ -77,6 +87,29 @@ describe("checkRateLimit while Redis is down", () => {
     ).resolves.toBeUndefined();
 
     expect(performance.now() - started).toBeLessThan(SLOWEST_ANSWER_MS);
+  });
+
+  it("keeps the search limit in memory while Redis refuses", async () => {
+    const { checkRateLimit } = await loadWithRedis(quotaExceeded);
+    const search = async () =>
+      checkRateLimit("autocomplete_anon", "203.0.113.7");
+
+    await inTurn(20, search);
+
+    await expect(search()).rejects.toThrow("Rate limit exceeded");
+    await expect(
+      checkRateLimit("autocomplete_anon", "198.51.100.1"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("limits no move in memory while Redis refuses", async () => {
+    const { checkRateLimit } = await loadWithRedis(quotaExceeded);
+
+    await inTurn(30, async () => checkRateLimit("submitGuess", "user-1"));
+
+    await expect(
+      checkRateLimit("submitGuess", "user-1"),
+    ).resolves.toBeUndefined();
   });
 
   it("reports one outage once", async () => {

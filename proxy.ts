@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { Ratelimit } from "@upstash/ratelimit";
 import createMiddleware from "next-intl/middleware";
 
 import { env } from "@/lib/env";
 import { resolveAssetsHost } from "@/lib/game/asset-url";
-import { limitUnlessDown, redis } from "@/lib/redis";
+import { createFallbackLimiter } from "@/lib/rate-limit-fallback";
+import { limitUnlessDown, slidingLimiter } from "@/lib/redis";
 import { SECURITY_HEADERS } from "@/lib/security-headers";
 
 import { routing } from "./i18n/routing-config";
@@ -13,11 +13,11 @@ import { routing } from "./i18n/routing-config";
 const intlMiddleware = createMiddleware(routing);
 
 // Global IP limit: 100 requests per minute (DoS protection)
-const ratelimit = new Ratelimit({
-  analytics: true,
-  limiter: Ratelimit.slidingWindow(100, "1 m"),
-  redis,
-});
+const API_LIMIT = { requests: 100, windowMs: 60_000 };
+// The prefix is the library's default, which this limiter has always used.
+const ratelimit = slidingLimiter("@upstash/ratelimit", API_LIMIT);
+// Its own memory, so many /api addresses cannot crowd out the counts of the server actions.
+const allowedWhileDown = createFallbackLimiter(() => Date.now());
 
 /**
  * Content Security Policy for one response. Scripts run only with this request's nonce or when
@@ -91,16 +91,21 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith("/api")) {
     const ip = request.headers.get("x-forwarded-for") ?? "unknown";
     const result = await limitUnlessDown(ratelimit, ip);
+    const isAllowed =
+      result === null ? allowedWhileDown("api", ip, API_LIMIT) : result.success;
 
-    if (result?.success === false) {
+    if (!isAllowed) {
       return NextResponse.json(
         { error: "Rate limit exceeded. Please try again later." },
         {
-          headers: {
-            "X-RateLimit-Limit": result.limit.toString(),
-            "X-RateLimit-Remaining": result.remaining.toString(),
-            "X-RateLimit-Reset": result.reset.toString(),
-          },
+          headers:
+            result === null
+              ? {}
+              : {
+                  "X-RateLimit-Limit": result.limit.toString(),
+                  "X-RateLimit-Remaining": result.remaining.toString(),
+                  "X-RateLimit-Reset": result.reset.toString(),
+                },
           status: 429,
         },
       );
