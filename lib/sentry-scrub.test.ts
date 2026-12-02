@@ -62,8 +62,11 @@ describe("scrubEvent", () => {
     const scrubbed = scrubEvent({
       ...withMessage("Error"),
       breadcrumbs: [
-        { category: "navigation", data: { from: withFragment, to: "/pl" } },
-        { category: "fetch", data: { url: `${withFragment}x` } },
+        {
+          category: "navigation",
+          data: { from: "/pl#access_token=a&refresh_token=b", to: "/pl" },
+        },
+        { category: "fetch", data: { url: withFragment } },
       ],
       request: { url: withFragment },
     });
@@ -71,8 +74,11 @@ describe("scrubEvent", () => {
     expect(JSON.stringify(scrubbed)).not.toContain("refresh_token");
     expect(scrubbed?.request?.url).toBe("https://example.com/pl");
     expect(scrubbed?.breadcrumbs?.[0]?.data).toEqual({
-      from: "https://example.com/pl",
+      from: "/pl",
       to: "/pl",
+    });
+    expect(scrubbed?.breadcrumbs?.[1]?.data).toEqual({
+      url: "https://example.com/pl",
     });
   });
 
