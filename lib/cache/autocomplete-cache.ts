@@ -16,6 +16,7 @@ import { redis } from "@/lib/redis";
 import type { PerfumeSuggestion } from "@/lib/types/game";
 
 /** What a cache entry must hold; anything else (a stale format, a foreign writer) is a miss. */
+// jscpd:ignore-start -- a run of string fields like other row schemas; each describes its own data
 const cachedSuggestionsSchema = z.array(
   z.object({
     brand_masked: z.string(),
@@ -29,6 +30,7 @@ const cachedSuggestionsSchema = z.array(
     year: z.string().nullable(),
   }),
 ) satisfies z.ZodType<PerfumeSuggestion[]>;
+// jscpd:ignore-end
 
 const CACHE_PREFIX = "autocomplete:v4";
 const CACHE_TTL = 300; // seconds – perfume dataset refreshes once daily
