@@ -40,9 +40,9 @@ function signIn(userId: string) {
 }
 
 /** `from` of an admin double whose ownership read finds a session with a token hash. */
-function ownedSessionRead() {
+function ownedSessionRead(eq = vi.fn().mockReturnThis()) {
   return vi.fn().mockReturnValue({
-    eq: vi.fn().mockReturnThis(),
+    eq,
     select: vi.fn().mockReturnThis(),
     single: vi.fn().mockResolvedValue({
       data: { session_token_hash: "hash-xyz" },
@@ -215,14 +215,18 @@ describe("revokeSession", () => {
 
   it("returns success and revalidates path when session revoked successfully", async () => {
     signIn("user-123");
+    const eq = vi.fn().mockReturnThis();
     vi.mocked(createAdminClient).mockReturnValue({
-      from: ownedSessionRead(),
+      from: ownedSessionRead(eq),
       rpc: vi.fn().mockResolvedValue({ error: null }),
     } as never);
 
     const result = await revokeSession(VALID_UUID);
 
     expect(result).toEqual({ success: true });
+    // The server client bypasses RLS: only the owner filter keeps another user's session out.
+    expect(eq).toHaveBeenCalledWith("id", VALID_UUID);
+    expect(eq).toHaveBeenCalledWith("user_id", "user-123");
     expect(revalidatePath).toHaveBeenCalledWith("/");
     expect(revalidatePath).toHaveBeenCalledWith(
       "/[locale]/auth/sessions",

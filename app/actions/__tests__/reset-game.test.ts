@@ -91,23 +91,29 @@ describe("resetGame", () => {
     mockUserClient();
 
     const results = makeDeleteChain();
+    const sessions = makeDeleteChain();
     // The sessions table is first read for the challenge of the caller's row, then deleted from.
-    const sessions = Object.assign(makeDeleteChain(), {
+    const sessionRead = {
+      eq: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       single: vi
         .fn()
         .mockResolvedValue({ data: { challenge_id: CHALLENGE_ID } }),
-    });
+    };
+    const sessionChains = [sessionRead, sessions];
     const adminFrom = vi
       .fn()
       .mockImplementation((table: string) =>
-        table === "game_results" ? results : sessions,
+        table === "game_results" ? results : sessionChains.shift(),
       );
     vi.mocked(createAdminClient).mockReturnValue({ from: adminFrom } as never);
 
     const result = await resetGame(SESSION_ID);
 
     expect(result).toEqual({ success: true });
+    // The server client bypasses RLS: the read finds the challenge only in the caller's row.
+    expect(sessionRead.eq).toHaveBeenCalledWith("id", SESSION_ID);
+    expect(sessionRead.eq).toHaveBeenCalledWith("player_id", USER_ID);
     expect(adminFrom).toHaveBeenCalledWith("game_results");
     expect(adminFrom).toHaveBeenCalledWith("game_sessions");
     for (const chain of [results, sessions]) {
@@ -115,6 +121,5 @@ describe("resetGame", () => {
       expect(chain.eq).toHaveBeenCalledWith("player_id", USER_ID);
       expect(chain.eq).toHaveBeenCalledWith("challenge_id", CHALLENGE_ID);
     }
-    expect(sessions.eq).toHaveBeenCalledWith("id", SESSION_ID);
   });
 });

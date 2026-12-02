@@ -615,21 +615,19 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
 
   const { data: session, error: sessionError } = (await createAdminClient()
     .from("game_sessions")
-    .select("challenge_id, attempts_count, player_id, status")
+    .select("challenge_id, attempts_count, status")
     .eq("id", sessionId)
     .eq("player_id", user.id)
     .single()) as {
     data: {
       attempts_count: number;
       challenge_id: string;
-      player_id: string;
       status: string;
     } | null;
     error: Error | null;
   };
 
   if (sessionError || !session) throw new Error("Session not found");
-  if (session.player_id !== user.id) throw new Error("Unauthorized");
 
   const perfumeId = await fetchChallengePerfumeId(session.challenge_id);
 
