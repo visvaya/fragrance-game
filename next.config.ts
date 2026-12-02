@@ -94,10 +94,10 @@ const nextConfig: NextConfig = {
         source: "/ph-proxy/decide",
         destination: `${posthogHost}/decide`,
       },
-      // Supabase Proxy
+      // Supabase proxy for the browser client, which only calls the auth server.
       {
-        source: "/api/db/:path*",
-        destination: `${supabaseUrl}/:path*`,
+        source: "/api/db/auth/v1/:path*",
+        destination: `${supabaseUrl}/auth/v1/:path*`,
       },
     ];
   },

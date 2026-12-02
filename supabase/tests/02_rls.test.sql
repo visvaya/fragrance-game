@@ -327,9 +327,9 @@ SELECT ok(
 );
 
 SELECT ok(
-  has_table_privilege('authenticated', 'public.game_sessions', 'SELECT')
-    AND has_table_privilege('authenticated', 'public.game_results', 'SELECT'),
-  'authenticated keeps SELECT on its own game rows (server actions read them under RLS)'
+  NOT has_table_privilege('authenticated', 'public.game_sessions', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.game_results', 'SELECT'),
+  'authenticated cannot read game rows: the server reads them with an owner filter'
 );
 
 SELECT ok(
