@@ -51,7 +51,7 @@ export async function getSessions(): Promise<
     user_id: string;
   }[]
 > {
-  const { supabase, user } = await getRequestUser();
+  const { user } = await getRequestUser();
 
   if (!user) {
     return [];
@@ -59,7 +59,8 @@ export async function getSessions(): Promise<
 
   await checkRateLimit("getSessions", user.id);
 
-  const { data: sessions } = await supabase
+  // The server client bypasses RLS: the user_id filter keeps the list to the caller's sessions.
+  const { data: sessions } = await createAdminClient()
     .from("user_sessions")
     .select(
       "id, created_at, last_active_at, device_info, ip_address, revoked_at, user_id",
@@ -79,7 +80,7 @@ export async function revokeSession(
   sessionId: string,
 ): Promise<{ error: string; success: false } | { success: true }> {
   z.uuid().parse(sessionId);
-  const { supabase, user: currentUser } = await getRequestUser();
+  const { user: currentUser } = await getRequestUser();
   const adminSupabase = createAdminClient();
 
   if (!currentUser) {
@@ -90,7 +91,7 @@ export async function revokeSession(
 
   // 1. Get the auth session ID (stored in session_token_hash)
   // Verify ownership: session must belong to current user
-  const { data: sessionData, error: fetchError } = await supabase
+  const { data: sessionData, error: fetchError } = await adminSupabase
     .from("user_sessions")
     .select("session_token_hash")
     .eq("id", sessionId)

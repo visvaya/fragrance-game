@@ -52,7 +52,7 @@ import {
 } from "@/lib/game/session-writes";
 import { isRateLimitError } from "@/lib/rate-limit-error";
 import { checkRateLimit } from "@/lib/redis";
-import { createAdminClient, type createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import { getRequestUser } from "@/lib/supabase/request-user";
 
 import type { TablesUpdate } from "@/types/supabase";
@@ -124,13 +124,13 @@ async function requireUser(
   unauthorizedLog: string,
   logContext: Record<string, string>,
 ) {
-  const { error: userError, supabase, user } = await getRequestUser();
+  const { error: userError, user } = await getRequestUser();
 
   if (!user) {
     console.error(unauthorizedLog, { ...logContext, userError });
     throw new Error("Unauthorized");
   }
-  return { supabase, user };
+  return user;
 }
 
 /** Row of `game_sessions` that a move (guess or skip) reads. */
@@ -146,17 +146,21 @@ type MoveSession = {
   status: string;
 };
 
-/** Loads the session a move is made in under the caller's RLS; throws when it is not found. */
+/**
+ * Loads the session a move is made in; throws when it is not found. The server client
+ * bypasses RLS, so the owner filter is what keeps a player out of another player's session.
+ */
 async function loadMoveSession(
-  supabase: Awaited<ReturnType<typeof createClient>>,
   sessionId: string,
+  playerId: string,
 ): Promise<MoveSession> {
-  const { data: session, error: sessionError } = (await supabase
+  const { data: session, error: sessionError } = (await createAdminClient()
     .from("game_sessions")
     .select(
       "id, last_nonce, status, attempts_count, challenge_id, player_id, guesses, start_time, metadata",
     )
     .eq("id", sessionId)
+    .eq("player_id", playerId)
     .limit(1)
     .single()) as { data: MoveSession | null; error: Error | null };
 
@@ -176,13 +180,12 @@ async function beginMove(
   // One time for the whole move of a started game: a guess made before the deadline counts, even
   // when the writes end after it. A game's first move is dated after its session is created.
   const now = new Date();
-  const { supabase, user } = await requireUser(
-    `${action}: Unauthorized access`,
-    { sessionId },
-  );
+  const user = await requireUser(`${action}: Unauthorized access`, {
+    sessionId,
+  });
   await checkRateLimit(action, user.id);
 
-  const session = await loadMoveSession(supabase, sessionId);
+  const session = await loadMoveSession(sessionId, user.id);
   if (String(session.last_nonce) !== clientNonce) {
     throw new Error(`CONFLICT:${session.last_nonce}`);
   }
@@ -418,18 +421,15 @@ type ExistingSession = {
   status: string;
 };
 
-type UserClient = Awaited<ReturnType<typeof createClient>>;
-
 /**
- * Reads the player's session for the challenge with the player's own client.
+ * Reads the player's session for the challenge with the server client, filtered by owner.
  * Returns null when the player has not started this challenge yet.
  */
 async function loadPlayerSession(
-  supabase: UserClient,
   playerId: string,
   challengeId: string,
 ): Promise<ExistingSession | null> {
-  const { data, error } = (await supabase
+  const { data, error } = (await createAdminClient()
     .from("game_sessions")
     .select("id, last_nonce, attempts_count, guesses, status")
     .eq("player_id", playerId)
@@ -486,7 +486,6 @@ async function resumeGameSession(
 }
 
 async function createNewGameSession(
-  supabase: UserClient,
   challengeId: string,
   userId: string,
 ): Promise<StartGameResponse> {
@@ -509,7 +508,7 @@ async function createNewGameSession(
   );
 
   if (isUniqueViolation(insertError)) {
-    const stored = await loadPlayerSession(supabase, userId, challengeId);
+    const stored = await loadPlayerSession(userId, challengeId);
     if (stored) {
       return resumeGameSession(challengeId, stored);
     }
@@ -560,20 +559,17 @@ export async function startGame(
   challengeId: string,
 ): Promise<StartGameResponse> {
   z.uuid().parse(challengeId);
-  const { supabase, user } = await requireUser(
-    "startGame: Unauthorized access",
-    {
-      challengeId,
-    },
-  );
+  const user = await requireUser("startGame: Unauthorized access", {
+    challengeId,
+  });
 
-  const existing = await loadPlayerSession(supabase, user.id, challengeId);
+  const existing = await loadPlayerSession(user.id, challengeId);
   if (existing) {
     return resumeGameSession(challengeId, existing);
   }
 
   // Rate limiting: only applies to creating NEW sessions, not resuming existing ones
-  return createNewGameSession(supabase, challengeId, user.id);
+  return createNewGameSession(challengeId, user.id);
 }
 
 /**
@@ -613,27 +609,25 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
     throw new Error("Invalid session ID");
   }
 
-  const { supabase, user } = await requireUser(
-    "getImageUrlForStep: Unauthorized access",
-    { sessionId },
-  );
+  const user = await requireUser("getImageUrlForStep: Unauthorized access", {
+    sessionId,
+  });
 
-  const { data: session, error: sessionError } = (await supabase
+  const { data: session, error: sessionError } = (await createAdminClient()
     .from("game_sessions")
-    .select("challenge_id, attempts_count, player_id, status")
+    .select("challenge_id, attempts_count, status")
     .eq("id", sessionId)
+    .eq("player_id", user.id)
     .single()) as {
     data: {
       attempts_count: number;
       challenge_id: string;
-      player_id: string;
       status: string;
     } | null;
     error: Error | null;
   };
 
   if (sessionError || !session) throw new Error("Session not found");
-  if (session.player_id !== user.id) throw new Error("Unauthorized");
 
   const perfumeId = await fetchChallengePerfumeId(session.challenge_id);
 
@@ -1026,23 +1020,23 @@ export async function resetGame(
     throw new Error("Invalid session ID");
   }
 
-  const { supabase, user } = await requireUser(
-    "resetGame: Unauthorized access",
-    { sessionId },
-  );
+  const user = await requireUser("resetGame: Unauthorized access", {
+    sessionId,
+  });
 
-  const { data: sessionData } = await supabase
+  // Players cannot delete their game rows (anti-replay), so the debug reset reads
+  // and deletes with the service role, scoped to the caller by the owner filter.
+  const adminSupabase = createAdminClient();
+  const { data: sessionData } = await adminSupabase
     .from("game_sessions")
     .select("challenge_id")
     .eq("id", sessionId)
+    .eq("player_id", user.id)
     .single();
 
   const targetChallengeId = sessionData?.challenge_id;
   if (!targetChallengeId) return { success: true };
 
-  // Players have no DELETE rights on their game rows (anti-replay), so the
-  // debug reset deletes with the service role, still scoped to the caller.
-  const adminSupabase = createAdminClient();
   await adminSupabase
     .from("game_results")
     .delete()

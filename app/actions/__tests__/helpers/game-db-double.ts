@@ -1,6 +1,7 @@
 /**
- * In-memory Supabase doubles for the game server actions: the player's client reads
- * its own session rows, the service-role client records every insert and update.
+ * In-memory Supabase doubles for the game server actions: the player's client only
+ * authenticates, the service-role client serves every data read and records every
+ * insert and update.
  * Test files still declare their own `vi.mock` calls for `@/lib/supabase/server`.
  */
 import { vi } from "vitest";
@@ -49,7 +50,7 @@ export type Session = {
   status: string;
 };
 type Result = { data: unknown; error: unknown };
-type Query = {
+export type Query = {
   columns: string;
   eqs: Record<string, unknown>;
   op: string;
@@ -67,6 +68,8 @@ type AdminOptions = {
   failResultInsert?: boolean;
   /** The session insert fails with this error and writes no row. */
   insertError?: { code: string; message: string };
+  /** The resume lookup by player and challenge fails with this error. */
+  lookupError?: { code: string; message: string };
   /** `snapshot_metadata` of the challenge row; an empty object when omitted. */
   snapshot?: Record<string, unknown>;
   /** Row a parallel start stored before the failed insert; the resume lookup then finds it. */
@@ -104,9 +107,9 @@ type ClientDouble = {
 
 /**
  * Supabase client double. With `writes === null` it is the player's client and any
- * write throws; otherwise every insert and update is recorded in `writes`.
+ * data read or write throws; otherwise every insert and update is recorded in `writes`.
  */
-export const makeClient = (
+const makeClient = (
   resolve: (query: Query) => Result,
   writes: Write[] | null,
   user?: SignedInUser,
@@ -119,6 +122,11 @@ export const makeClient = (
       }),
     },
     from: (table: string) => {
+      if (writes === null) {
+        throw new Error(
+          `the player's client must not read the data API (${table})`,
+        );
+      }
       const eqs: Record<string, unknown> = {};
       let columns = "";
       let op = "select";
@@ -128,9 +136,6 @@ export const makeClient = (
         await Promise.resolve(resolve({ columns, eqs, op, table, values }));
       const write =
         (kind: "insert" | "update") => (payload: Record<string, unknown>) => {
-          if (writes === null) {
-            throw new Error(`user client must not ${kind} ${table}`);
-          }
           op = kind;
           values = payload;
           writes.push({ columns, eqs, op: kind, table, values: payload });
@@ -146,7 +151,10 @@ export const makeClient = (
       // One session per player and challenge: the player's lookup by player id takes the
       // only row, so it neither orders nor limits.
       const playerLookup = () =>
-        writes === null && table === "game_sessions" && "player_id" in eqs;
+        table === "game_sessions" &&
+        op === "select" &&
+        "player_id" in eqs &&
+        !("id" in eqs);
       for (const method of ["limit", "order"]) {
         chain[method] = () => {
           if (playerLookup()) forbidden(method)();
@@ -177,15 +185,28 @@ export const makeClient = (
   };
 };
 
-/** The player's client reads only game_sessions: by player (resume lookup) or by id. */
-function userResolver(db: SharedRows) {
-  return ({ eqs, table }: Query): Result => {
-    if (table !== "game_sessions") {
-      return { data: null, error: { message: `unexpected read of ${table}` } };
-    }
-    if ("player_id" in eqs) return { data: db.existing, error: null };
-    return { data: db.session, error: null };
-  };
+/**
+ * A session read by id (a move) or by player and challenge (the resume lookup). Like the
+ * query's owner filter, it returns a row only when its `player_id` matches.
+ */
+function readSession(
+  db: SharedRows,
+  options: AdminOptions,
+  eqs: Record<string, unknown>,
+): Result {
+  const byId = "id" in eqs;
+  if (!byId && options.lookupError !== undefined) {
+    return { data: null, error: options.lookupError };
+  }
+  const row = (byId ? db.session : db.existing) as {
+    player_id?: unknown;
+  } | null;
+  if (row !== null && row.player_id === eqs["player_id"]) {
+    return { data: row, error: null };
+  }
+  return byId
+    ? { data: null, error: { code: "PGRST116", message: "0 rows" } }
+    : { data: null, error: null };
 }
 
 /**
@@ -238,7 +259,7 @@ function writeSession(
 
 /** The service role reads the catalog and applies session writes to the shared rows. */
 function adminResolver(db: SharedRows, options: AdminOptions) {
-  return ({ columns, op, table, values }: Query): Result => {
+  return ({ columns, eqs, op, table, values }: Query): Result => {
     switch (table) {
       case "daily_challenges": {
         if (columns === "challenge_date") return readChallengeDate(options);
@@ -260,7 +281,9 @@ function adminResolver(db: SharedRows, options: AdminOptions) {
           : { data: null, error: null };
       }
       case "game_sessions": {
-        return writeSession(db, options, op, values);
+        return op === "select"
+          ? readSession(db, options, eqs)
+          : writeSession(db, options, op, values);
       }
       case "perfume_assets": {
         return {
@@ -295,6 +318,8 @@ function adminResolver(db: SharedRows, options: AdminOptions) {
 export const useClients = (setup: {
   admin?: AdminOptions;
   existing?: Session;
+  /** Every select the service role answers is recorded here. */
+  reads?: Query[];
   session: Session;
   user?: SignedInUser;
 }): Write[] => {
@@ -304,10 +329,14 @@ export const useClients = (setup: {
   };
   const writes: Write[] = [];
   vi.mocked(createClient).mockResolvedValue(
-    makeClient(userResolver(db), null, setup.user) as never,
+    makeClient(() => ({ data: null, error: null }), null, setup.user) as never,
   );
+  const resolveAdmin = adminResolver(db, setup.admin ?? {});
   vi.mocked(createAdminClient).mockReturnValue(
-    makeClient(adminResolver(db, setup.admin ?? {}), writes) as never,
+    makeClient((query) => {
+      if (query.op === "select") setup.reads?.push(query);
+      return resolveAdmin(query);
+    }, writes) as never,
   );
   return writes;
 };

@@ -2,11 +2,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getRequestUser } from "@/lib/supabase/request-user";
+import { createAdminClient } from "@/lib/supabase/server";
 
 import { hasUnfinishedSession } from "../unfinished-session";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/request-user", () => ({ getRequestUser: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ createAdminClient: vi.fn() }));
 
 const CHALLENGE_ID = "550e8400-e29b-41d4-a716-446655440000";
 const PLAYER = { id: "player-1" };
@@ -27,9 +29,11 @@ function requestWith(
   };
   vi.mocked(getRequestUser).mockResolvedValue({
     error: null,
-    supabase: { from: () => query },
     user,
   } as unknown as Awaited<ReturnType<typeof getRequestUser>>);
+  vi.mocked(createAdminClient).mockReturnValue({
+    from: () => query,
+  } as unknown as ReturnType<typeof createAdminClient>);
   return filters;
 }
 

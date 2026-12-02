@@ -6,17 +6,19 @@ import { revokeSession } from "@/app/actions/auth-actions";
 import { SessionCard } from "@/components/auth/session-card";
 import { MAX_LISTED_SESSIONS } from "@/lib/constants";
 import { getRequestUser } from "@/lib/supabase/request-user";
+import { createAdminClient } from "@/lib/supabase/server";
 
 /** Displays all active sessions for the authenticated user with option to revoke each. */
 export default async function SessionsPage() {
-  const { supabase, user } = await getRequestUser();
+  const { user } = await getRequestUser();
   const t = await getTranslations("Sessions");
 
   if (!user) {
     redirect("/auth/login");
   }
 
-  const { data: sessions } = await supabase
+  // The server client bypasses RLS: the user_id filter keeps the list to the caller's sessions.
+  const { data: sessions } = await createAdminClient()
     .from("user_sessions")
     .select(
       "id, user_id, device_info, ip_address, last_active_at, created_at, revoked_at",

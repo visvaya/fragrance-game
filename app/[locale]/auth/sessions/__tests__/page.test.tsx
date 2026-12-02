@@ -22,15 +22,12 @@ vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
 }));
 
+const sessionsEq = vi.hoisted(() => vi.fn().mockReturnThis());
+
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn().mockResolvedValue({
-    auth: {
-      getUser: vi
-        .fn()
-        .mockResolvedValue({ data: { user: { id: "user-123" } } }),
-    },
+  createAdminClient: vi.fn().mockReturnValue({
     from: vi.fn().mockReturnValue({
-      eq: vi.fn().mockReturnThis(),
+      eq: sessionsEq,
       is: vi.fn().mockReturnThis(),
       limit: vi.fn().mockResolvedValue({
         data: [{ id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11" }],
@@ -38,6 +35,13 @@ vi.mock("@/lib/supabase/server", () => ({
       order: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
     }),
+  }),
+  createClient: vi.fn().mockResolvedValue({
+    auth: {
+      getUser: vi
+        .fn()
+        .mockResolvedValue({ data: { user: { id: "user-123" } } }),
+    },
   }),
 }));
 
@@ -48,5 +52,12 @@ describe("SessionsPage", () => {
     expect(vi.mocked(SessionCard).mock.lastCall?.[0].onRevoke).toBe(
       revokeSession,
     );
+  });
+
+  it("lists only the signed-in user's sessions", async () => {
+    render(await SessionsPage());
+
+    // The server client bypasses RLS: only the owner filter keeps other users' sessions out.
+    expect(sessionsEq).toHaveBeenCalledWith("user_id", "user-123");
   });
 });

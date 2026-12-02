@@ -60,8 +60,8 @@ function makeDeleteChain(): DeleteChain {
   return chain;
 }
 
-/** User client: authenticated user whose own session row points at CHALLENGE_ID. */
-function mockUserClient(userFrom: ReturnType<typeof vi.fn>): void {
+/** User client: only authenticates; the data API is read with the service role. */
+function mockUserClient(): void {
   vi.mocked(createClient).mockResolvedValue({
     auth: {
       getUser: vi.fn().mockResolvedValue({
@@ -69,7 +69,6 @@ function mockUserClient(userFrom: ReturnType<typeof vi.fn>): void {
         error: null,
       }),
     },
-    from: userFrom,
   } as never);
 }
 
@@ -89,28 +88,32 @@ describe("resetGame", () => {
   });
 
   it("deletes the caller's rows with the service role", async () => {
-    const sessionLookup = {
+    mockUserClient();
+
+    const results = makeDeleteChain();
+    const sessions = makeDeleteChain();
+    // The sessions table is first read for the challenge of the caller's row, then deleted from.
+    const sessionRead = {
       eq: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       single: vi
         .fn()
         .mockResolvedValue({ data: { challenge_id: CHALLENGE_ID } }),
     };
-    const userFrom = vi.fn().mockReturnValue(sessionLookup);
-    mockUserClient(userFrom);
-
-    const results = makeDeleteChain();
-    const sessions = makeDeleteChain();
+    const sessionChains = [sessionRead, sessions];
     const adminFrom = vi
       .fn()
       .mockImplementation((table: string) =>
-        table === "game_results" ? results : sessions,
+        table === "game_results" ? results : sessionChains.shift(),
       );
     vi.mocked(createAdminClient).mockReturnValue({ from: adminFrom } as never);
 
     const result = await resetGame(SESSION_ID);
 
     expect(result).toEqual({ success: true });
+    // The server client bypasses RLS: the read finds the challenge only in the caller's row.
+    expect(sessionRead.eq).toHaveBeenCalledWith("id", SESSION_ID);
+    expect(sessionRead.eq).toHaveBeenCalledWith("player_id", USER_ID);
     expect(adminFrom).toHaveBeenCalledWith("game_results");
     expect(adminFrom).toHaveBeenCalledWith("game_sessions");
     for (const chain of [results, sessions]) {
@@ -118,6 +121,5 @@ describe("resetGame", () => {
       expect(chain.eq).toHaveBeenCalledWith("player_id", USER_ID);
       expect(chain.eq).toHaveBeenCalledWith("challenge_id", CHALLENGE_ID);
     }
-    expect(userFrom).not.toHaveBeenCalledWith("game_results");
   });
 });

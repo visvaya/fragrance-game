@@ -143,9 +143,9 @@ function resolveQuery(
       if (op === "insert" || op === "update") {
         return { data: ACTIVE_SESSION, error: null };
       }
-      if ("player_id" in eqs)
-        return { data: state.existingSession, error: null };
-      return { data: ACTIVE_SESSION, error: null };
+      // A read by id is a move or an image lookup; by player and challenge, the resume lookup.
+      if ("id" in eqs) return { data: ACTIVE_SESSION, error: null };
+      return { data: state.existingSession, error: null };
     }
     case "perfume_assets": {
       return {

@@ -40,7 +40,8 @@ function makeSession(attemptsCount = 2) {
   };
 }
 
-function makeClientMock(session: ReturnType<typeof makeSession>) {
+/** The player's client only authenticates; the data API is read with the service role. */
+function makeClientMock() {
   return {
     auth: {
       getUser: vi.fn().mockResolvedValue({
@@ -48,17 +49,8 @@ function makeClientMock(session: ReturnType<typeof makeSession>) {
         error: null,
       }),
     },
-    from: vi.fn().mockReturnValue({
-      eq: vi.fn().mockReturnThis(),
-      insert: vi.fn().mockResolvedValue({ error: null }),
-      limit: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      single: vi.fn().mockResolvedValue({ data: session, error: null }),
-      update: vi.fn().mockReturnValue({
-        eq: vi.fn().mockReturnValue({
-          eq: vi.fn().mockResolvedValue({ error: null }),
-        }),
-      }),
+    from: vi.fn(() => {
+      throw new Error("the player's client must not read the data API");
     }),
   };
 }
@@ -83,27 +75,44 @@ const SESSION_ROW = {
   status: "active",
 };
 
-/** Row the admin double returns from `.single()` for each table. */
-function adminRow(table: string) {
+/** Row the admin double returns from `.single()`: the move's session, then the updated row. */
+function adminRow(
+  table: string,
+  session: ReturnType<typeof makeSession>,
+  updated: boolean,
+) {
   if (table === "perfumes") return ANSWER_ROW;
-  if (table === "game_sessions") return SESSION_ROW;
+  if (table === "game_sessions") return updated ? SESSION_ROW : session;
   return {
     grace_deadline_at_utc: new Date(Date.now() + 86_400_000).toISOString(),
     perfume_id: "p1",
   };
 }
 
-function makeAdminMock() {
+function makeAdminMock(session: ReturnType<typeof makeSession>) {
   return {
-    from: vi.fn((table: string) => ({
-      eq: vi.fn().mockReturnThis(),
-      in: vi.fn().mockReturnThis(),
-      insert: vi.fn().mockResolvedValue({ error: null }),
-      limit: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      single: vi.fn().mockResolvedValue({ data: adminRow(table), error: null }),
-      update: vi.fn().mockReturnThis(),
-    })),
+    from: vi.fn((table: string) => {
+      let updated = false;
+      const chain = {
+        eq: vi.fn().mockReturnThis(),
+        in: vi.fn().mockReturnThis(),
+        insert: vi.fn().mockResolvedValue({ error: null }),
+        limit: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
+        single: vi.fn(
+          async () =>
+            await Promise.resolve({
+              data: adminRow(table, session, updated),
+              error: null,
+            }),
+        ),
+        update: vi.fn(() => {
+          updated = true;
+          return chain;
+        }),
+      };
+      return chain;
+    }),
   };
 }
 
@@ -111,11 +120,10 @@ describe("skipAttempt", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("returns active status when attempts remain", async () => {
-    vi.mocked(createClient).mockResolvedValue(
-      makeClientMock(makeSession(2)) as any,
+    vi.mocked(createClient).mockResolvedValue(makeClientMock() as any);
+    vi.mocked(createAdminClient).mockReturnValue(
+      makeAdminMock(makeSession(2)) as any,
     );
-
-    vi.mocked(createAdminClient).mockReturnValue(makeAdminMock() as any);
 
     const result = await skipAttempt(SESSION_ID, NONCE);
 
@@ -125,10 +133,10 @@ describe("skipAttempt", () => {
   });
 
   it("returns level-2 clues after skipping attempt 1", async () => {
-    vi.mocked(createClient).mockResolvedValue(
-      makeClientMock(makeSession(0)) as any,
+    vi.mocked(createClient).mockResolvedValue(makeClientMock() as any);
+    vi.mocked(createAdminClient).mockReturnValue(
+      makeAdminMock(makeSession(0)) as any,
     );
-    vi.mocked(createAdminClient).mockReturnValue(makeAdminMock() as any);
 
     const result = await skipAttempt(SESSION_ID, NONCE);
 
@@ -137,10 +145,10 @@ describe("skipAttempt", () => {
   });
 
   it("returns fully revealed clues after the final skip", async () => {
-    vi.mocked(createClient).mockResolvedValue(
-      makeClientMock(makeSession(5)) as any,
+    vi.mocked(createClient).mockResolvedValue(makeClientMock() as any);
+    vi.mocked(createAdminClient).mockReturnValue(
+      makeAdminMock(makeSession(5)) as any,
     );
-    vi.mocked(createAdminClient).mockReturnValue(makeAdminMock() as any);
 
     const result = await skipAttempt(SESSION_ID, NONCE);
 
@@ -152,11 +160,10 @@ describe("skipAttempt", () => {
   });
 
   it("returns lost when last attempt is skipped (attempts_count = 5)", async () => {
-    vi.mocked(createClient).mockResolvedValue(
-      makeClientMock(makeSession(5)) as any,
+    vi.mocked(createClient).mockResolvedValue(makeClientMock() as any);
+    vi.mocked(createAdminClient).mockReturnValue(
+      makeAdminMock(makeSession(5)) as any,
     );
-
-    vi.mocked(createAdminClient).mockReturnValue(makeAdminMock() as any);
 
     const result = await skipAttempt(SESSION_ID, NONCE);
 
@@ -170,10 +177,9 @@ describe("skipAttempt", () => {
         { isCorrect: false, perfumeId: "g1", timestamp: "t" },
       ] as never[],
     };
-    const client = makeClientMock(session);
-    vi.mocked(createClient).mockResolvedValue(client as any);
+    vi.mocked(createClient).mockResolvedValue(makeClientMock() as any);
 
-    const admin = makeAdminMock();
+    const admin = makeAdminMock(session);
     const adminUpdate = vi.fn().mockReturnThis();
     vi.mocked(createAdminClient).mockReturnValue({
       from: vi.fn((table: string) => {
@@ -200,7 +206,8 @@ describe("skipAttempt", () => {
   it("throws on nonce mismatch", async () => {
     const session = { ...makeSession(), last_nonce: "DIFFERENT" };
 
-    vi.mocked(createClient).mockResolvedValue(makeClientMock(session) as any);
+    vi.mocked(createClient).mockResolvedValue(makeClientMock() as any);
+    vi.mocked(createAdminClient).mockReturnValue(makeAdminMock(session) as any);
 
     await expect(skipAttempt(SESSION_ID, "WRONG")).rejects.toThrow(
       "CONFLICT:DIFFERENT",
