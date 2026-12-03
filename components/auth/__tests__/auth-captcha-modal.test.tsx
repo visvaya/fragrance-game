@@ -128,6 +128,28 @@ describe("AuthCaptchaModal", () => {
     );
   });
 
+  it("moves focus into itself when it appears over the page", () => {
+    const { rerenderStage } = renderModal("pending");
+    rerenderStage("interactive");
+    expect(screen.getByRole("alertdialog")).toHaveFocus();
+  });
+
+  it("leaves focus in another open dialog, such as the sign-in form being typed in", () => {
+    // A focus trap would take focus back and select the typed text, so the next key replaced it.
+    const signIn = document.createElement("div");
+    signIn.setAttribute("role", "dialog");
+    const email = document.createElement("input");
+    signIn.append(email);
+    document.body.append(signIn);
+    email.focus();
+
+    const { rerenderStage } = renderModal("pending");
+    rerenderStage("interactive");
+
+    expect(email).toHaveFocus();
+    signIn.remove();
+  });
+
   it("says why the check failed", () => {
     renderModal("failed", { failure: "challenge" });
     expect(screen.getByRole("alertdialog")).toHaveTextContent(

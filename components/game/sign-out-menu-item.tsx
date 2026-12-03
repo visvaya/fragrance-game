@@ -2,6 +2,8 @@
 
 import { useTranslations } from "next-intl";
 
+import { reloadAfterSignOut } from "@/components/auth/signed-out-notice";
+
 /**
  * Last item of the GameHeader menu for a registered player: signs out and reloads the page.
  * @param props - Component props.
@@ -23,7 +25,7 @@ export function SignOutMenuItem({
         await createClient().auth.signOut();
         // Hard reload: reinitializes GameProvider with a new anonymous session,
         // which restores the "Zobacz profil" button in the menu.
-        globalThis.location.reload();
+        reloadAfterSignOut();
       }}
     >
       {t("signOut")}

@@ -62,6 +62,7 @@
     "signIn": "Zaloguj się",
     "createAccount": "Załóż konto",
     "signOut": "Wyloguj się",
+    "signedOut": "Wylogowano",
     "manageSessions": "Aktywne sesje",
     "signOutGlobal": "Wyloguj (Wszystkie urządzenia)",
     "profile": "Twój profil",

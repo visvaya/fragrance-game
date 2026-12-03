@@ -93,10 +93,13 @@ export function AuthCaptchaModal({
         // inside, such as in the widget) and gives it back to the page element that had it
         // when the dialog closes. Reading `stage` makes the callback run again when the widget
         // is replaced by the reload offer, which would otherwise drop focus to the page.
+        // Focus in another open dialog (the sign-in form) stays there: that dialog's focus trap
+        // would take it back and select the typed text, so the next key would replace it.
         ref={(node) => {
           if (stage === "pending" || stage === "attention" || !node) return;
           const previous = document.activeElement;
-          if (!node.contains(previous)) node.focus();
+          const isInOtherDialog = previous?.closest('[role="dialog"]') != null;
+          if (!node.contains(previous) && !isInOtherDialog) node.focus();
           return () => {
             if (previous instanceof HTMLElement && previous.isConnected)
               previous.focus();

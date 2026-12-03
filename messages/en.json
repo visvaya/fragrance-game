@@ -62,6 +62,7 @@
     "signIn": "Sign In",
     "createAccount": "Create Account",
     "signOut": "Sign Out",
+    "signedOut": "Signed out",
     "manageSessions": "Active Sessions",
     "signOutGlobal": "Sign Out (All Devices)",
     "profile": "Your Profile",
