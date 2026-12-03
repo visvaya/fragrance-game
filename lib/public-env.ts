@@ -17,3 +17,11 @@ export const publicEnv = {
   // Set by Vercel at build time (preview or production); unset on other hosts.
   NEXT_PUBLIC_VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV,
 } as const;
+
+/**
+ * True on a preview deployment. Previews run test games on made-up data, so analytics skip them
+ * on both the server and the browser.
+ */
+export function isPreviewDeployment(): boolean {
+  return publicEnv.NEXT_PUBLIC_VERCEL_ENV === "preview";
+}
