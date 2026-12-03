@@ -329,9 +329,14 @@ function adminResolver(db: SharedRows, options: AdminOptions) {
         };
       }
       case "perfumes": {
-        return op === "in"
-          ? { data: [{ ...PERFUME_ROW, id: GUESS_ID }], error: null }
-          : { data: PERFUME_ROW, error: null };
+        // The guessed perfume differs from the answer by name, so a guess is a miss, not the
+        // same scent in another concentration.
+        const guessedRow = { ...PERFUME_ROW, id: GUESS_ID, name: "No 5" };
+        if (op === "in") return { data: [guessedRow], error: null };
+        return {
+          data: eqs["id"] === GUESS_ID ? guessedRow : PERFUME_ROW,
+          error: null,
+        };
       }
       default: {
         return {
