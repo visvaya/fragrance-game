@@ -1,12 +1,16 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { revokeSession } from "@/app/actions/auth-actions";
+import { getSessions, revokeSession } from "@/app/actions/auth-actions";
 import { SessionCard } from "@/components/auth/session-card";
 
 import SessionsPage from "../page";
 
 vi.mock("@/app/actions/auth-actions", () => ({
+  getSessions: vi.fn().mockResolvedValue([
+    { id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", is_current: true },
+    { id: "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22", is_current: false },
+  ]),
   revokeSession: vi.fn(),
 }));
 
@@ -22,27 +26,8 @@ vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
 }));
 
-const sessionsEq = vi.hoisted(() => vi.fn().mockReturnThis());
-
-vi.mock("@/lib/supabase/server", () => ({
-  createAdminClient: vi.fn().mockReturnValue({
-    from: vi.fn().mockReturnValue({
-      eq: sessionsEq,
-      is: vi.fn().mockReturnThis(),
-      limit: vi.fn().mockResolvedValue({
-        data: [{ id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11" }],
-      }),
-      order: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-    }),
-  }),
-  createClient: vi.fn().mockResolvedValue({
-    auth: {
-      getUser: vi
-        .fn()
-        .mockResolvedValue({ data: { user: { id: "user-123" } } }),
-    },
-  }),
+vi.mock("@/lib/supabase/request-user", () => ({
+  getRequestUser: vi.fn().mockResolvedValue({ user: { id: "user-123" } }),
 }));
 
 describe("SessionsPage", () => {
@@ -54,10 +39,12 @@ describe("SessionsPage", () => {
     );
   });
 
-  it("lists only the signed-in user's sessions", async () => {
+  it("marks the current session from getSessions so it cannot be revoked", async () => {
     render(await SessionsPage());
 
-    // The server client bypasses RLS: only the owner filter keeps other users' sessions out.
-    expect(sessionsEq).toHaveBeenCalledWith("user_id", "user-123");
+    expect(getSessions).toHaveBeenCalled();
+    expect(
+      vi.mocked(SessionCard).mock.calls.map(([props]) => props.isCurrent),
+    ).toEqual([true, false]);
   });
 });

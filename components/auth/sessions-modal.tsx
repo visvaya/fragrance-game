@@ -118,19 +118,8 @@ export function SessionsModal({
   const handleRevoke = async (sessionId: string) => {
     setRevokingId(sessionId);
     try {
-      // Check if this is the last session before revocation
-      const isLastSession = state.sessions.length === 1;
-
       const result = await revokeSession(sessionId);
       if (result.success) {
-        if (isLastSession) {
-          // Force immediate logout if the only session is revoked
-          const supabase = createClient();
-          await supabase.auth.signOut();
-          globalThis.location.reload();
-          return;
-        }
-
         toast.success(t("revokeSuccess"));
         // Optimistically remove from list or refetch
         setState((previous) => ({
@@ -238,19 +227,21 @@ export function SessionsModal({
                 </div>
               </div>
 
-              <Button
-                className="mt-2 w-full shrink-0 sm:mt-0 sm:w-auto"
-                disabled={!!revokingId}
-                onClick={async () => handleRevoke(session.id)}
-                size="sm"
-                variant="destructive"
-              >
-                {revokingId === session.id ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  t("revoke")
-                )}
-              </Button>
+              {!session.is_current && (
+                <Button
+                  className="mt-2 w-full shrink-0 sm:mt-0 sm:w-auto"
+                  disabled={!!revokingId}
+                  onClick={async () => handleRevoke(session.id)}
+                  size="sm"
+                  variant="destructive"
+                >
+                  {revokingId === session.id ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    t("revoke")
+                  )}
+                </Button>
+              )}
             </div>
           );
         })}

@@ -180,7 +180,7 @@ test("Revoking a session signs that device out at once", async ({
   const dialog = page.getByRole("dialog", { name: "Active Sessions" });
   await expect(
     dialog.getByRole("button", { name: "Revoke Session" }),
-  ).toHaveCount(2);
+  ).toHaveCount(1);
 
   await dialog
     .locator("div.rounded-lg.border", { hasText: "Safari on iOS" })
