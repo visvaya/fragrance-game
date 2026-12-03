@@ -39,6 +39,7 @@ type Session = {
   device_info: Json | null;
   id: string;
   ip_address: unknown;
+  is_current: boolean;
   last_active_at: string | null;
   revoked_at: string | null;
   user_id: string;
@@ -69,11 +70,9 @@ export function SessionsModal({
   user,
 }: SessionsModalProperties) {
   const [state, setState] = useState<{
-    currentSessionId: string | null;
     isLoading: boolean;
     sessions: Session[];
   }>({
-    currentSessionId: null,
     isLoading: true,
     sessions: [],
   });
@@ -101,36 +100,8 @@ export function SessionsModal({
 
       setState((previous) => ({ ...previous, isLoading: true }));
       try {
-        const data = await getSessions();
-        const newSessions: Session[] = data;
-
-        if (newSessions.length > 0) {
-          const sorted = newSessions.toSorted(
-            (a, b) =>
-              new Date(b.last_active_at ?? 0).getTime() -
-              new Date(a.last_active_at ?? 0).getTime(),
-          );
-
-          const currentUA = navigator.userAgent;
-          const match = sorted.find(
-            (s) => userAgentOf(s.device_info) === currentUA,
-          );
-          const newSessionId: string | null =
-            match?.id ?? sorted[0]?.id ?? null;
-
-          setState((previous) => ({
-            ...previous,
-            currentSessionId: newSessionId,
-            isLoading: false,
-            sessions: newSessions,
-          }));
-        } else {
-          setState((previous) => ({
-            ...previous,
-            isLoading: false,
-            sessions: newSessions,
-          }));
-        }
+        const sessions: Session[] = await getSessions();
+        setState({ isLoading: false, sessions });
       } catch (error) {
         console.error("Failed to fetch sessions", error);
         toast.error(t("fetchError"));
@@ -247,7 +218,7 @@ export function SessionsModal({
                     <span className="flex shrink-0 items-center gap-1">
                       <Globe className="size-3" />
                       {String(session.ip_address)}
-                      {session.id === state.currentSessionId && (
+                      {session.is_current && (
                         <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                           {t("currentDevice")}
                         </span>

@@ -34,6 +34,7 @@ const VALID_UUID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
 function signIn(userId: string) {
   vi.mocked(createClient).mockResolvedValue({
     auth: {
+      getClaims: vi.fn().mockResolvedValue({ data: null }),
       getUser: vi.fn().mockResolvedValue({ data: { user: { id: userId } } }),
     },
   } as never);
@@ -128,9 +129,51 @@ describe("getSessions", () => {
 
     const result = await getSessions();
 
-    expect(result).toEqual(mockSessions);
+    expect(result).toEqual([{ ...mockSessions[0], is_current: false }]);
     expect(eq).toHaveBeenCalledWith("user_id", "user-123");
     expect(limit).toHaveBeenCalledWith(MAX_LISTED_SESSIONS);
+  });
+
+  it("marks the session of this request by the token's session id", async () => {
+    const row = {
+      created_at: "2024-01-01",
+      device_info: { user_agent: "node" },
+      ip_address: MOCK_IP,
+      last_active_at: "2024-01-02",
+      revoked_at: null,
+      user_id: "user-123",
+    };
+    vi.mocked(createClient).mockResolvedValue({
+      auth: {
+        getClaims: vi
+          .fn()
+          .mockResolvedValue({ data: { claims: { session_id: "auth-b" } } }),
+        getUser: vi
+          .fn()
+          .mockResolvedValue({ data: { user: { id: "user-123" } } }),
+      },
+    } as never);
+    vi.mocked(createAdminClient).mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnThis(),
+        is: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue({
+          data: [
+            { ...row, id: "sess-a", session_token_hash: "auth-a" },
+            { ...row, id: "sess-b", session_token_hash: "auth-b" },
+          ],
+        }),
+        order: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
+      }),
+    } as never);
+
+    const result = await getSessions();
+
+    expect(result).toEqual([
+      { ...row, id: "sess-a", is_current: false },
+      { ...row, id: "sess-b", is_current: true },
+    ]);
   });
 
   it("returns empty array when DB returns null", async () => {

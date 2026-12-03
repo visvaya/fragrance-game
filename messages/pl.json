@@ -381,6 +381,7 @@
     "revoke": "Unieważnij sesję",
     "noSessions": "Nie znaleziono aktywnych sesji.",
     "unknownBrowser": "Nieznana przeglądarka",
+    "unknownDevice": "Nieznane urządzenie",
     "unknownOS": "Nieznany system",
     "browserOnOs": "{browser} na {os}",
     "revokeSuccess": "Sesja została unieważniona",
