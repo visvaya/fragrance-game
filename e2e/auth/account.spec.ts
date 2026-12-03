@@ -57,14 +57,19 @@ let userId = "";
 test.beforeEach(async ({}, testInfo) => {
   admin = createE2eAdminClient(requireConfig());
   email = `account-${testInfo.workerIndex}-${Date.now()}@example.com`;
+  userId = await createTestUser(true);
+});
+
+/** Creates the test user with the old password; unconfirmed, as after a sign-up whose link nobody opened. */
+async function createTestUser(confirmed: boolean): Promise<string> {
   const { data, error } = await admin.auth.admin.createUser({
     email,
-    email_confirm: true,
+    email_confirm: confirmed,
     password: OLD_PASSWORD,
   });
   if (error) throw error;
-  userId = data.user.id;
-});
+  return data.user.id;
+}
 
 test.afterEach(async () => {
   if (userId) await deleteTestUser(admin, userId);
@@ -162,6 +167,36 @@ test("A forgotten password is reset from the e-mail and other devices are signed
   expect((await signIn(OLD_PASSWORD)).status).toBe(400);
   expect((await signIn(NEW_PASSWORD)).status).toBe(200);
   expect(await isAccepted(otherDevice)).toBe(false);
+});
+
+test("A password sent before the address was proven does not survive the owner's sign-up", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  // Someone else registered the address first, with a password of their choice.
+  await deleteTestUser(admin, userId);
+  userId = await createTestUser(false);
+
+  await page.goto("/auth/register");
+  await expectHydrated(page.locator('form button[type="submit"]').first());
+  await expect(page.locator('input[name="cf-turnstile-response"]')).toHaveValue(
+    /.+/,
+    { timeout: 15_000 },
+  );
+  await page.getByPlaceholder("mail@example.com").fill(email);
+  await page.getByRole("button", { name: "Sign Up" }).click();
+  await expect(page.getByText("Check your inbox")).toBeVisible();
+
+  await page.goto(await linkFromEmail());
+  await expect(page).toHaveURL(/\/auth\/set-password$/);
+  await expectHydrated(page.locator('form button[type="submit"]').first());
+  await page.getByLabel("Password", { exact: true }).fill(NEW_PASSWORD);
+  await page.getByLabel("Confirm Password").fill(NEW_PASSWORD);
+  await page.getByRole("button", { name: "Set Password" }).click();
+  await expect(page).toHaveURL(/\/(en|pl)\/?$/);
+
+  expect((await signIn(OLD_PASSWORD)).status).toBe(400);
+  expect((await signIn(NEW_PASSWORD)).status).toBe(200);
 });
 
 test("Revoking a session signs that device out at once", async ({
