@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import http.client
 import json
+import random
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from asset_config import ASSET_CONFIG
-from asset_keys import STEPS, step_column
+from asset_keys import STEPS, shuffled, step_column
 from r2_client import assets_host, bucket_name, make_r2_io, make_s3_client, make_supabase
 from rekey_plan import (
     AssetRow,
@@ -161,8 +162,9 @@ def _etag(s3: Any, bucket: str, key: str) -> str | None:
         raise
 
 
-def cmd_copy(args: argparse.Namespace) -> int:
-    pairs = _pairs(_read_plan(args.plan))
+def cmd_copy(args: argparse.Namespace, rng: random.Random | None = None) -> int:
+    # The plan file stays sorted for review; only the order of the writes is random.
+    pairs = shuffled(_pairs(_read_plan(args.plan)), rng)
     if not args.execute:
         for old, new in pairs:
             print(f"would copy {old} -> {new}")

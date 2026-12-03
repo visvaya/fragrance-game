@@ -6,9 +6,10 @@ own 128-bit random name, so knowing one step's URL reveals nothing about the oth
 
 from __future__ import annotations
 
+import random
 import re
 import secrets
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Final
 
 from asset_config import ASSET_CONFIG
@@ -19,6 +20,13 @@ STEPS: Final[tuple[int, ...]] = (1, 2, 3, 4, 5, 6)
 
 _ASSET_ID_RE: Final = re.compile(rf"[0-9a-f]{{{ASSET_CONFIG.asset_id_bytes * 2}}}")
 _STEP_NAME_PATTERN: Final = rf"[0-9a-f]{{{ASSET_CONFIG.step_name_bytes * 2}}}"
+
+
+def shuffled[T](items: Iterable[T], rng: random.Random | None = None) -> list[T]:
+    """Random write order, so object write times do not follow the public perfume ids."""
+    result = list(items)
+    (rng or secrets.SystemRandom()).shuffle(result)
+    return result
 
 
 def is_valid_asset_id(value: str) -> bool:

@@ -2,6 +2,7 @@
 
 import importlib
 import os
+import random
 import sys
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,10 @@ pga = importlib.import_module("process_game_assets")
 
 PERFUME = "c2614cda-f6a4-4fba-9d8a-1d9734f8cc97"
 OLD_ASSET = "0" * 16
+
+
+def seeded() -> random.Random:
+    return random.Random(1)  # noqa: S311 - seeded on purpose so the order is reproducible
 
 
 def _bottle(size: tuple[int, int] = (40, 30)) -> Image.Image:
@@ -347,6 +352,25 @@ def test_main_in_local_mode_processes_every_png(
     monkeypatch.setattr(pga, "build_step_images", lambda img, no_compression=False: {1: b"a"})
     pga.main()
     assert (tmp_path / "debug" / f"{PERFUME}_step1.avif").read_bytes() == b"a"
+
+
+def test_main_processes_files_in_random_order(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    illustrations = _run_main(monkeypatch, tmp_path, "--local")
+    names = sorted(f"{n:08x}-f6a4-4fba-9d8a-1d9734f8cc97" for n in range(12))
+    for name in names:
+        _bottle().save(illustrations / f"{name}.png")
+    seen: list[str] = []
+
+    def record(path: Path, *_a: Any, **_k: Any) -> bool:
+        seen.append(path.stem)
+        return True
+
+    monkeypatch.setattr(pga, "process_file", record)
+    pga.main(seeded())
+    assert seen != names
+    assert sorted(seen) == names
 
 
 def test_main_exits_with_an_error_when_a_file_fails(
