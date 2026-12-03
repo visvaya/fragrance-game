@@ -304,6 +304,18 @@ describe("game state writes go through the service role", () => {
     },
   );
 
+  it("refuses the final skip and writes nothing when the challenge timing is missing", async () => {
+    const writes = useClients({
+      admin: { timingMissing: true },
+      session: makeSession(5),
+    });
+
+    await expect(skipAttempt(SESSION_ID, NONCE)).rejects.toThrow(
+      "Challenge data missing",
+    );
+    expect(writes).toEqual([]);
+  });
+
   it("tracks the finished game only after it is written", async () => {
     const writes = useClients({ session: makeSession(2) });
     const writtenBeforeTracking: string[][] = [];

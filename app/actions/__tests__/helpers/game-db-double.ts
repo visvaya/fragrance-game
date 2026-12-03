@@ -76,6 +76,8 @@ type AdminOptions = {
   snapshot?: Record<string, unknown>;
   /** Row a parallel start stored before the failed insert; the resume lookup then finds it. */
   storedByParallelStart?: Record<string, unknown> | null;
+  /** The challenge timing read (deadline, answer, snapshot) finds no row; the answer read still does. */
+  timingMissing?: boolean;
   updateFails?: boolean;
   /** Session updates and `finish_game_session` match no row (another move came first). */
   updateMatchesNoRow?: boolean;
@@ -285,6 +287,9 @@ function adminResolver(db: SharedRows, options: AdminOptions) {
     switch (table) {
       case "daily_challenges": {
         if (columns === "challenge_date") return readChallengeDate(options);
+        if (columns !== "perfume_id" && options.timingMissing === true) {
+          return { data: null, error: null };
+        }
         return {
           data: {
             grace_deadline_at_utc: FAR_DEADLINE,
