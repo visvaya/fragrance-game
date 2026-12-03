@@ -243,7 +243,6 @@ describe("GameProvider", () => {
       mode: "standard",
       revealed: CHALLENGE_CLUES,
       snapshot_metadata: {},
-      xsolve: 3,
     };
 
     renderWithProviders(
@@ -317,7 +316,6 @@ describe("GameProvider – initialSession state restoration", () => {
     mode: "standard",
     revealed: CHALLENGE_CLUES,
     snapshot_metadata: {},
-    xsolve: 3,
   };
 
   const SERVER_FEEDBACK = {

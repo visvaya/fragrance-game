@@ -234,11 +234,11 @@ describe("getDailyChallengeSSR", () => {
   });
 
   it.each([
-    { expected: 80, snapshot: {}, source: "the live score" },
-    { expected: 0.3, snapshot: { xsolve: 0.3 }, source: "the stored score" },
+    { snapshot: {}, source: "the live score" },
+    { snapshot: { xsolve: 0.3 }, source: "the stored score" },
   ])(
-    "returns full challenge on success, scored by $source",
-    async ({ expected, snapshot }) => {
+    "returns the challenge without a score, which stays $source",
+    async ({ snapshot }) => {
       vi.mocked(createAdminClient).mockReturnValue(
         challengeClient(snapshot) as never,
       );
@@ -250,7 +250,7 @@ describe("getDailyChallengeSSR", () => {
       expect(JSON.stringify(result)).not.toMatch(/Dior|Bergamot|2015/);
       expect(result?.revealed.brand).toBe("?????");
       expect(result?.revealed.gender).toBeNull();
-      expect(result?.xsolve).toBe(expected);
+      expect(result).not.toHaveProperty("xsolve");
     },
   );
 

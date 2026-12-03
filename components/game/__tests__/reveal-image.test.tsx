@@ -17,10 +17,10 @@ function renderClue(accords: RevealedClues["accords"]) {
         clues={{ ...HIDDEN_CLUES, accords }}
         dailyPerfume={{
           concentration: undefined,
+          difficulty: undefined,
           id: "daily",
           imageUrl: "/placeholder.svg",
           name: "Mystery Perfume",
-          xsolve: 0.5,
         }}
         gameState="playing"
         loading={false}

@@ -136,3 +136,19 @@ function generateSmartRevealOrder(length: number): number[] {
 
   return finalOrder;
 }
+
+/** Difficulty of the answer as a star level, from 1 (beginner) to 5 (expert). */
+export type DifficultyLevel = 1 | 2 | 3 | 4 | 5;
+
+/**
+ * Maps a difficulty score to a star level. Thresholds are the catalogue percentiles
+ * p80=0.58, p60=0.51, p40=0.43, p20=0.35.
+ * @param xsolve - Difficulty score of the answer perfume.
+ */
+export function difficultyLevel(xsolve: number): DifficultyLevel {
+  if (xsolve >= 0.58) return 5;
+  if (xsolve >= 0.51) return 4;
+  if (xsolve >= 0.43) return 3;
+  if (xsolve >= 0.35) return 2;
+  return 1;
+}

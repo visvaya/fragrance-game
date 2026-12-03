@@ -14,10 +14,10 @@ import {
 
 const MOCK_PERFUME: DailyPerfume = {
   concentration: "EDP",
+  difficulty: undefined,
   id: "test",
   imageUrl: "/test.jpg",
   name: "Mystery",
-  xsolve: 0.5,
 };
 
 const SERVER_CLUES: RevealedClues = {

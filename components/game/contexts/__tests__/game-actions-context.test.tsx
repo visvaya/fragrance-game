@@ -75,10 +75,10 @@ vi.mock("@/app/actions/game-actions", () => ({
 
 const MOCK_PERFUME = {
   concentration: "EDP",
+  difficulty: undefined,
   id: "test",
   imageUrl: "/test.jpg",
   name: "Mystery",
-  xsolve: 0.5,
 };
 
 const LEVEL_2_CLUES: RevealedClues = {
@@ -629,7 +629,6 @@ describe("resetGame – successful paths", () => {
       challenge: {
         id: "550e8400-e29b-41d4-a716-446655440000",
         revealed: HIDDEN_CLUES,
-        xsolve: 90,
       },
       session: {
         imageUrl: "/fresh.jpg",

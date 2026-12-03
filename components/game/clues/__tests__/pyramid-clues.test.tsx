@@ -172,10 +172,10 @@ function TestProvider({
       clues={clues}
       dailyPerfume={{
         concentration: "EDP",
+        difficulty: undefined,
         id: "test-perfume",
         imageUrl: "/test.jpg",
         name: "Chanel No. 5",
-        xsolve: 100,
       }}
       gameState={gameState}
       loading={false}

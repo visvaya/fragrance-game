@@ -26,7 +26,7 @@ function GameOverSummary({
   heading: string;
   headingClassName: string;
 }>) {
-  const { dailyPerfume, xsolveScore } = useGameState();
+  const { dailyPerfume } = useGameState();
   return (
     <div className={cn(animate && "duration-500 animate-in fade-in zoom-in")}>
       <h2
@@ -48,9 +48,11 @@ function GameOverSummary({
           ) : null}
         </p>
 
-        <div className="mt-2 flex justify-center">
-          <DifficultyDisplay score={xsolveScore} />
-        </div>
+        {dailyPerfume.difficulty === undefined ? null : (
+          <div className="mt-2 flex justify-center">
+            <DifficultyDisplay level={dailyPerfume.difficulty} />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -123,7 +123,7 @@ function resolveQuery(
   table: string,
   op: string,
   eqs: Record<string, unknown>,
-  state: { existingSession: unknown },
+  state: { existingSession: unknown; updatedSession: unknown },
 ): Result {
   switch (table) {
     case "daily_challenges": {
@@ -132,6 +132,7 @@ function resolveQuery(
           challenge_date: PUBLIC_CHALLENGE.challenge_date,
           grace_deadline_at_utc: PUBLIC_CHALLENGE.grace_deadline_at_utc,
           perfume_id: ANSWER_ID,
+          snapshot_metadata: PUBLIC_CHALLENGE.snapshot_metadata,
         },
         error: null,
       };
@@ -140,11 +141,12 @@ function resolveQuery(
       return { data: PUBLIC_CHALLENGE, error: null };
     }
     case "game_sessions": {
-      if (op === "insert" || op === "update") {
-        return { data: ACTIVE_SESSION, error: null };
-      }
+      if (op === "insert") return { data: ACTIVE_SESSION, error: null };
+      if (op === "update") return { data: state.updatedSession, error: null };
       // A read by id is a move or an image lookup; by player and challenge, the resume lookup.
-      if ("id" in eqs) return { data: ACTIVE_SESSION, error: null };
+      if ("id" in eqs) {
+        return { data: state.existingSession ?? ACTIVE_SESSION, error: null };
+      }
       return { data: state.existingSession, error: null };
     }
     case "perfume_assets": {
@@ -166,7 +168,10 @@ function resolveQuery(
   }
 }
 
-function makeClient(state: { existingSession: unknown }) {
+function makeClient(state: {
+  existingSession: unknown;
+  updatedSession: unknown;
+}) {
   return {
     auth: {
       getUser: vi
@@ -213,8 +218,12 @@ function makeClient(state: { existingSession: unknown }) {
   };
 }
 
-function useClients(existingSession: unknown) {
-  const client = makeClient({ existingSession });
+/** `updatedSession` is the row the write of a move returns. */
+function useClients(
+  existingSession: unknown,
+  updatedSession: unknown = ACTIVE_SESSION,
+) {
+  const client = makeClient({ existingSession, updatedSession });
   vi.mocked(createClient).mockResolvedValue(client as never);
   vi.mocked(createAdminClient).mockReturnValue(client as never);
 }
@@ -238,7 +247,7 @@ describe("game responses never contain the unrevealed answer", () => {
     const result = await getDailyChallengeSSR("2026-10-03");
     expect(result).not.toBeNull();
     expect(result).not.toHaveProperty("snapshot_metadata");
-    expect(result?.xsolve).toBe(0.9);
+    expect(result).not.toHaveProperty("xsolve");
     expect(result?.revealed.brand).toBe(BRAND_LEVEL_1);
     expect(result?.revealed.accords).toEqual([null, null, null, null, "Spicy"]);
     expect(JSON.stringify(result)).not.toMatch(LEAK_PATTERN);
@@ -249,7 +258,7 @@ describe("game responses never contain the unrevealed answer", () => {
     const result = await getDailyChallenge();
     expect(result).not.toBeNull();
     expect(result).not.toHaveProperty("snapshot_metadata");
-    expect(result?.xsolve).toBe(0.9);
+    expect(result).not.toHaveProperty("xsolve");
     expect(result?.revealed.brand).toBe(BRAND_LEVEL_1);
     expect(JSON.stringify(result)).not.toMatch(LEAK_PATTERN);
   });
@@ -285,10 +294,52 @@ describe("game responses never contain the unrevealed answer", () => {
   });
 });
 
+describe("the difficulty level is sent only when the game is over", () => {
+  const LAST_ATTEMPT_SESSION = { ...ACTIVE_SESSION, attempts_count: 5 };
+  const LOST_SESSION = { ...LAST_ATTEMPT_SESSION, status: "lost" };
+  // The snapshot score 0.9 is the expert level; the live score 0.5 would give 3.
+  const EXPERT = 5;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("is absent from an active game", async () => {
+    useClients(ACTIVE_SESSION);
+    const started = await startGame(CHALLENGE_ID);
+    const guessed = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+    const skipped = await skipAttempt(SESSION_ID, NONCE);
+    expect(started.answerDifficulty).toBeUndefined();
+    expect(guessed.answerDifficulty).toBeUndefined();
+    expect(skipped.answerDifficulty).toBeUndefined();
+  });
+
+  it("comes with the final guess", async () => {
+    useClients(LAST_ATTEMPT_SESSION, LOST_SESSION);
+    const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+    expect(result.gameStatus).toBe("lost");
+    expect(result.answerDifficulty).toBe(EXPERT);
+  });
+
+  it("comes with the skip that ends the game", async () => {
+    useClients(LAST_ATTEMPT_SESSION, LOST_SESSION);
+    const result = await skipAttempt(SESSION_ID, NONCE);
+    expect(result.gameStatus).toBe("lost");
+    expect(result.answerDifficulty).toBe(EXPERT);
+  });
+
+  it("comes with a resumed finished session", async () => {
+    useClients(LOST_SESSION);
+    const result = await startGame(CHALLENGE_ID);
+    expect(result.answerDifficulty).toBe(EXPERT);
+  });
+});
+
 describe("getDailyChallengeSSR cache key", () => {
   it("uses a key that does not reuse entries cached with the full answer or the snapshot", () => {
-    expect(cacheKeys).toContainEqual(["daily-challenge-ssr-v4"]);
+    expect(cacheKeys).toContainEqual(["daily-challenge-ssr-v5"]);
     expect(cacheKeys).not.toContainEqual(["daily-challenge-ssr"]);
     expect(cacheKeys).not.toContainEqual(["daily-challenge-ssr-v2"]);
+    expect(cacheKeys).not.toContainEqual(["daily-challenge-ssr-v4"]);
   });
 });

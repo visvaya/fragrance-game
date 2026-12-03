@@ -41,7 +41,11 @@ import type {
 } from "@/lib/game/move-results";
 import { gameResultValues } from "@/lib/game/game-result";
 import { challengeXsolve } from "@/lib/game/challenge-snapshot";
-import { calculateBaseScore, calculateFinalScore } from "@/lib/game/scoring";
+import {
+  calculateBaseScore,
+  calculateFinalScore,
+  difficultyLevel,
+} from "@/lib/game/scoring";
 import {
   insertGameSession,
   isNoRowMatched,
@@ -367,8 +371,7 @@ export async function getDailyChallenge(): Promise<DailyChallenge | null> {
   // challenge, but we validate defensively to catch any manual insertions or bugs.
   // The snapshot stays on the server: some early challenges stored the answer in it.
   const { snapshot_metadata: snapshot, ...challenge } = data;
-  const xsolve = challengeXsolve(snapshot, perfume.xsolve_score);
-  if (xsolve == null) {
+  if (challengeXsolve(snapshot, perfume.xsolve_score) == null) {
     throw new Error(
       `Perfume ${perfume.name} (ID: ${perfumeId}) has no xsolve_score. ` +
         "Only perfumes with calculated difficulty scores can be used in challenges.",
@@ -379,7 +382,6 @@ export async function getDailyChallenge(): Promise<DailyChallenge | null> {
     ...challenge,
     id,
     revealed: buildSessionClues(toClueAnswer(perfume), NEW_SESSION, []),
-    xsolve,
   };
 }
 
@@ -464,17 +466,20 @@ async function resumeGameSession(
   const answer = await requireChallengeAnswer(challengeId);
   const enrichedGuesses = await enrichGuessHistory(rawGuesses, answer.clue);
 
-  const { answerConcentration, answerName } = await (async () => {
-    if (session.status !== "won" && session.status !== "lost")
-      return { answerConcentration: undefined, answerName: undefined };
-    const challenge = await fetchChallengeTiming(challengeId);
-    if (!challenge)
-      return { answerConcentration: undefined, answerName: undefined };
-    return fetchAnswerLabel(challenge.perfume_id);
-  })();
+  const { answerConcentration, answerDifficulty, answerName } =
+    await (async () => {
+      if (session.status !== "won" && session.status !== "lost") return {};
+      const challenge = await fetchChallengeTiming(challengeId);
+      if (!challenge) return {};
+      return fetchAnswerLabel(
+        challenge.perfume_id,
+        challenge.snapshot_metadata,
+      );
+    })();
 
   return {
     answerConcentration,
+    answerDifficulty,
     answerName,
     graceDeadline: graceQuery?.grace_deadline_at_utc ?? "",
     guesses: enrichedGuesses,
@@ -815,19 +820,19 @@ export async function submitGuess(
     user.id,
   );
 
-  const finalScore = await (async () => {
-    if (!isGameOver) return 0;
+  const { difficulty, finalScore } = await (async () => {
+    if (!isGameOver) return { difficulty: undefined, finalScore: 0 };
     const { data: targetPerfume } = (await adminSupabase
       .from("perfumes")
       .select("xsolve_score")
       .eq("id", challenge.perfume_id)
       .single()) as { data: { xsolve_score: number } | null };
 
-    const xScore =
-      challengeXsolve(
-        challenge.snapshot_metadata,
-        targetPerfume?.xsolve_score ?? null,
-      ) ?? 0;
+    const xsolve = challengeXsolve(
+      challenge.snapshot_metadata,
+      targetPerfume?.xsolve_score ?? null,
+    );
+    const xScore = xsolve ?? 0;
     const baseScore = isCorrect ? calculateBaseScore(nextAttempts) : 0;
     const score = isCorrect ? calculateFinalScore(baseScore, xScore) : 0;
 
@@ -850,7 +855,10 @@ export async function submitGuess(
       },
       user.id,
     );
-    return score;
+    return {
+      difficulty: xsolve == null ? undefined : difficultyLevel(xsolve),
+      finalScore: score,
+    };
   })();
 
   const nextImageUrl = await getImageUrlForStep(sessionId);
@@ -859,6 +867,7 @@ export async function submitGuess(
     answerConcentration: isGameOver
       ? getArrayName(answerPerfume.concentrations)
       : undefined,
+    answerDifficulty: difficulty,
     answerName: isGameOver ? answerPerfume.name : undefined,
     feedback,
     finalScore: isGameOver ? finalScore : undefined,
@@ -885,14 +894,10 @@ async function recordSkipLoss(
   playerId: string,
   attemptCount: number,
   now: Date,
-): Promise<{
-  answerConcentration?: string | undefined;
-  answerName?: string | undefined;
-}> {
+): ReturnType<typeof fetchAnswerLabel> {
   const challenge = await fetchChallengeTiming(session.challenge_id);
 
-  if (!challenge)
-    return { answerConcentration: undefined, answerName: undefined };
+  if (!challenge) return {};
 
   await recordSessionEnd(playerId, session, {
     attempts: attemptCount,
@@ -904,7 +909,7 @@ async function recordSkipLoss(
     status: "lost",
   });
 
-  return fetchAnswerLabel(challenge.perfume_id);
+  return fetchAnswerLabel(challenge.perfume_id, challenge.snapshot_metadata);
 }
 
 /**
@@ -988,14 +993,15 @@ export async function skipAttempt(
     user.id,
   );
 
-  const { answerConcentration, answerName } = isGameOver
+  const { answerConcentration, answerDifficulty, answerName } = isGameOver
     ? await recordSkipLoss(session, sessionId, user.id, nextAttempts, now)
-    : { answerConcentration: undefined, answerName: undefined };
+    : {};
 
   const imageUrl = await getImageUrlForStep(sessionId);
 
   return {
     answerConcentration,
+    answerDifficulty,
     answerName,
     gameStatus: newStatus,
     imageUrl,
@@ -1094,18 +1100,16 @@ export const getDailyChallengeSSR = cacheFound(
     throwIfReadFailed(perfumeError, "the puzzle's perfume");
     if (!perfume) return null;
     const { snapshot_metadata: snapshot, ...challenge } = data;
-    const xsolve = challengeXsolve(snapshot, perfume.xsolve_score);
-    if (xsolve == null) return null;
+    if (challengeXsolve(snapshot, perfume.xsolve_score) == null) return null;
 
     return {
       ...challenge,
       id,
       revealed: buildSessionClues(toClueAnswer(perfume), NEW_SESSION, []),
-      xsolve,
     };
   },
-  // v4: entries cached under v3 have no accords.
-  ["daily-challenge-ssr-v4"],
+  // v5: entries cached under v4 carry the difficulty score.
+  ["daily-challenge-ssr-v5"],
   { revalidate: 86_400, tags: ["daily-challenge"] },
 );
 

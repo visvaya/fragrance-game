@@ -1,5 +1,6 @@
 import "server-only";
 
+import { challengeXsolve } from "@/lib/game/challenge-snapshot";
 import type { ClueAnswer } from "@/lib/game/clue-reveal";
 import {
   buildGuessHistory,
@@ -10,6 +11,8 @@ import {
   type GuessHistoryItem,
   type StoredGuess,
 } from "@/lib/game/guess-history";
+import type { AnswerReveal } from "@/lib/game/move-results";
+import { difficultyLevel } from "@/lib/game/scoring";
 import { createAdminClient } from "@/lib/supabase/server";
 import { z } from "zod";
 
@@ -71,24 +74,33 @@ const answerLabelRowSchema = z
   .object({
     concentrations: z.union([namedSchema, z.array(namedSchema)]).nullish(),
     name: z.string(),
+    xsolve_score: z.number().nullable(),
   })
   .nullable();
 
-/** Name and concentration of the answer perfume, shown once a game is over. */
-export async function fetchAnswerLabel(perfumeId: string): Promise<{
-  answerConcentration?: string | undefined;
-  answerName?: string | undefined;
-}> {
+/**
+ * Name, concentration and difficulty level of the answer perfume, shown once a game is over.
+ * @param perfumeId - The answer perfume.
+ * @param snapshot - `snapshot_metadata` of the challenge, which holds the score it was published with.
+ */
+export async function fetchAnswerLabel(
+  perfumeId: string,
+  snapshot: unknown,
+): Promise<AnswerReveal> {
   const { data } = await createAdminClient()
     .from("perfumes")
-    .select("name, concentrations(name)")
+    .select("name, xsolve_score, concentrations(name)")
     .eq("id", perfumeId)
     .single();
   const perfume = answerLabelRowSchema.parse(data);
+  const xsolve = perfume
+    ? challengeXsolve(snapshot, perfume.xsolve_score)
+    : null;
   return {
     answerConcentration: perfume
       ? getArrayName(perfume.concentrations ?? null)
       : undefined,
+    answerDifficulty: xsolve == null ? undefined : difficultyLevel(xsolve),
     answerName: perfume?.name,
   };
 }
