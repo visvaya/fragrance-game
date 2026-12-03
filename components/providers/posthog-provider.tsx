@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { publicEnv } from "@/lib/public-env";
+import { isPreviewDeployment, publicEnv } from "@/lib/public-env";
 import { useMountEffect } from "@/lib/hooks/use-mount-effect";
 
 // Module-level ref – set when PostHog initializes, used by captureAnalyticsEvent
@@ -90,6 +90,7 @@ export function PostHogProvider({
   children,
 }: Readonly<{ children: ReactNode }>) {
   useMountEffect(() => {
+    if (isPreviewDeployment()) return;
     let triggered = false;
 
     const load = () => {

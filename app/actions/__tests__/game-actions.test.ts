@@ -1071,6 +1071,7 @@ describe("game-actions", () => {
     const CHALLENGE_ID = "550e8400-e29b-41d4-a716-446655440000";
     const ANSWER_ID = "a47ac10b-58cc-4372-a567-0e02b2c3d479";
     const GUESS_ID = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
+    const TWIN_ID = "b47ac10b-58cc-4372-a567-0e02b2c3d479";
     const NONCE = "nonce-1";
     const USER_ID = "user-clues";
 
@@ -1098,6 +1099,13 @@ describe("game-actions", () => {
       name: "J'adore",
       perfumers: ["Someone"],
       release_year: 2010,
+    };
+
+    /** The answer's perfume in another concentration. */
+    const twinRow = {
+      ...answerRow,
+      concentrations: { name: "EDT" },
+      id: TWIN_ID,
     };
 
     /** Awaitable chain: every builder method returns the chain, which resolves to `value`. */
@@ -1156,7 +1164,9 @@ describe("game-actions", () => {
             const chain = thenable(historyResult);
             const eq = vi.fn((_column: string, id: string) => {
               chain["single"] = vi.fn().mockResolvedValue({
-                data: id === GUESS_ID ? guessedRow : answerRow,
+                data:
+                  { [GUESS_ID]: guessedRow, [TWIN_ID]: twinRow }[id] ??
+                  answerRow,
                 error: null,
               });
               return chain;
@@ -1289,6 +1299,34 @@ describe("game-actions", () => {
         perfumer: "Jacques Polge",
         year: "2001",
       });
+    });
+
+    it("a guess of the answer in another concentration wins and keeps its own id", async () => {
+      mockAdmin(baseSession);
+      vi.mocked(createClient).mockResolvedValue(
+        authOnlyClient(USER_ID) as never,
+      );
+
+      const result = await submitGuess(SESSION_ID, TWIN_ID, NONCE);
+
+      expect(result).toMatchObject({
+        answerConcentration: "EDP",
+        gameStatus: "won",
+        result: "correct",
+      });
+      expect(result.finalScore).toBeGreaterThan(0);
+      const { rpc } = createAdminClient() as unknown as {
+        rpc: ReturnType<typeof vi.fn>;
+      };
+      expect(rpc).toHaveBeenCalledWith(
+        "finish_game_session",
+        expect.objectContaining({
+          p_guesses: [
+            expect.objectContaining({ isCorrect: true, perfumeId: TWIN_ID }),
+          ],
+          p_result: expect.objectContaining({ status: "won" }),
+        }),
+      );
     });
 
     it("a correct guess returns fully revealed clues", async () => {
