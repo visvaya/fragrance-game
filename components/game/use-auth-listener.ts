@@ -9,10 +9,37 @@ import { getSupabaseClient } from "@/lib/supabase/get-client";
 
 import { whenIdle } from "./when-idle";
 
-import type { User } from "@supabase/supabase-js";
+import type { Session, User } from "@supabase/supabase-js";
 
-/** State of the guest check; "dropped" once the player signed in to an account during it. */
-export type GuestCheckState = "idle" | "running" | "dropped";
+/**
+ * State of the guest check. "signing-in": the token went out with the guest sign-in.
+ * "dropped": the player signed in to an account during the check; its session is kept so it
+ * can be restored if a guest sign-in already on its way replaces it.
+ */
+export type GuestCheckState =
+  | { readonly kind: "idle" | "running" | "signing-in" }
+  | { readonly kind: "dropped"; readonly session: Session | null };
+
+/**
+ * Restores the account's session after a guest sign-in that was already on its way replaced
+ * it, then reloads so start-up runs with the account.
+ * @param session - The account's session from its SIGNED_IN event.
+ */
+export async function restoreAccountSession(
+  session: Session | null,
+): Promise<void> {
+  try {
+    if (session) {
+      const supabase = await getSupabaseClient();
+      await supabase.auth.setSession({
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+      });
+    }
+  } finally {
+    globalThis.location.reload();
+  }
+}
 
 /**
  * Fire-and-forget: updates Sentry user identity once start-up work is done, so the SDK is not
@@ -82,10 +109,16 @@ export function useAuthListener({
         if (isAnonymousSignIn) return;
 
         // Signed in to an account before the guest check finished: start-up still waits for
-        // the guest token, so start again with the account's session instead.
-        if (_event === "SIGNED_IN" && guestCheck.current === "running") {
-          guestCheck.current = "dropped";
-          globalThis.location.reload();
+        // the guest token, so start again with the account's session instead. A guest sign-in
+        // already on its way would replace that session after the reload; the provider's sign-in
+        // restores it and reloads once its request returns.
+        const { kind } = guestCheck.current;
+        if (
+          _event === "SIGNED_IN" &&
+          (kind === "running" || kind === "signing-in")
+        ) {
+          guestCheck.current = { kind: "dropped", session };
+          if (kind === "running") globalThis.location.reload();
           return;
         }
 

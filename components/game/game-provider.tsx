@@ -40,7 +40,11 @@ import {
   useCaptchaStage,
 } from "./use-captcha-stage";
 import { DialogOpenContext } from "@/components/ui/dialog-open-context";
-import { type GuestCheckState, useAuthListener } from "./use-auth-listener";
+import {
+  type GuestCheckState,
+  restoreAccountSession,
+  useAuthListener,
+} from "./use-auth-listener";
 import { whenIdle } from "./when-idle";
 
 import {
@@ -216,11 +220,9 @@ export function GameProvider({
   const [openDialogs, setOpenDialogs] = useState(0);
   const reportDialogOpen = (open: boolean) =>
     setOpenDialogs((count) => count + (open ? 1 : -1));
-  // Turnstile can deliver a second token (refresh) while a sign-in is still in flight.
-  const signInInFlight = useRef(false);
-  // "dropped" when the player signs in to an account while the guest check still runs: a
-  // later token must not replace the account's session with a guest one.
-  const guestCheck = useRef<GuestCheckState>("idle");
+  // Turnstile can deliver a second token (refresh) while a sign-in is on its way; once the
+  // player signed in to an account, no token may replace the account's session (see the type).
+  const guestCheck = useRef<GuestCheckState>({ kind: "idle" });
   // Start of the Turnstile check; cleared once reported, so the duration is sent once per page.
   const captchaStartedAt = useRef<number | null>(null);
 
@@ -231,15 +233,20 @@ export function GameProvider({
   };
 
   const handleCaptchaVerify = async (token: string) => {
-    if (signInInFlight.current || guestCheck.current === "dropped") return;
-    signInInFlight.current = true;
+    if (guestCheck.current.kind !== "running") return;
+    guestCheck.current = { kind: "signing-in" };
     reportCaptchaVerified(captchaStartedAt, captcha.stage);
     // Closed before the sign-in, so a timer of a waiting stage cannot open it during a slow one.
     captchaDispatch({ at: performance.now(), type: "close" });
     const result = await signInWithToken(token);
-    signInInFlight.current = false;
+    const afterSignIn = guestCheck.current as GuestCheckState;
+    if (afterSignIn.kind === "dropped") {
+      await restoreAccountSession(afterSignIn.session);
+      return;
+    }
 
     if (!result.ok) {
+      guestCheck.current = { kind: "running" };
       console.error("Anonymous sign-in with captcha failed:", result.message);
       if (captcha.attempt + 1 >= MAX_SIGN_IN_ATTEMPTS) {
         failAuth(result.unavailable ? "server" : "unknown");
@@ -249,7 +256,7 @@ export function GameProvider({
       return;
     }
 
-    guestCheck.current = "idle";
+    guestCheck.current = { kind: "idle" };
     if (result.user) setUser(result.user);
     // The player is signed in now: a failure from here on is a start-up error, not a failed
     // verification, so it is logged like initGame's and the dialog stays closed.
@@ -347,7 +354,7 @@ export function GameProvider({
           // gets one and handleCaptchaVerify signs in and finishes the initialization.
           awaitingCaptcha.current = true;
           captchaStartedAt.current = performance.now();
-          guestCheck.current = "running";
+          guestCheck.current = { kind: "running" };
           captchaDispatch({ type: "start" });
           return;
         } else {

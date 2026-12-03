@@ -192,6 +192,7 @@ async function clickTurnstile(
 describe("GameProvider anonymous sign-in for a new visitor", () => {
   const signInAnonymously = vi.fn();
   const onAuthStateChange = vi.fn();
+  const setSession = vi.fn();
 
   // The provider loads the dialog lazily; loading it here, under the hook timeout, keeps the
   // first test from paying for the module import out of its own 5 s.
@@ -214,6 +215,7 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
       auth: {
         getSession,
         onAuthStateChange,
+        setSession,
         signInAnonymously,
       },
     } as never);
@@ -267,6 +269,45 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
     // A token that arrives before the reload must not replace the account's session.
     await user.click(solved);
     expect(signInAnonymously).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the account's session when the guest sign-in was already on its way", async () => {
+    const user = userEvent.setup();
+    const reload = vi.fn();
+    vi.stubGlobal("location", { reload });
+    const guestSignIn = Promise.withResolvers<{ error: null }>();
+    signInAnonymously.mockReturnValue(guestSignIn.promise);
+    setSession.mockResolvedValue({ error: null });
+    renderProvider();
+    await user.click(await findTurnstile("turnstile-solved"));
+    expect(signInAnonymously).toHaveBeenCalledOnce();
+
+    const listener = onAuthStateChange.mock.calls[0]?.[0] as
+      | ((event: string, session: object) => void)
+      | undefined;
+    const account = {
+      access_token: "account-access",
+      refresh_token: "account-refresh",
+      user: { id: "player", is_anonymous: false },
+    };
+    listener?.("SIGNED_IN", account);
+    // The guest response would land after an immediate reload and replace the session.
+    expect(reload).not.toHaveBeenCalled();
+
+    await act(async () => {
+      guestSignIn.resolve({ error: null });
+      await guestSignIn.promise;
+    });
+
+    await waitFor(() => {
+      expect(reload).toHaveBeenCalledOnce();
+    });
+    expect(setSession).toHaveBeenCalledWith({
+      access_token: "account-access",
+      refresh_token: "account-refresh",
+    });
+    expect(screen.queryByTestId("daily-brand")).not.toHaveTextContent("Ch___l");
     vi.unstubAllGlobals();
   });
 
