@@ -23,6 +23,7 @@ import {
   toUtcDateString,
 } from "@/lib/game/challenge-availability";
 import { calculateFeedback } from "@/lib/game/guess-feedback";
+import { isSameScent } from "@/lib/game/same-scent";
 import {
   buildSessionClues,
   SKIP_FEEDBACK,
@@ -764,9 +765,7 @@ export async function submitGuess(
     await fetchChallengeTiming(session.challenge_id),
   );
 
-  const isCorrect = perfumeId === challenge.perfume_id;
   const nextAttempts = session.attempts_count + 1;
-  const isGameOver = isCorrect || nextAttempts >= MAX_GUESSES;
 
   const [guessedPerfumeResult, answerPerfumeResult] = await Promise.all([
     adminSupabase
@@ -793,6 +792,12 @@ export async function submitGuess(
   if (!guessedPerfume || !answerPerfume) {
     throw new Error("Perfume data missing");
   }
+
+  // The same perfume in another concentration is a hit: concentration is not a clue.
+  const isCorrect =
+    perfumeId === challenge.perfume_id ||
+    isSameScent(guessedPerfume, answerPerfume);
+  const isGameOver = isCorrect || nextAttempts >= MAX_GUESSES;
 
   const feedback = calculateFeedback(guessedPerfume, answerPerfume);
 

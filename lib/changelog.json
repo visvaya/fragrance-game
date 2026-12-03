@@ -1,6 +1,16 @@
 [
   {
     "date": "2026-12-03",
+    "notes": [
+      {
+        "en": "Guessing the mystery perfume in another concentration with the same release year and notes, such as the Eau de Toilette when the answer is the Eau de Parfum, now counts as a correct guess.",
+        "pl": "Wskazanie tych samych perfum w innej koncentracji, z tym samym rokiem wydania i nutami, na przykład Eau de Toilette, gdy odpowiedzią jest Eau de Parfum, liczy się teraz jako trafienie."
+      }
+    ],
+    "version": "0.17.0"
+  },
+  {
+    "date": "2026-12-03",
     "notes": [],
     "version": "0.16.29"
   },
