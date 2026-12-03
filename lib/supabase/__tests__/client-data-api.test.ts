@@ -78,12 +78,18 @@ integration("data API is closed to the client roles", () => {
     "rejects every relation for %s before the query runs",
     async (role) => {
       const token = role === "anon" ? anonKey : playerToken;
-      for (const relation of relations) {
-        const response = await fetch(
-          `${supabaseUrl}/rest/v1/${relation}?select=*&limit=1&id=match.%5Ea`,
-          { headers: { apikey: anonKey, Authorization: `Bearer ${token}` } },
-        );
-        const body = errorSchema.parse(await response.json());
+      // In parallel: one round trip per relation in sequence outlasts the test timeout
+      // against a remote database.
+      const bodies = await Promise.all(
+        relations.map(async (relation) => {
+          const response = await fetch(
+            `${supabaseUrl}/rest/v1/${relation}?select=*&limit=1&id=match.%5Ea`,
+            { headers: { apikey: anonKey, Authorization: `Bearer ${token}` } },
+          );
+          return [relation, errorSchema.parse(await response.json())] as const;
+        }),
+      );
+      for (const [relation, body] of bodies) {
         expect(body, `${role} ${relation}`).toEqual({
           code: "42501",
           message: PRE_REQUEST_MESSAGE,
