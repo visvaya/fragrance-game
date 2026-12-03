@@ -191,7 +191,6 @@ describe("GameActionsContext", () => {
       feedback: {
         allNotesMatch: false,
         brandMatch: false,
-        genderMatch: false,
         perfumerMatch: "none",
         sharedNotes: 0,
         yearDirection: "higher",
@@ -242,7 +241,6 @@ const SUCCESS_GUESS_RESULT = {
   feedback: {
     allNotesMatch: false,
     brandMatch: false,
-    genderMatch: false,
     perfumerMatch: "none" as const,
     sharedNotes: 0,
     yearDirection: "higher" as const,
@@ -291,7 +289,7 @@ describe("makeGuess – successful paths", () => {
   it("stores the server clues and feedback from the guess result", async () => {
     mockSubmitGuess.mockResolvedValueOnce({
       ...SUCCESS_GUESS_RESULT,
-      feedback: { ...SUCCESS_GUESS_RESULT.feedback, genderMatch: true },
+      feedback: { ...SUCCESS_GUESS_RESULT.feedback, brandMatch: true },
     });
     const { probe, wrapper } = createAuthWrapper();
 
@@ -304,7 +302,7 @@ describe("makeGuess – successful paths", () => {
     expect(probe.state.clues).toEqual(LEVEL_2_CLUES);
     const [added] = probe.state.attempts;
     expect(added).toBeDefined();
-    expect(added?.feedback.genderMatch).toBe(true);
+    expect(added?.feedback.brandMatch).toBe(true);
     expect(added).not.toHaveProperty("snapshot");
   });
 

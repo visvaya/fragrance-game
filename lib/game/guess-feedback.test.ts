@@ -172,7 +172,6 @@ describe("calculateFeedback", () => {
     expect(calculateFeedback(guess, answer)).toEqual({
       allNotesMatch: false,
       brandMatch: false,
-      genderMatch: false,
       perfumerMatch: "partial",
       sharedNotes: 2,
       yearDirection: "lower",
@@ -185,7 +184,6 @@ describe("calculateFeedback", () => {
     expect(calculateFeedback(answer, answer)).toEqual({
       allNotesMatch: true,
       brandMatch: true,
-      genderMatch: true,
       perfumerMatch: "full",
       sharedNotes: 3,
       yearDirection: "equal",

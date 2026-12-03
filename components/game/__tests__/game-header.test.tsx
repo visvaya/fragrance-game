@@ -90,7 +90,6 @@ const makeDefaultGame = (overrides: Record<string, unknown> = {}) => ({
   getRevealedBrand: vi.fn().mockReturnValue("?????"),
   getRevealedPerfumer: vi.fn().mockReturnValue("?????"),
   getRevealedYear: vi.fn().mockReturnValue("????"),
-  isGenderRevealed: false,
   isInputFocused: false,
   isRateLimited: false,
   loading: false,

@@ -10,6 +10,7 @@ import { ArrowDown, ArrowUp, Check, Waves, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { GENERIC_PLACEHOLDER, MIDDLE_DOT_CHAR } from "@/lib/constants";
+import { isGenderMatch, type RevealedClues } from "@/lib/game/clue-reveal";
 import { cn } from "@/lib/utils";
 
 import { TruncatedCell } from "./attempt-log-truncated-cell";
@@ -18,7 +19,6 @@ import { GameTooltip } from "./game-tooltip";
 import { IconCell, iconInnerVariants } from "./icon-cell";
 
 import type { Attempt } from "./contexts";
-import type { RevealedClues } from "@/lib/game/clue-reveal";
 
 type RowCellProperties = HTMLAttributes<HTMLDivElement> & {
   isActive: boolean;
@@ -543,7 +543,12 @@ export function AttemptRow({
               return missingClue(t("columns.genderTooltip"), targetMissing);
             }
 
-            if (attempt.feedback.genderMatch) {
+            // The answer's gender reaches the browser only from the fourth attempt on.
+            if (clues.gender === null) {
+              return <MissingClue content={t("tooltips.genderHidden")} />;
+            }
+
+            if (isGenderMatch(attempt.gender, clues.gender)) {
               return <ClueCheck content={t("tooltips.genderCorrect")} />;
             }
 

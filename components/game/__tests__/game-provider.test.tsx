@@ -107,9 +107,6 @@ function TestComponent() {
       <div data-testid="game-state">{game.gameState}</div>
       <div data-testid="attempts-count">{game.attempts.length}</div>
       <div data-testid="daily-brand">{game.revealedBrand}</div>
-      <div data-testid="gender-matches">
-        {game.attempts.map((a) => String(a.feedback.genderMatch)).join(",")}
-      </div>
       <button
         onClick={async () =>
           game.makeGuess(
@@ -198,7 +195,6 @@ describe("GameProvider", () => {
       feedback: {
         allNotesMatch: true,
         brandMatch: true,
-        genderMatch: true,
         perfumerMatch: "full",
         sharedNotes: 5,
         yearDirection: "equal",
@@ -266,7 +262,6 @@ describe("GameProvider", () => {
       feedback: {
         allNotesMatch: false,
         brandMatch: false,
-        genderMatch: false,
         perfumerMatch: "none",
         sharedNotes: 0,
         yearDirection: "higher",
@@ -321,7 +316,6 @@ describe("GameProvider – initialSession state restoration", () => {
   const SERVER_FEEDBACK = {
     allNotesMatch: false,
     brandMatch: false,
-    genderMatch: true,
     perfumerMatch: "none",
     sharedNotes: 0,
     yearDirection: "higher",
@@ -421,7 +415,6 @@ describe("GameProvider – initialSession state restoration", () => {
 
     // Synchronous: lazy useState initializer calls hydrateAttempts
     expect(screen.getByTestId("attempts-count")).toHaveTextContent("2");
-    expect(screen.getByTestId("gender-matches")).toHaveTextContent("true,true");
   });
 
   it("prefers the session clues over the challenge clues", () => {

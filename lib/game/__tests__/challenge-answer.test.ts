@@ -53,7 +53,6 @@ const ANSWER: ClueAnswer = {
 const emptyFeedback = {
   allNotesMatch: false,
   brandMatch: false,
-  genderMatch: false,
   perfumerMatch: "none" as const,
   yearDirection: "equal" as const,
   yearMatch: "wrong" as const,
@@ -214,7 +213,6 @@ describe("enrichGuessHistory", () => {
       feedback: {
         allNotesMatch: false,
         brandMatch: true,
-        genderMatch: true,
         perfumerMatch: "none",
         yearDirection: "lower",
         yearMatch: "close",

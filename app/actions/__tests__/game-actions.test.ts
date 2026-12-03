@@ -1228,7 +1228,7 @@ describe("game-actions", () => {
       expect(result.revealed.gender).toBeNull();
     });
 
-    it("submitGuess on attempt 1 returns level-2 clues and genderMatch", async () => {
+    it("submitGuess on attempt 1 returns level-2 clues without the gender or a match", async () => {
       mockAdmin(baseSession);
       vi.mocked(createClient).mockResolvedValue(
         authOnlyClient(USER_ID) as never,
@@ -1236,10 +1236,33 @@ describe("game-actions", () => {
 
       const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
 
-      expect(result.feedback.genderMatch).toBe(true);
+      expect(result.feedback).not.toHaveProperty("genderMatch");
       expect(result.revealed.year).toBe(`2${MASK_CHAR.repeat(3)}`);
       expect(result.revealed.brand).not.toBe("Chanel");
-      expect(result.revealed.genderRevealed).toBe(true);
+      expect(result.revealed.gender).toBeNull();
+    });
+
+    it("submitGuess keeps the gender hidden before the fourth attempt, even when the guess shares it", async () => {
+      // The guessed perfume has the answer's gender; that must not reveal it early.
+      mockAdmin({ ...baseSession, attempts_count: 1 });
+      vi.mocked(createClient).mockResolvedValue(
+        authOnlyClient(USER_ID) as never,
+      );
+
+      const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+
+      expect(result.revealed.gender).toBeNull();
+    });
+
+    it("submitGuess on attempt 3 returns the gender for the fourth attempt", async () => {
+      mockAdmin({ ...baseSession, attempts_count: 2 });
+      vi.mocked(createClient).mockResolvedValue(
+        authOnlyClient(USER_ID) as never,
+      );
+
+      const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+
+      expect(result.revealed.gender).toBe("Feminine");
     });
 
     it("submitGuess fails before saving when the guess history cannot be read", async () => {

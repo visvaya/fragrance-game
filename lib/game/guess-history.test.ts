@@ -31,7 +31,6 @@ const ANSWER: ClueAnswer = {
 const emptyFeedback = {
   allNotesMatch: false,
   brandMatch: false,
-  genderMatch: false,
   perfumerMatch: "none" as const,
   sharedNotes: 0,
   yearDirection: "equal" as const,
@@ -86,7 +85,6 @@ describe("buildGuessHistory", () => {
       feedback: {
         allNotesMatch: false,
         brandMatch: true,
-        genderMatch: true,
         perfumerMatch: "none",
         sharedNotes: 1,
         yearDirection: "lower",
@@ -129,11 +127,23 @@ describe("buildGuessHistory", () => {
       PERFUMES,
       ANSWER,
     );
-    expect(item?.feedback).toEqual({
-      ...emptyFeedback,
+    expect(item?.feedback).toEqual({ ...emptyFeedback, sharedNotes: 1 });
+  });
+
+  it("drops the gender match that games stored before the fourth attempt rule have", () => {
+    const stored = {
+      brandMatch: false,
       genderMatch: true,
-      sharedNotes: 1,
-    });
+      perfumerMatch: "none" as const,
+      yearDirection: "equal" as const,
+      yearMatch: "wrong" as const,
+    };
+    const [item] = buildGuessHistory(
+      [guess({ feedback: stored })],
+      PERFUMES,
+      ANSWER,
+    );
+    expect(item?.feedback).not.toHaveProperty("genderMatch");
   });
 
   it("finds identical notes again for a game stored with the old similarity", () => {
@@ -234,6 +244,15 @@ describe("buildSessionClues", () => {
     );
     expect(clues.brand).toBe(revealLetters("Chanel", 0.4));
     expect(clues.brand).not.toBe("Chanel");
+  });
+
+  it("keeps the gender hidden until the fourth attempt, whatever the guesses matched", () => {
+    const history = buildGuessHistory([guess()], PERFUMES, ANSWER);
+    const clueAt = (attempts_count: number) =>
+      buildSessionClues(ANSWER, { attempts_count, status: "active" }, history);
+    expect(clueAt(1).gender).toBeNull();
+    expect(clueAt(2).gender).toBeNull();
+    expect(clueAt(3).gender).toBe("Feminine");
   });
 
   it("reveals everything when the game is lost", () => {

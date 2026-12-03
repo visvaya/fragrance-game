@@ -159,7 +159,6 @@ const DAILY_PERFUME: DailyPerfume = {
 const DEFAULT_FEEDBACK = {
   allNotesMatch: false,
   brandMatch: false,
-  genderMatch: false,
   perfumerMatch: "none" as const,
   sharedNotes: 0,
   yearDirection: "higher" as const,

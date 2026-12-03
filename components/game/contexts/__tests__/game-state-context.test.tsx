@@ -32,7 +32,6 @@ const SERVER_CLUES: RevealedClues = {
   brand: "D__r",
   brandRevealed: false,
   gender: "Unisex",
-  genderRevealed: true,
   notes: {
     base: ["_______", "____", "_____"],
     heart: ["____", "_______", "____"],
@@ -50,7 +49,6 @@ const WRONG_ATTEMPT: Attempt = {
   feedback: {
     allNotesMatch: false,
     brandMatch: false,
-    genderMatch: false,
     perfumerMatch: "none",
     sharedNotes: 0,
     yearDirection: "higher",
@@ -103,7 +101,6 @@ describe("GameStateContext", () => {
     expect(result.current.revealedBrand).toBe("D__r");
     expect(result.current.revealedPerfumer).toBe("F_______ D______");
     expect(result.current.revealedYear).toBe("19__");
-    expect(result.current.isGenderRevealed).toBe(true);
   });
 
   it("does not derive clues from attempts", () => {
@@ -127,16 +124,6 @@ describe("GameStateContext", () => {
     expect(result.current.clues.yearRevealed).toBe(false);
   });
 
-  it("passes the gender reveal flag through from the server", () => {
-    const { result } = renderHook(() => useGameState(), {
-      wrapper: createWrapper({
-        clues: { ...SERVER_CLUES, genderRevealed: false },
-      }),
-    });
-
-    expect(result.current.isGenderRevealed).toBe(false);
-  });
-
   it("renders with hidden clues and no answer fields", () => {
     const { result } = renderHook(() => useGameState(), {
       wrapper: createWrapper({ clues: HIDDEN_CLUES }),
@@ -144,7 +131,6 @@ describe("GameStateContext", () => {
 
     expect(result.current.revealedBrand).toBe(HIDDEN_CLUES.brand);
     expect(result.current.revealedYear).toBe(HIDDEN_CLUES.year);
-    expect(result.current.isGenderRevealed).toBe(false);
     expect(result.current.dailyPerfume).not.toHaveProperty("brand");
     expect(result.current.dailyPerfume).not.toHaveProperty("notes");
   });

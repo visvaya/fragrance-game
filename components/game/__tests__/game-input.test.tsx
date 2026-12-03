@@ -113,7 +113,6 @@ const makeDefaultState = (overrides: Record<string, unknown> = {}) => ({
   currentAttempt: 1,
   dailyPerfume: DAILY_PERFUME,
   gameState: "playing",
-  isGenderRevealed: false,
   loading: false,
   maxAttempts: 6,
   potentialScore: 1000,

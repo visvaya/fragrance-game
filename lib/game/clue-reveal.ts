@@ -17,7 +17,6 @@ export type ClueAnswer = {
 export type ClueGuess = {
   allNotesMatch: boolean;
   brandMatch: boolean;
-  genderMatch: boolean;
   guessedPerfumers: string[];
   perfumerMatch: "full" | "partial" | "none";
   yearMatch: "correct" | "close" | "wrong";
@@ -49,10 +48,8 @@ export type RevealedClues = {
   };
   brand: string;
   brandRevealed: boolean;
-  /** null while the gender is still hidden. */
+  /** null while the gender is still hidden; the attempt log marks matches only once it is shown. */
   gender: string | null;
-  /** True when a guess matched the gender. */
-  genderRevealed: boolean;
   notes: RevealedNotes;
   perfumer: string;
   perfumerCount: number;
@@ -65,7 +62,7 @@ const PLACEHOLDER_NOTES = [PLACEHOLDER, PLACEHOLDER, PLACEHOLDER];
 const UNKNOWN = "Unknown";
 const BRAND_REVEAL = [0, 0, 0.15, 0.4, 0.7, 1] as const;
 const PERFUMER_REVEAL = [0, 0, 0.1, 0.3, 0.6, 1] as const;
-const GENDER_VISIBLE_FROM_LEVEL = 5;
+const GENDER_VISIBLE_FROM_LEVEL = 4;
 const NOTES_FULL_FROM_LEVEL = 5;
 const YEAR_FULL_FROM_LEVEL = 5;
 const YEAR_DIGITS = 4;
@@ -163,18 +160,10 @@ function revealYear(
 function revealGender(
   gender: string,
   level: number,
-  guesses: readonly ClueGuess[],
   isGameOver: boolean,
 ): string | null {
   if (!isKnown(gender)) return UNKNOWN;
-  if (
-    isGameOver ||
-    level >= GENDER_VISIBLE_FROM_LEVEL ||
-    guesses.some((g) => g.genderMatch)
-  ) {
-    return gender;
-  }
-  return null;
+  return isGameOver || level >= GENDER_VISIBLE_FROM_LEVEL ? gender : null;
 }
 
 function revealLinearNotes(merged: readonly string[], level: number): string[] {
@@ -268,8 +257,7 @@ export function buildRevealedClues(
     },
     brand,
     brandRevealed: guesses.some((g) => g.brandMatch) || brand === answer.brand,
-    gender: revealGender(answer.gender, level, guesses, isGameOver),
-    genderRevealed: guesses.some((g) => g.genderMatch),
+    gender: revealGender(answer.gender, level, isGameOver),
     notes: revealNotes(answer, level, guesses, isGameOver),
     perfumer: revealPerfumer(answer.perfumers, level, guesses, isGameOver),
     perfumerCount: answer.perfumers.length,
@@ -293,7 +281,6 @@ export const HIDDEN_CLUES: RevealedClues = {
   brand: PLACEHOLDER,
   brandRevealed: false,
   gender: null,
-  genderRevealed: false,
   notes: {
     base: PLACEHOLDER_NOTES,
     heart: PLACEHOLDER_NOTES,
