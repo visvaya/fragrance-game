@@ -40,7 +40,7 @@ describe("SessionCard device", () => {
     expect(screen.getByText("browserOnOs Firefox Linux")).toBeInTheDocument();
   });
 
-  it("labels a server-created session as this device", () => {
+  it("labels a server-created session as an unknown device", () => {
     render(
       <SessionCard
         isCurrent={false}
@@ -49,7 +49,8 @@ describe("SessionCard device", () => {
       />,
     );
 
-    expect(screen.getByText("currentDevice")).toBeInTheDocument();
+    expect(screen.getByText("unknownDevice")).toBeInTheDocument();
+    expect(screen.queryByText("currentDevice")).not.toBeInTheDocument();
   });
 });
 
