@@ -11,10 +11,10 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { createAdminClient } from "@/lib/supabase/server";
 
 import {
+  finishGameSession,
   insertGameSession,
   isNoRowMatched,
   isUniqueViolation,
-  recordGameResult,
   updateGameSession,
 } from "../session-writes";
 
@@ -103,24 +103,41 @@ describeOnLocalStack("game session writes under concurrency", () => {
   it("stores one result when two finishes of the same session race", async () => {
     const { data: session } = await admin
       .from("game_sessions")
-      .select("id")
+      .select("id, last_nonce")
       .eq("player_id", playerId)
       .limit(1)
       .single();
-    if (!session) throw new Error("The session from the first test is missing");
+    if (!session?.last_nonce)
+      throw new Error("The session from the first test is missing");
+    const target = {
+      expectedNonce: session.last_nonce,
+      playerId,
+      sessionId: session.id,
+    };
     const result = {
-      attempts: 1,
+      attempts: 2,
       challenge_id: challengeId,
-      score: 1000,
+      is_ranked: true,
+      score: 700,
+      score_raw: 700,
+      scoring_version: 1,
       session_id: session.id,
       status: "won",
       time_seconds: 30,
     };
 
-    await Promise.all([
-      recordGameResult(playerId, result),
-      recordGameResult(playerId, result),
-    ]);
+    const finishes = await Promise.all(
+      ["finish-1", "finish-2"].map(async (newNonce) =>
+        finishGameSession(
+          target,
+          { guesses: [], lastGuess: new Date().toISOString(), newNonce },
+          result,
+        ),
+      ),
+    );
+
+    expect(finishes.filter((r) => r.error === null)).toHaveLength(1);
+    expect(finishes.filter((r) => isNoRowMatched(r.error))).toHaveLength(1);
 
     const { count } = await admin
       .from("game_results")

@@ -59,13 +59,15 @@ export type Query = {
 };
 /** The user `auth.getUser()` returns; `is_anonymous` marks a guest. */
 export type SignedInUser = { id: string; is_anonymous?: boolean };
-export type Write = Query & { op: "insert" | "update" };
+/** An insert, an update, or a database function call (`table` holds the function name). */
+export type Write = Query & { op: "insert" | "update" | "rpc" };
 type AdminOptions = {
   /** `challenge_date` of the requested challenge; `null` means no such challenge. */
   challengeDate?: string | null;
   /** The `challenge_date` read fails with a database error. */
   challengeReadFails?: boolean;
-  failResultInsert?: boolean;
+  /** `finish_game_session` fails with a database error. */
+  finishFails?: boolean;
   /** The session insert fails with this error and writes no row. */
   insertError?: { code: string; message: string };
   /** The resume lookup by player and challenge fails with this error. */
@@ -75,6 +77,7 @@ type AdminOptions = {
   /** Row a parallel start stored before the failed insert; the resume lookup then finds it. */
   storedByParallelStart?: Record<string, unknown> | null;
   updateFails?: boolean;
+  /** Session updates and `finish_game_session` match no row (another move came first). */
   updateMatchesNoRow?: boolean;
 };
 /** The tests pin the clock to midday UTC of TODAY, so no date crosses a day boundary. */
@@ -103,11 +106,13 @@ export const makeSession = (attemptsCount: number): Session => ({
 type ClientDouble = {
   auth: { getUser: () => Promise<unknown> };
   from: (table: string) => Record<string, unknown>;
+  rpc: (name: string, args: Record<string, unknown>) => Record<string, unknown>;
 };
 
 /**
  * Supabase client double. With `writes === null` it is the player's client and any
- * data read or write throws; otherwise every insert and update is recorded in `writes`.
+ * data read or write throws; otherwise every insert, update and function call is
+ * recorded in `writes`.
  */
 const makeClient = (
   resolve: (query: Query) => Result,
@@ -182,6 +187,20 @@ const makeClient = (
       ) => await settle().then(onFulfilled, onRejected);
       return chain;
     },
+    rpc: (name: string, args: Record<string, unknown>) => {
+      if (writes === null) {
+        throw new Error(`the player's client must not call ${name}`);
+      }
+      const call: Query = {
+        columns: "",
+        eqs: {},
+        op: "rpc",
+        table: name,
+        values: args,
+      };
+      writes.push({ ...call, op: "rpc" });
+      return { single: async () => await Promise.resolve(resolve(call)) };
+    },
   };
 };
 
@@ -242,10 +261,13 @@ function writeSession(
   op: string,
   values: Record<string, unknown>,
 ): Result {
-  if (op === "update" && options.updateMatchesNoRow === true) {
+  if (op !== "insert" && options.updateMatchesNoRow === true) {
     return { data: null, error: { code: "PGRST116", message: "0 rows" } };
   }
-  if (op === "update" && options.updateFails === true) {
+  if (
+    (op === "update" && options.updateFails === true) ||
+    (op === "rpc" && options.finishFails === true)
+  ) {
     return { data: null, error: STATEMENT_TIMEOUT };
   }
   if (op === "insert" && options.insertError !== undefined) {
@@ -275,10 +297,15 @@ function adminResolver(db: SharedRows, options: AdminOptions) {
       case "daily_challenges_public": {
         return readPublicChallenge(columns);
       }
-      case "game_results": {
-        return options.failResultInsert === true
-          ? { data: null, error: { message: "insert failed" } }
-          : { data: null, error: null };
+      case "finish_game_session": {
+        const result = values["p_result"] as Record<string, unknown>;
+        return writeSession(db, options, op, {
+          attempts_count: result["attempts"],
+          guesses: values["p_guesses"],
+          last_guess: values["p_last_guess"],
+          last_nonce: values["p_new_nonce"],
+          status: result["status"],
+        });
       }
       case "game_sessions": {
         return op === "select"
@@ -339,11 +366,4 @@ export const useClients = (setup: {
     }, writes) as never,
   );
   return writes;
-};
-
-/** The guard every session update carries: owner, row id and the expected nonce. */
-export const OWNER_AND_NONCE = {
-  id: SESSION_ID,
-  last_nonce: NONCE,
-  player_id: USER_ID,
 };

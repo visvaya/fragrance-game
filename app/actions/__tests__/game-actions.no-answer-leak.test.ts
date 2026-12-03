@@ -215,6 +215,12 @@ function makeClient(state: {
       };
       return chain;
     },
+    rpc: () => ({
+      single: async () =>
+        await Promise.resolve(
+          resolveQuery("game_sessions", "update", {}, state),
+        ),
+    }),
   };
 }
 

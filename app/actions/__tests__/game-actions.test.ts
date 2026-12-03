@@ -120,11 +120,12 @@ function createAdminClientMock(config: {
 }
 
 /**
- * Routes the game_sessions and game_results queries of an admin client mock to dedicated
- * chains: server actions read and write game state only with the service role. A
- * session chain resolves `.single()` to `reads.read` (default: `session`) until it is
- * written to, then to `session`; `.maybeSingle()` (the lookup by player and challenge)
- * resolves to `reads.lookup` (default: no row).
+ * Routes the game_sessions queries and the finish_game_session call of an admin client
+ * mock to dedicated chains: server actions read and write game state only with the
+ * service role. A session chain resolves `.single()` to `reads.read` (default:
+ * `session`) until it is written to, then to `session`; `.maybeSingle()` (the lookup by
+ * player and challenge) resolves to `reads.lookup` (default: no row). Finishing a game
+ * resolves to `session`.
  */
 function withGameWrites<T extends { from: (table: string) => unknown }>(
   admin: T,
@@ -134,9 +135,6 @@ function withGameWrites<T extends { from: (table: string) => unknown }>(
     read?: { data: unknown; error: unknown };
   } = {},
 ) {
-  const resultChain = {
-    insert: vi.fn().mockResolvedValue({ data: null, error: null }),
-  };
   const makeSessionChain = () => {
     let written = false;
     const markWritten = () => {
@@ -162,10 +160,9 @@ function withGameWrites<T extends { from: (table: string) => unknown }>(
     ...admin,
     from: vi.fn((table: string) => {
       if (table === "game_sessions") return makeSessionChain();
-      if (table === "game_results") return resultChain;
       return admin.from(table);
     }),
-    resultChain,
+    rpc: vi.fn(() => ({ single: vi.fn().mockResolvedValue(session) })),
   };
 }
 
@@ -1186,7 +1183,15 @@ describe("game-actions", () => {
           }
         }
       });
-      vi.mocked(createAdminClient).mockReturnValue({ from } as never);
+      // Finishing a game echoes the stored row with the result's status.
+      const rpc = vi.fn(
+        (_name: string, args: { p_result: { status: string } }) =>
+          thenable({
+            data: { ...session, status: args.p_result.status },
+            error: null,
+          }),
+      );
+      vi.mocked(createAdminClient).mockReturnValue({ from, rpc } as never);
       return from;
     }
 

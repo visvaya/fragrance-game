@@ -1,20 +1,16 @@
-import * as Sentry from "@sentry/nextjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  finishGameSession,
   insertGameSession,
   isNoRowMatched,
   isUniqueViolation,
-  recordGameResult,
   updateGameSession,
 } from "@/lib/game/session-writes";
 import { createAdminClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/supabase/server", () => ({
   createAdminClient: vi.fn(),
-}));
-vi.mock("@sentry/nextjs", () => ({
-  captureException: vi.fn(),
 }));
 
 const PLAYER_ID = "11111111-1111-4111-8111-111111111111";
@@ -25,10 +21,14 @@ const CHALLENGE_ID = "550e8400-e29b-41d4-a716-446655440000";
 type Call = { args: unknown[]; method: string };
 type Result = { data: unknown; error: unknown };
 
-/** Records every builder call and the table name; resolves with `result` when awaited. */
+/**
+ * Records every builder call, the table name and every database function call; resolves
+ * with `result` when awaited.
+ */
 function mockAdmin(result: Result) {
   const calls: Call[] = [];
   const tables: string[] = [];
+  const rpcs: Call[] = [];
   const chain: Record<string, unknown> = {};
   for (const method of ["insert", "update", "eq", "select", "limit"]) {
     chain[method] = (...args: unknown[]) => {
@@ -47,8 +47,12 @@ function mockAdmin(result: Result) {
       tables.push(table);
       return chain;
     },
+    rpc: (...args: unknown[]) => {
+      rpcs.push({ args, method: "rpc" });
+      return chain;
+    },
   } as never);
-  return { calls, tables };
+  return { calls, rpcs, tables };
 }
 
 const RESULT_VALUES = {
@@ -134,39 +138,61 @@ describe("session-writes", () => {
     expect(result.error).not.toBeNull();
   });
 
-  it("recordGameResult inserts the result for the verified player", async () => {
-    const { calls, tables } = mockAdmin({ data: null, error: null });
-
-    await recordGameResult(PLAYER_ID, RESULT_VALUES);
-
-    expect(tables).toEqual(["game_results"]);
-    expect(calls[0]).toEqual({
-      args: [{ ...RESULT_VALUES, player_id: PLAYER_ID }],
-      method: "insert",
+  it("finishGameSession writes the final move and the result in one function call", async () => {
+    const { calls, rpcs, tables } = mockAdmin({
+      data: {
+        attempts_count: 3,
+        id: SESSION_ID,
+        last_nonce: "456",
+        status: "won",
+      },
+      error: null,
     });
-    expect(Sentry.captureException).not.toHaveBeenCalled();
+
+    const result = await finishGameSession(
+      { expectedNonce: "123", playerId: PLAYER_ID, sessionId: SESSION_ID },
+      { guesses: [], lastGuess: "2026-12-03T12:00:00.000Z", newNonce: "456" },
+      RESULT_VALUES,
+    );
+
+    expect(tables).toEqual([]);
+    expect(calls).toEqual([]);
+    expect(rpcs).toEqual([
+      {
+        args: [
+          "finish_game_session",
+          {
+            p_expected_nonce: "123",
+            p_guesses: [],
+            p_last_guess: "2026-12-03T12:00:00.000Z",
+            p_new_nonce: "456",
+            p_player_id: PLAYER_ID,
+            p_result: RESULT_VALUES,
+            p_session_id: SESSION_ID,
+          },
+        ],
+        method: "rpc",
+      },
+    ]);
+    expect(result.data?.status).toBe("won");
   });
 
-  it("recordGameResult reports a failure without throwing", async () => {
+  it("finishGameSession returns the database error to the caller", async () => {
     mockAdmin({
       data: null,
       error: { code: "23514", message: "insert failed" },
     });
 
-    await expect(
-      recordGameResult(PLAYER_ID, RESULT_VALUES),
-    ).resolves.toBeUndefined();
-    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
-    expect(Sentry.captureException).toHaveBeenCalledWith(
-      expect.objectContaining({ message: "Game result insert failed" }),
-      {
-        extra: {
-          dbCode: "23514",
-          dbError: "insert failed",
-          sessionId: SESSION_ID,
-        },
-      },
+    const result = await finishGameSession(
+      { expectedNonce: "123", playerId: PLAYER_ID, sessionId: SESSION_ID },
+      { guesses: [], lastGuess: "2026-12-03T12:00:00.000Z", newNonce: "456" },
+      RESULT_VALUES,
     );
+
+    expect(result).toEqual({
+      data: null,
+      error: { code: "23514", message: "insert failed" },
+    });
   });
 
   it("isNoRowMatched recognises only the no-row-matched code", () => {

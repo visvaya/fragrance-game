@@ -113,6 +113,9 @@ function makeAdminMock(session: ReturnType<typeof makeSession>) {
       };
       return chain;
     }),
+    rpc: vi.fn(() => ({
+      single: vi.fn().mockResolvedValue({ data: SESSION_ROW, error: null }),
+    })),
   };
 }
 
