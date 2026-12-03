@@ -369,7 +369,7 @@
     "errorWatcher": {
       "authError": "Błąd uwierzytelniania",
       "unknownError": "Wystąpił nieznany błąd podczas logowania.",
-      "linkNotExchanged": "Logowanie przerwane, link wygasł albo otwarto go w innej przeglądarce. Poproś o nowy link i otwórz go w tej samej przeglądarce."
+      "linkNotExchanged": "Logowanie przerwano albo link wygasł lub otwarto go w innej przeglądarce. Poproś o nowy link i otwórz go w tej samej przeglądarce."
     },
     "passwordStrength": {
       "tooCommon": "Zbyt pospolite",
