@@ -56,6 +56,32 @@ describe("scrubEvent", () => {
     ]);
   });
 
+  it("cuts address fragments, which can hold login tokens", () => {
+    const withFragment =
+      "https://example.com/pl#access_token=a&refresh_token=b";
+    const scrubbed = scrubEvent({
+      ...withMessage("Error"),
+      breadcrumbs: [
+        {
+          category: "navigation",
+          data: { from: "/pl#access_token=a&refresh_token=b", to: "/pl" },
+        },
+        { category: "fetch", data: { url: withFragment } },
+      ],
+      request: { url: withFragment },
+    });
+
+    expect(JSON.stringify(scrubbed)).not.toContain("refresh_token");
+    expect(scrubbed?.request?.url).toBe("https://example.com/pl");
+    expect(scrubbed?.breadcrumbs?.[0]?.data).toEqual({
+      from: "/pl",
+      to: "/pl",
+    });
+    expect(scrubbed?.breadcrumbs?.[1]?.data).toEqual({
+      url: "https://example.com/pl",
+    });
+  });
+
   it("removes the user's email and IP address", () => {
     const scrubbed = scrubEvent(
       event({ user: { email: "a@b.c", id: "u1", ip_address: "1.2.3.4" } }),
