@@ -248,6 +248,8 @@
       "genderCorrect": "Płeć: Poprawna",
       "genderHidden": "Płeć: Odkrywana od 4. próby",
       "genderIncorrect": "Płeć: Niepoprawna",
+      "sameScent": "Trafione: te same perfumy w innej koncentracji. Odpowiedź to {concentration}.",
+      "sameScentUnknown": "Trafione: te same perfumy w innej koncentracji.",
       "notesCorrect": "Nuty: Wszystkie poprawne",
       "answerMissing": "{clue}: Nie mamy tych danych o szukanych perfumach",
       "guessMissing": "{clue}: Nie mamy tych danych o wybranych perfumach",

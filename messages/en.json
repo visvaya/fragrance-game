@@ -248,6 +248,8 @@
       "genderCorrect": "Gender: Correct",
       "genderHidden": "Gender: Revealed from the 4th attempt",
       "genderIncorrect": "Gender: Incorrect",
+      "sameScent": "Correct: the same perfume in another concentration. The answer is {concentration}.",
+      "sameScentUnknown": "Correct: the same perfume in another concentration.",
       "notesCorrect": "Notes: All correct",
       "answerMissing": "{clue}: We don't have this data for the mystery perfume",
       "guessMissing": "{clue}: We don't have this data for the perfume you picked",

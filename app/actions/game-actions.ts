@@ -794,9 +794,10 @@ export async function submitGuess(
   }
 
   // The same perfume in another concentration is a hit: concentration is not a clue.
-  const isCorrect =
-    perfumeId === challenge.perfume_id ||
+  const isSameScentHit =
+    perfumeId !== challenge.perfume_id &&
     isSameScent(guessedPerfume, answerPerfume);
+  const isCorrect = perfumeId === challenge.perfume_id || isSameScentHit;
   const isGameOver = isCorrect || nextAttempts >= MAX_GUESSES;
 
   const feedback = calculateFeedback(guessedPerfume, answerPerfume);
@@ -806,6 +807,7 @@ export async function submitGuess(
     feedback,
     isCorrect,
     perfumeId,
+    sameScentHit: isSameScentHit,
     timestamp: now.toISOString(),
   };
 
@@ -914,6 +916,7 @@ export async function submitGuess(
     newNonce: newNonce,
     result: isCorrect ? "correct" : "incorrect",
     revealed,
+    sameScentHit: isSameScentHit,
   };
 }
 

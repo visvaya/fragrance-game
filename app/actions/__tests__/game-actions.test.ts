@@ -1313,6 +1313,7 @@ describe("game-actions", () => {
         answerConcentration: "EDP",
         gameStatus: "won",
         result: "correct",
+        sameScentHit: true,
       });
       expect(result.finalScore).toBeGreaterThan(0);
       const { rpc } = createAdminClient() as unknown as {
@@ -1322,7 +1323,11 @@ describe("game-actions", () => {
         "finish_game_session",
         expect.objectContaining({
           p_guesses: [
-            expect.objectContaining({ isCorrect: true, perfumeId: TWIN_ID }),
+            expect.objectContaining({
+              isCorrect: true,
+              perfumeId: TWIN_ID,
+              sameScentHit: true,
+            }),
           ],
           p_result: expect.objectContaining({ status: "won" }),
         }),
@@ -1338,6 +1343,7 @@ describe("game-actions", () => {
       const result = await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
 
       expect(result.result).toBe("correct");
+      expect(result.sameScentHit).toBe(false);
       expect(result.revealed).toMatchObject({
         brand: "Chanel",
         notes: {

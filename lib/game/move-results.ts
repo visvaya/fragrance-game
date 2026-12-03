@@ -50,6 +50,8 @@ export type SubmitGuessResult = AnswerReveal & {
   newNonce: string;
   result: "correct" | "incorrect";
   revealed: RevealedClues;
+  /** True when the guess was the answer's scent in another concentration. */
+  sameScentHit?: boolean;
 };
 
 /** Outcome of one skipped attempt. */
