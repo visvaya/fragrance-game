@@ -1,11 +1,8 @@
-import { isGenderMatch } from "@/lib/game/clue-reveal";
-
 /** Feedback of one guess compared with the answer. */
 export type AttemptFeedback = {
   /** Whether the guess and the answer have exactly the same notes. */
   allNotesMatch: boolean;
   brandMatch: boolean;
-  genderMatch: boolean;
   perfumerMatch: "full" | "partial" | "none";
   /** How many notes the guess and the answer have in common. */
   sharedNotes: number;
@@ -185,7 +182,6 @@ export function calculateFeedback(
       notePyramidOf(answerPerfume),
     ),
     brandMatch: guessedPerfume.brand_id === answerPerfume.brand_id,
-    genderMatch: isGenderMatch(guessedPerfume.gender, answerPerfume.gender),
     perfumerMatch: calculatePerfumerMatch(
       guessedPerfume.perfumers ?? null,
       answerPerfume.perfumers ?? null,

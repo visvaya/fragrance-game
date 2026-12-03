@@ -45,6 +45,7 @@ const MESSAGES = {
       brandCorrect: "Brand: Correct",
       brandIncorrect: "Brand: Incorrect",
       genderCorrect: "Gender: Correct",
+      genderHidden: "Gender: Hidden",
       genderIncorrect: "Gender: Incorrect",
       genderUnknown: "Gender: Unknown",
       guessMissing: "{clue}: No guess data",
@@ -68,7 +69,6 @@ const ATTEMPT: Attempt = {
   feedback: {
     allNotesMatch: false,
     brandMatch: false,
-    genderMatch: true,
     perfumerMatch: "none",
     sharedNotes: 0,
     yearDirection: "higher",
@@ -93,6 +93,9 @@ const ALL_PRESENT = {
   },
 };
 
+/** Clues from the fourth attempt on: the answer's gender is shown. */
+const GENDER_REVEALED: RevealedClues = { ...ALL_PRESENT, gender: "Female" };
+
 function renderRow(attempt: Attempt, clues: RevealedClues = HIDDEN_CLUES) {
   return render(
     <NextIntlClientProvider locale="en" messages={MESSAGES}>
@@ -112,20 +115,28 @@ function renderRow(attempt: Attempt, clues: RevealedClues = HIDDEN_CLUES) {
 }
 
 describe("AttemptRow: gender cell", () => {
-  it("shows the check icon when the server reports a gender match", () => {
-    renderRow(ATTEMPT);
+  it("shows the check icon when the guess has the revealed gender", () => {
+    renderRow(ATTEMPT, GENDER_REVEALED);
     expect(screen.getByTestId("tooltip-Gender: Correct")).toBeInTheDocument();
     expect(
       screen.queryByTestId("tooltip-Gender: Incorrect"),
     ).not.toBeInTheDocument();
   });
 
-  it("shows the incorrect state when the server reports no match", () => {
-    renderRow({
-      ...ATTEMPT,
-      feedback: { ...ATTEMPT.feedback, genderMatch: false },
-    });
+  it("shows the incorrect state when the guess has another gender", () => {
+    renderRow(ATTEMPT, { ...GENDER_REVEALED, gender: "Male" });
     expect(screen.getByTestId("tooltip-Gender: Incorrect")).toBeInTheDocument();
+  });
+
+  it("shows no match information while the answer's gender is hidden", () => {
+    renderRow(ATTEMPT, ALL_PRESENT);
+    expect(screen.getByTestId("tooltip-Gender: Hidden")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("tooltip-Gender: Correct"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("tooltip-Gender: Incorrect"),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the missing placeholder when the answer has no gender", () => {
@@ -180,14 +191,13 @@ describe("AttemptRow: matched and unmatched clues", () => {
         feedback: {
           allNotesMatch: true,
           brandMatch: true,
-          genderMatch: true,
           perfumerMatch: "full",
           sharedNotes: 7,
           yearDirection: "higher",
           yearMatch: "correct",
         },
       },
-      ALL_PRESENT,
+      GENDER_REVEALED,
     );
     for (const label of [
       "Brand: Correct",

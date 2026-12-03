@@ -1,6 +1,5 @@
 import {
   buildRevealedClues,
-  isGenderMatch,
   type ClueAnswer,
   type ClueGuess,
   type RevealedClues,
@@ -36,7 +35,7 @@ export type GuessHistoryItem = {
 };
 
 /** Feedback that games stored before it was added do not have. */
-type LaterFeedback = "allNotesMatch" | "genderMatch" | "sharedNotes";
+type LaterFeedback = "allNotesMatch" | "sharedNotes";
 
 /** Stored shape of one entry of game_sessions.guesses. */
 export type StoredGuess = {
@@ -70,7 +69,6 @@ export function hasNotes(perfume: NoteColumns): boolean {
 export const SKIP_FEEDBACK: AttemptFeedback = {
   allNotesMatch: false,
   brandMatch: false,
-  genderMatch: false,
   perfumerMatch: "none",
   sharedNotes: 0,
   yearDirection: "equal",
@@ -126,7 +124,6 @@ function resolveFeedback(
   perfume: GuessedPerfumeRow,
   answer: ClueAnswer,
 ): AttemptFeedback {
-  const genderMatch = isGenderMatch(perfume.gender, answer.gender);
   const notes = compareNotes(notePyramidOf(perfume), answer.notes);
   const stored = guess.feedback;
   if (stored) {
@@ -135,7 +132,6 @@ function resolveFeedback(
     return {
       allNotesMatch: stored.allNotesMatch ?? notes.allNotesMatch,
       brandMatch: stored.brandMatch,
-      genderMatch: stored.genderMatch ?? genderMatch,
       perfumerMatch: stored.perfumerMatch,
       sharedNotes: stored.sharedNotes ?? notes.sharedNotes,
       yearDirection: stored.yearDirection,
@@ -148,7 +144,6 @@ function resolveFeedback(
   return {
     allNotesMatch: guess.isCorrect || notes.allNotesMatch,
     brandMatch: brandName.toLowerCase() === answer.brand.toLowerCase(),
-    genderMatch,
     perfumerMatch: guess.isCorrect ? "full" : "none",
     sharedNotes: notes.sharedNotes,
     yearDirection: getYearDirection(yearDiff),
@@ -208,7 +203,6 @@ export function buildSessionClues(
     .map((item) => ({
       allNotesMatch: item.feedback.allNotesMatch,
       brandMatch: item.feedback.brandMatch,
-      genderMatch: item.feedback.genderMatch,
       guessedPerfumers: item.perfumers ?? [],
       perfumerMatch: item.feedback.perfumerMatch,
       yearMatch: item.feedback.yearMatch,

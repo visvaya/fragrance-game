@@ -23,7 +23,6 @@ const ANSWER: ClueAnswer = {
 const MISS: ClueGuess = {
   allNotesMatch: false,
   brandMatch: false,
-  genderMatch: false,
   guessedPerfumers: [],
   perfumerMatch: "none",
   yearMatch: "wrong",
@@ -82,7 +81,6 @@ describe("buildRevealedClues", () => {
       ...MISS,
       allNotesMatch: true,
       brandMatch: true,
-      genderMatch: true,
       perfumerMatch: "full",
       yearMatch: "correct",
     };
@@ -90,8 +88,7 @@ describe("buildRevealedClues", () => {
     expect(c.brand).toBe("Chanel");
     expect(c.perfumer).toBe("Jacques Polge, Olivier Polge");
     expect(c.year).toBe("1987");
-    expect(c.gender).toBe("Feminine");
-    expect(c.genderRevealed).toBe(true);
+    expect(c.gender).toBeNull();
     expect(c.notes).toEqual({ ...ANSWER.notes, kind: "pyramid" });
   });
 
@@ -113,9 +110,9 @@ describe("buildRevealedClues", () => {
     expect(c.year).toBe("1987");
   });
 
-  it("shows gender from level 5", () => {
-    expect(at(4).gender).toBeNull();
-    expect(at(5).gender).toBe("Feminine");
+  it("shows gender from level 4", () => {
+    expect(at(3).gender).toBeNull();
+    expect(at(4).gender).toBe("Feminine");
   });
 
   it.each([
@@ -193,15 +190,13 @@ describe("buildRevealedClues", () => {
   it("marks a field revealed once a guess matched it, not before", () => {
     expect(at(1)).toMatchObject({
       brandRevealed: false,
-      genderRevealed: false,
       yearRevealed: false,
     });
     const matched = at(2, [
-      { ...MISS, brandMatch: true, genderMatch: true, yearMatch: "correct" },
+      { ...MISS, brandMatch: true, yearMatch: "correct" },
     ]);
     expect(matched).toMatchObject({
       brandRevealed: true,
-      genderRevealed: true,
       yearRevealed: true,
     });
   });

@@ -20,7 +20,6 @@ export type {
 /** Maps server clues to the reveal values exposed by useGameState(). */
 function toRevealValues(clues: RevealedClues) {
   return {
-    isGenderRevealed: clues.genderRevealed,
     revealedBrand: clues.brand,
     revealedPerfumer: clues.perfumer,
     revealedYear: clues.year,
@@ -41,7 +40,6 @@ type GameStateContextType = {
   dailyPerfume: DailyPerfume;
   gameState: GameState;
   // Boolean flags (derived)
-  isGenderRevealed: boolean;
   loading: boolean;
 
   maxAttempts: number;

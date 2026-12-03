@@ -1,6 +1,16 @@
 [
   {
     "date": "2026-12-03",
+    "notes": [
+      {
+        "en": "The gender of the mystery perfume now appears from the 4th attempt, and the notebook marks it only from then on.",
+        "pl": "Płeć szukanych perfum pojawia się od 4. próby, a notatnik oznacza ją dopiero od tego momentu."
+      }
+    ],
+    "version": "0.17.0"
+  },
+  {
+    "date": "2026-12-03",
     "notes": [],
     "version": "0.16.28"
   },

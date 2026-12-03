@@ -197,7 +197,7 @@
   },
   "MetaClues": {
     "identity": "Dane",
-    "titleTooltip": "Kluczowe informacje: marka, perfumiarz, rok wydania i płeć. Litery i cyfry marki, perfumiarza oraz roku są stopniowo odsłaniane z każdą kolejną próbą. Płeć jest w pełni ukryta aż do 5. próby.",
+    "titleTooltip": "Kluczowe informacje: marka, perfumiarz, rok wydania i płeć. Litery i cyfry marki, perfumiarza oraz roku są stopniowo odsłaniane z każdą kolejną próbą. Płeć jest w pełni ukryta aż do 4. próby.",
     "brand": "Marka",
     "perfumer": "Perfumiarz",
     "perfumers": "Perfumiarze",
@@ -209,7 +209,7 @@
     "hiddenAttempt": "Ukryte w próbie {attempt}.",
     "fullyHidden": "Całkowicie ukryte w próbie {attempt}.",
     "partiallyHidden": "Częściowo ukryte w próbie {attempt}.",
-    "genderHiddenUntil": "Odkrywana po 4. próbie lub gdy wpisane perfumy będą mieć tę samą przypisaną płeć",
+    "genderHiddenUntil": "Odkrywana od 4. próby",
     "letters": "Liczba liter: {count}"
   },
   "AttemptLog": {
@@ -246,6 +246,7 @@
       "yearWrongLower": "Rok: Niepoprawny. Spróbuj znacznie starszego rocznika",
       "genderUnknown": "Płeć: Nieznana",
       "genderCorrect": "Płeć: Poprawna",
+      "genderHidden": "Płeć: Odkrywana od 4. próby",
       "genderIncorrect": "Płeć: Niepoprawna",
       "notesCorrect": "Nuty: Wszystkie poprawne",
       "answerMissing": "{clue}: Nie mamy tych danych o szukanych perfumach",

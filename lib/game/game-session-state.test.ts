@@ -24,7 +24,6 @@ const MAX_ATTEMPTS = MAX_GUESSES;
 const FEEDBACK: AttemptFeedback = {
   allNotesMatch: true,
   brandMatch: true,
-  genderMatch: false,
   perfumerMatch: "none",
   sharedNotes: 5,
   yearDirection: "higher",

@@ -197,7 +197,7 @@
   },
   "MetaClues": {
     "identity": "Identity",
-    "titleTooltip": "Key details: brand, perfumer, release year, and gender. Letters and digits for brand, perfumer, and year are progressively unmasked with each subsequent attempt. Gender remains fully hidden until attempt 5.",
+    "titleTooltip": "Key details: brand, perfumer, release year, and gender. Letters and digits for brand, perfumer, and year are progressively unmasked with each subsequent attempt. Gender remains fully hidden until attempt 4.",
     "brand": "Brand",
     "perfumer": "Perfumer",
     "perfumers": "Perfumers",
@@ -209,7 +209,7 @@
     "hiddenAttempt": "Hidden in attempt {attempt}",
     "fullyHidden": "Fully hidden in attempt {attempt}",
     "partiallyHidden": "Partially hidden in attempt {attempt}",
-    "genderHiddenUntil": "Revealed after attempt 4 or when a guessed perfume shares the same gender",
+    "genderHiddenUntil": "Revealed from the 4th attempt",
     "letters": "{count} letters"
   },
   "AttemptLog": {
@@ -246,6 +246,7 @@
       "yearWrongLower": "Year: Incorrect. Try an older year",
       "genderUnknown": "Gender: Unknown",
       "genderCorrect": "Gender: Correct",
+      "genderHidden": "Gender: Revealed from the 4th attempt",
       "genderIncorrect": "Gender: Incorrect",
       "notesCorrect": "Notes: All correct",
       "answerMissing": "{clue}: We don't have this data for the mystery perfume",

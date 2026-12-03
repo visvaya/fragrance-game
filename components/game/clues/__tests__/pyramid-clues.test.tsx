@@ -161,7 +161,6 @@ function TestProvider({
         feedback: {
           allNotesMatch: false,
           brandMatch: false,
-          genderMatch: false,
           perfumerMatch: "none",
           sharedNotes: 0,
           yearDirection: "lower",
