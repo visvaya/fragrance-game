@@ -36,7 +36,8 @@ export function RegisterForm({
   const supabase = createClient();
   const t = useTranslations("Auth.register");
   const { captcha, form, isLoading, onSubmit } = useEmailLinkForm({
-    onSent: onSuccess ?? (() => router.push("/auth/login")),
+    // Nobody has a password yet: the player goes back to the game and opens the mail.
+    onSent: onSuccess ?? (() => router.push("/")),
     send: async (email, captchaOptions) =>
       supabase.auth.signInWithOtp({
         email,

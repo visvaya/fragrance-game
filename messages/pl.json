@@ -357,8 +357,7 @@
       "submit": "Ustaw hasło",
       "success": "Konto gotowe",
       "successDescription": "Hasło ustawione. Następnym razem zalogujesz się adresem email i tym hasłem.",
-      "error": "Nie udało się ustawić hasła",
-      "passwordsDoNotMatch": "Hasła nie są identyczne"
+      "error": "Nie udało się ustawić hasła"
     },
     "header": {
       "signIn": "Zaloguj się",
@@ -369,7 +368,8 @@
     },
     "errorWatcher": {
       "authError": "Błąd uwierzytelniania",
-      "unknownError": "Wystąpił nieznany błąd podczas logowania."
+      "unknownError": "Wystąpił nieznany błąd podczas logowania.",
+      "linkNotExchanged": "Logowanie przerwane, link wygasł albo otwarto go w innej przeglądarce. Poproś o nowy link i otwórz go w tej samej przeglądarce."
     },
     "passwordStrength": {
       "tooCommon": "Zbyt pospolite",

@@ -357,8 +357,7 @@
       "submit": "Set Password",
       "success": "Account ready",
       "successDescription": "Password set. Next time, sign in with your email and this password.",
-      "error": "Failed to set the password",
-      "passwordsDoNotMatch": "Passwords do not match"
+      "error": "Failed to set the password"
     },
     "header": {
       "signIn": "Sign In",
@@ -369,7 +368,8 @@
     },
     "errorWatcher": {
       "authError": "Authentication Error",
-      "unknownError": "An unknown error occurred during login."
+      "unknownError": "An unknown error occurred during login.",
+      "linkNotExchanged": "Sign-in was cancelled, or the link expired or was opened in a different browser. Request a new link and open it in the same browser."
     },
     "passwordStrength": {
       "tooCommon": "Too common",

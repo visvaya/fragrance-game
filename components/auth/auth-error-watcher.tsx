@@ -22,9 +22,11 @@ function AuthErrorWatcherInner() {
     const description = searchParameters.get("error_description");
 
     if (error) {
-      toast.error(t("authError"), {
-        description: description || t("unknownError"),
-      });
+      // Set by the auth callback when the code cannot be exchanged: most often a link opened in
+      // another browser (or a mail app's built-in one), which lacks the PKCE verifier.
+      const fallback =
+        error === "AuthCodeError" ? t("linkNotExchanged") : t("unknownError");
+      toast.error(t("authError"), { description: description || fallback });
       return;
     }
 

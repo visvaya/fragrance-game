@@ -189,6 +189,9 @@ test("A password sent before the address was proven does not survive the owner's
 
   await page.goto(await linkFromEmail());
   await expect(page).toHaveURL(/\/auth\/set-password$/);
+  // The other party's password stops working once the owner asks for the link, even before the
+  // owner sets a password.
+  expect((await signIn(OLD_PASSWORD)).status).toBe(400);
   await expectHydrated(page.locator('form button[type="submit"]').first());
   await page.getByLabel("Password", { exact: true }).fill(NEW_PASSWORD);
   await page.getByLabel("Confirm Password").fill(NEW_PASSWORD);

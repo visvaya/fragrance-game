@@ -49,6 +49,18 @@ describe("AuthErrorWatcher", () => {
     });
   });
 
+  it("explains a link that the callback could not exchange", async () => {
+    mockSearch.value = new URLSearchParams("error=AuthCodeError");
+    render(<AuthErrorWatcher />);
+
+    await waitFor(() => {
+      expect(mockToast.error).toHaveBeenCalledWith(
+        "Auth.errorWatcher.authError",
+        { description: "Auth.errorWatcher.linkNotExchanged" },
+      );
+    });
+  });
+
   it("shows an OAuth error from the hash and clears the hash", async () => {
     globalThis.history.replaceState(
       null,
