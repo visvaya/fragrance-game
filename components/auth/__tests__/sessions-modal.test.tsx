@@ -1,0 +1,86 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { getSessions, revokeSession } from "@/app/actions/auth-actions";
+
+import { SessionsModal } from "../sessions-modal";
+
+import type { User } from "@supabase/supabase-js";
+
+const { mockSignOut, mockToast } = vi.hoisted(() => ({
+  mockSignOut: vi.fn(),
+  mockToast: { error: vi.fn(), success: vi.fn() },
+}));
+
+vi.mock("@/lib/toast", () => ({ toast: mockToast }));
+
+vi.mock("@/app/actions/auth-actions", () => ({
+  getSessions: vi.fn(),
+  revokeAllSessions: vi.fn(),
+  revokeSession: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/client", () => ({
+  createClient: () => ({ auth: { signOut: mockSignOut } }),
+}));
+
+vi.mock("@/components/ui/scroll-area", () => ({
+  ScrollArea: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
+}));
+
+vi.mock("@/components/auth/use-device-label", () => ({
+  useDeviceLabel: () => () => "device",
+}));
+
+// A stable translator: the modal lists `t` as an effect dependency.
+const translate = (key: string) => (key === "code" ? "en" : key);
+
+vi.mock("next-intl", () => ({
+  useTranslations: () => translate,
+}));
+
+const row = (id: string, isCurrent: boolean) => ({
+  created_at: null,
+  device_info: null,
+  id,
+  ip_address: "203.0.113.7",
+  is_current: isCurrent,
+  last_active_at: null,
+  revoked_at: null,
+  user_id: "user-1",
+});
+
+const user = { id: "user-1", is_anonymous: false } as User;
+
+describe("SessionsModal", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("offers revoke only for other devices, not for the current session", async () => {
+    vi.mocked(getSessions).mockResolvedValue([
+      row("current", true),
+      row("phone", false),
+    ]);
+    render(<SessionsModal onClose={vi.fn()} open user={user} />);
+
+    expect(await screen.findAllByText("revoke")).toHaveLength(1);
+    expect(screen.getByText("currentDevice")).toBeInTheDocument();
+  });
+
+  it("does not sign out after revoking the only other device", async () => {
+    vi.mocked(getSessions).mockResolvedValue([row("phone", false)]);
+    vi.mocked(revokeSession).mockResolvedValue({ success: true });
+    render(<SessionsModal onClose={vi.fn()} open user={user} />);
+
+    await userEvent.click(await screen.findByText("revoke"));
+
+    await waitFor(() => {
+      expect(mockToast.success).toHaveBeenCalledWith("revokeSuccess");
+    });
+    expect(mockSignOut).not.toHaveBeenCalled();
+  });
+});
