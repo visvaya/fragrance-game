@@ -381,6 +381,7 @@
     "revoke": "Revoke Session",
     "noSessions": "No active sessions found.",
     "unknownBrowser": "Unknown Browser",
+    "unknownDevice": "Unknown device",
     "unknownOS": "Unknown OS",
     "browserOnOs": "{browser} on {os}",
     "revokeSuccess": "Session revoked successfully",

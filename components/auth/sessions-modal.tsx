@@ -39,6 +39,7 @@ type Session = {
   device_info: Json | null;
   id: string;
   ip_address: unknown;
+  is_current: boolean;
   last_active_at: string | null;
   revoked_at: string | null;
   user_id: string;
@@ -111,12 +112,7 @@ export function SessionsModal({
               new Date(a.last_active_at ?? 0).getTime(),
           );
 
-          const currentUA = navigator.userAgent;
-          const match = sorted.find(
-            (s) => userAgentOf(s.device_info) === currentUA,
-          );
-          const newSessionId: string | null =
-            match?.id ?? sorted[0]?.id ?? null;
+          const newSessionId = sorted.find((s) => s.is_current)?.id ?? null;
 
           setState((previous) => ({
             ...previous,

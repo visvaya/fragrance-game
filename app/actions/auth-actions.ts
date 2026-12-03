@@ -37,8 +37,9 @@ export async function revokeAllSessions(): Promise<
 }
 
 /**
- * Fetches active sessions for the user.
- * Filters out "node" sessions (technical server-side sessions) to show only real devices.
+ * Fetches active sessions for the user. `is_current` marks the session of this request, found by
+ * the session id in its access token rather than by the device's user agent, which any client
+ * can copy.
  */
 export async function getSessions(): Promise<
   {
@@ -46,12 +47,13 @@ export async function getSessions(): Promise<
     device_info: Json | null;
     id: string;
     ip_address: unknown;
+    is_current: boolean;
     last_active_at: string | null;
     revoked_at: string | null;
     user_id: string;
   }[]
 > {
-  const { user } = await getRequestUser();
+  const { supabase, user } = await getRequestUser();
 
   if (!user) {
     return [];
@@ -63,14 +65,20 @@ export async function getSessions(): Promise<
   const { data: sessions } = await createAdminClient()
     .from("user_sessions")
     .select(
-      "id, created_at, last_active_at, device_info, ip_address, revoked_at, user_id",
+      "id, created_at, last_active_at, device_info, ip_address, revoked_at, user_id, session_token_hash",
     )
     .eq("user_id", user.id)
     .is("revoked_at", null)
     .order("last_active_at", { ascending: false })
     .limit(MAX_LISTED_SESSIONS);
+  const { data: token } = await supabase.auth.getClaims();
+  const currentSessionId = token?.claims.session_id;
 
-  return sessions ?? [];
+  return (sessions ?? []).map(({ session_token_hash, ...session }) => ({
+    ...session,
+    is_current:
+      currentSessionId !== undefined && session_token_hash === currentSessionId,
+  }));
 }
 
 /**
