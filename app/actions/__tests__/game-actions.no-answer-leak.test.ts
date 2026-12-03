@@ -309,6 +309,8 @@ describe("the difficulty level is sent only when the game is over", () => {
     const started = await startGame(CHALLENGE_ID);
     const guessed = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
     const skipped = await skipAttempt(SESSION_ID, NONCE);
+    expect(guessed.gameStatus).toBe("active");
+    expect(skipped.gameStatus).toBe("active");
     expect(started.answerDifficulty).toBeUndefined();
     expect(guessed.answerDifficulty).toBeUndefined();
     expect(skipped.answerDifficulty).toBeUndefined();
