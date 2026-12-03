@@ -29,6 +29,8 @@ export type GuessHistoryItem = {
   perfumeId: string;
   perfumeName: string;
   perfumers?: string[] | undefined;
+  /** True when the guess was the answer's scent in another concentration. */
+  sameScentHit?: boolean;
   timestamp: string;
   /** 0 when the catalogue has no year for the guess, as in mapPerfumeDetails. */
   year?: number | undefined;
@@ -44,6 +46,8 @@ export type StoredGuess = {
   isCorrect: boolean;
   isSkip?: boolean;
   perfumeId: string | null;
+  /** Absent in games stored before the mark was added. */
+  sameScentHit?: boolean;
   timestamp: string;
 };
 
@@ -185,6 +189,7 @@ export function buildGuessHistory(
         perfumeId: guess.perfumeId,
         perfumeName: p.name,
         perfumers: p.perfumers ?? [],
+        sameScentHit: guess.sameScentHit === true,
         timestamp: guess.timestamp,
         year: p.release_year ?? 0,
       },

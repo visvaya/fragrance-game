@@ -24,6 +24,8 @@ export type Attempt = {
   isSkipped?: boolean;
   perfumeId?: string;
   perfumers?: string[] | undefined;
+  /** True when the guess was the answer's scent in another concentration. */
+  sameScentHit?: boolean | undefined;
   year?: number | undefined;
 };
 
@@ -149,6 +151,7 @@ function hydrateAttempts(
           isCorrect: g.isCorrect,
           perfumeId: g.perfumeId,
           perfumers: g.perfumers,
+          sameScentHit: g.sameScentHit,
           year: g.year,
           // jscpd:ignore-end
         },
@@ -253,6 +256,7 @@ function applyGuess(
     isCorrect: result.result === "correct",
     perfumeId: guess.perfumeId,
     perfumers: result.guessedPerfumers,
+    sameScentHit: result.sameScentHit,
     year: result.guessedPerfumeDetails?.year,
   };
   const isOver =

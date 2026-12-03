@@ -267,6 +267,15 @@ describe("gameSessionReducer", () => {
     });
   });
 
+  it("sessionHydrated: keeps the same-scent mark of a guess", () => {
+    const state = gameSessionReducer(initialGameSessionState({}), {
+      challenge: CHALLENGE,
+      session: session({ guesses: [guessItem({ sameScentHit: true })] }),
+      type: "sessionHydrated",
+    });
+    expect(state.attempts[0]?.sameScentHit).toBe(true);
+  });
+
   it("sessionReady: marks the session ready", () => {
     const state = gameSessionReducer(playing({ sessionReady: false }), {
       type: "sessionReady",
@@ -386,6 +395,15 @@ describe("gameSessionReducer", () => {
       imageUrl: "/step2.jpg",
       nonce: "nonce-2",
     });
+  });
+
+  it("guessResolved: takes the same-scent mark from the result", () => {
+    const state = gameSessionReducer(playing(), {
+      guess: GUESS,
+      result: guessResult({ result: "correct", sameScentHit: true }),
+      type: "guessResolved",
+    });
+    expect(state.attempts[0]?.sameScentHit).toBe(true);
   });
 
   it("guessResolved: keeps nonce and image the result does not carry", () => {

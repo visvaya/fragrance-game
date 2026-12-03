@@ -46,6 +46,9 @@ function RowCell({
   );
 }
 
+/** Marks a row that hit the answer's scent in another concentration. */
+const SAME_SCENT_MARK = "≈";
+
 const CLUE_TOOLTIP_CLASS = "size-7 items-center justify-center sm:size-8";
 
 /**
@@ -149,6 +152,8 @@ function SharedNotes({
 
 type AttemptRowProperties = Readonly<{
   activeRowIndex: number | null;
+  /** The answer's concentration; known once the game is over. */
+  answerConcentration?: string | undefined;
   attempt: Attempt;
   clues: RevealedClues;
   handleClick: (e: SyntheticEvent) => void;
@@ -163,6 +168,7 @@ type AttemptRowProperties = Readonly<{
  * Represents a single row in the player's attempt log.
  * @param props - Component properties.
  * @param props.activeRowIndex - Index of the currently active row.
+ * @param props.answerConcentration - The answer's concentration, when known.
  * @param props.attempt - The attempt data to display.
  * @param props.clues - Server clues; answerHas tells which answer fields exist.
  * @param props.handleClick - Mouse click handler.
@@ -174,6 +180,7 @@ type AttemptRowProperties = Readonly<{
  */
 export function AttemptRow({
   activeRowIndex,
+  answerConcentration,
   attempt,
   clues,
   handleClick,
@@ -278,7 +285,7 @@ export function AttemptRow({
   return (
     <div className="group contents" data-attempt-row>
       <RowCell
-        className="flex items-center justify-center"
+        className="flex flex-col items-center justify-center"
         id={`attempt-${index}`}
         isActive={isActive}
         isTouch={isTouch}
@@ -291,6 +298,21 @@ export function AttemptRow({
               flashClass,
             )}
           />
+        ) : null}
+        {attempt.sameScentHit ? (
+          <Clue
+            content={
+              answerConcentration
+                ? t("tooltips.sameScent", {
+                    concentration: answerConcentration,
+                  })
+                : t("tooltips.sameScentUnknown")
+            }
+          >
+            <span aria-hidden="true" className="text-sm text-success">
+              {SAME_SCENT_MARK}
+            </span>
+          </Clue>
         ) : null}
         <span className="block w-full text-center text-[0.8125rem] font-normal text-muted-foreground sm:pr-1">
           {index + 1}

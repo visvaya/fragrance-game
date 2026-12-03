@@ -266,6 +266,7 @@ export const AttemptLog = memo(function AttemptLog() {
           return (
             <AttemptRow
               activeRowIndex={activeRowIndex}
+              answerConcentration={dailyPerfume.concentration}
               attempt={attempt}
               clues={clues}
               handleClick={handleClick}

@@ -55,6 +55,9 @@ const MESSAGES = {
       perfumerFull: "Perfumer: Full",
       perfumerIncorrect: "Perfumer: Incorrect",
       perfumerPartial: "Perfumer: Partial",
+      sameScent:
+        "Correct: the same perfume in another concentration. The answer is {concentration}.",
+      sameScentUnknown: "Correct: the same perfume in another concentration.",
       yearCloseHigher: "Year: Close higher",
       yearCloseLower: "Year: Close lower",
       yearCorrect: "Year: Correct",
@@ -96,11 +99,16 @@ const ALL_PRESENT = {
 /** Clues from the fourth attempt on: the answer's gender is shown. */
 const GENDER_REVEALED: RevealedClues = { ...ALL_PRESENT, gender: "Female" };
 
-function renderRow(attempt: Attempt, clues: RevealedClues = HIDDEN_CLUES) {
+function renderRow(
+  attempt: Attempt,
+  clues: RevealedClues = HIDDEN_CLUES,
+  answerConcentration?: string,
+) {
   return render(
     <NextIntlClientProvider locale="en" messages={MESSAGES}>
       <AttemptRow
         activeRowIndex={null}
+        answerConcentration={answerConcentration}
         attempt={attempt}
         clues={clues}
         handleClick={vi.fn()}
@@ -113,6 +121,34 @@ function renderRow(attempt: Attempt, clues: RevealedClues = HIDDEN_CLUES) {
     </NextIntlClientProvider>,
   );
 }
+
+describe("AttemptRow: same-scent marker", () => {
+  const HIT: Attempt = { ...ATTEMPT, isCorrect: true, sameScentHit: true };
+  const TEXT =
+    "Correct: the same perfume in another concentration. The answer is EDP.";
+
+  it("marks a hit on the same perfume with the answer's concentration", () => {
+    renderRow(HIT, HIDDEN_CLUES, "EDP");
+    expect(screen.getByTestId(`tooltip-${TEXT}`)).toHaveTextContent("≈");
+    expect(screen.getByText(TEXT)).toHaveClass("sr-only");
+  });
+
+  it("leaves out the second sentence when the concentration is unknown", () => {
+    renderRow(HIT);
+    expect(
+      screen.getByText("Correct: the same perfume in another concentration."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no marker for an exact hit", () => {
+    renderRow(
+      { ...ATTEMPT, isCorrect: true, sameScentHit: false },
+      HIDDEN_CLUES,
+      "EDP",
+    );
+    expect(screen.queryByText("≈")).not.toBeInTheDocument();
+  });
+});
 
 describe("AttemptRow: gender cell", () => {
   it("shows the check icon when the guess has the revealed gender", () => {

@@ -96,6 +96,7 @@ describe("buildGuessHistory", () => {
       perfumeId: GUESS_ID,
       perfumeName: "Allure",
       perfumers: ["Someone"],
+      sameScentHit: false,
       timestamp: "t",
       year: 2003,
     });
@@ -112,6 +113,16 @@ describe("buildGuessHistory", () => {
       perfumerMatch: "full",
       yearMatch: "correct",
     });
+  });
+
+  it("brings back the same-scent mark, and reads it as false for older guesses", () => {
+    const [marked, older] = buildGuessHistory(
+      [guess({ isCorrect: true, sameScentHit: true }), guess()],
+      PERFUMES,
+      ANSWER,
+    );
+    expect(marked?.sameScentHit).toBe(true);
+    expect(older?.sameScentHit).toBe(false);
   });
 
   it("keeps stored feedback, adds what it misses and drops the old similarity", () => {

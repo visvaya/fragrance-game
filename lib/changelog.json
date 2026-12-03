@@ -3,6 +3,16 @@
     "date": "2026-12-03",
     "notes": [
       {
+        "en": "A hit on the same perfume in another concentration is now marked with a small ≈ sign by the attempt number, with a short explanation.",
+        "pl": "Trafienie w te same perfumy w innej koncentracji jest teraz oznaczone małym znakiem ≈ przy numerze próby, z krótkim wyjaśnieniem."
+      }
+    ],
+    "version": "0.19.0"
+  },
+  {
+    "date": "2026-12-03",
+    "notes": [
+      {
         "en": "The gender of the mystery perfume now appears from the 4th attempt, and the notebook marks it only from then on.",
         "pl": "Płeć szukanych perfum pojawia się od 4. próby, a notatnik oznacza ją dopiero od tego momentu."
       }
