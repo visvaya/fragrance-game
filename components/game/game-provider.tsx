@@ -413,35 +413,35 @@ export function GameProvider({
       >
         {/* While the captcha dialog is visible, the game behind it is out of reach of the
             keyboard and assistive technology, as aria-modal promises. */}
-        <div
-          className="contents"
-          inert={
-            openDialogs === 0 &&
-            captchaStage !== "none" &&
-            captchaStage !== "pending" &&
-            captchaStage !== "attention"
-          }
-        >
-          <DialogOpenContext value={reportDialogOpen}>
-            {children}
-          </DialogOpenContext>
-        </div>
-        {captchaStage === "none" ? null : (
-          <AuthCaptchaModal
-            closingHoldMs={closingHoldMs}
-            deferred={openDialogs > 0}
-            failure={captcha.failure}
-            key={captcha.attempt}
-            onFail={failAuth}
-            onNeedsAttention={() =>
-              captchaDispatch({ at: performance.now(), type: "attention" })
+        <DialogOpenContext value={reportDialogOpen}>
+          <div
+            className="contents"
+            inert={
+              openDialogs === 0 &&
+              captchaStage !== "none" &&
+              captchaStage !== "pending" &&
+              captchaStage !== "attention"
             }
-            onVerify={(token) => void handleCaptchaVerify(token)}
-            stage={captchaStage}
-            widgetVisible={captcha.attempt > 0}
-          />
-        )}
-        <MigrationModal />
+          >
+            {children}
+          </div>
+          {captchaStage === "none" ? null : (
+            <AuthCaptchaModal
+              closingHoldMs={closingHoldMs}
+              deferred={openDialogs > 0}
+              failure={captcha.failure}
+              key={captcha.attempt}
+              onFail={failAuth}
+              onNeedsAttention={() =>
+                captchaDispatch({ at: performance.now(), type: "attention" })
+              }
+              onVerify={(token) => void handleCaptchaVerify(token)}
+              stage={captchaStage}
+              widgetVisible={captcha.attempt > 0}
+            />
+          )}
+          <MigrationModal />
+        </DialogOpenContext>
       </GameActionsProvider>
     </GameStateProvider>
   );

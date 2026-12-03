@@ -94,10 +94,12 @@ export function AuthCaptchaModal({
         className="w-full max-w-md rounded-md border panel-border bg-background px-4 py-6 panel-shadow outline-none sm:px-6"
         // Moves focus into the dialog when it appears or changes stage (unless focus is already
         // inside, such as in the widget) and gives it back to the page element that had it
-        // when the dialog closes. Reading `stage` makes the callback run again when the widget
-        // is replaced by the reload offer, which would otherwise drop focus to the page.
+        // when the dialog closes. Reading `stage` and `deferred` here (not only `isVisible`)
+        // makes the callback run again on every change of either, so focus also moves when the
+        // widget is replaced by the reload offer, which would otherwise drop it to the page.
         ref={(node) => {
-          if (!isVisible || !node) return;
+          if (deferred || stage === "pending" || stage === "attention" || !node)
+            return;
           const previous = document.activeElement;
           if (!node.contains(previous)) node.focus();
           return () => {

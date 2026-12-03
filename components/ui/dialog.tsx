@@ -71,7 +71,7 @@ function DialogContent({
   className,
   showCloseButton = true,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Content> & {
+}: Omit<ComponentProps<typeof DialogPrimitive.Content>, "ref"> & {
   showCloseButton?: boolean;
 }) {
   const t = useTranslations("Common");
