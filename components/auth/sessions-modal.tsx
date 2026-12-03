@@ -31,6 +31,8 @@ import {
 import { getDateLocale } from "@/lib/i18n/date-fns";
 import { createClient } from "@/lib/supabase/client";
 
+import { reloadAfterSignOut } from "./signed-out-notice";
+
 import type { Json } from "@/types/supabase";
 import type { User } from "@supabase/supabase-js";
 
@@ -175,8 +177,7 @@ export function SessionsModal({
               if (globalThis.confirm(t("revokeAllConfirm"))) {
                 const supabase = createClient();
                 await revokeAllSessions();
-                await supabase.auth.signOut();
-                globalThis.location.reload();
+                reloadAfterSignOut(await supabase.auth.signOut());
               }
             }}
             size="sm"

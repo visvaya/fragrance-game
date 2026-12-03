@@ -14,8 +14,6 @@ import dynamic from "next/dynamic";
 
 import { initializeGame, startGame } from "@/app/actions/game-actions";
 import { captureAnalyticsEvent } from "@/components/providers/posthog-provider";
-import { useRouter } from "@/i18n/routing";
-import { shouldReloadOnAuthChange } from "@/lib/auth/auth-change-reload";
 import type { TurnstileErrorKind } from "@/lib/auth/turnstile-error";
 import type {
   DailyChallenge,
@@ -41,6 +39,12 @@ import {
   CAPTCHA_TIMED_STAGES,
   useCaptchaStage,
 } from "./use-captcha-stage";
+import { DialogOpenContext } from "@/components/ui/dialog-open-context";
+import {
+  type GuestCheckState,
+  restoreAccountSession,
+  useAuthListener,
+} from "./use-auth-listener";
 import { whenIdle } from "./when-idle";
 
 import {
@@ -75,22 +79,6 @@ const AUTH_IDLE_TIMEOUT_MS = 2000;
 const MAX_SIGN_IN_ATTEMPTS = 2;
 /** Longest the board stays in its loading state while start-up runs. */
 const INIT_SAFETY_TIMEOUT_MS = 15_000;
-
-/**
- * Fire-and-forget: updates Sentry user identity once start-up work is done, so the SDK is not
- * fetched during start-up. A failed chunk load only skips the identity.
- * Extracted to module level to avoid promise/no-nesting in the auth state change handler.
- */
-function updateSentryUser(user: User | null): void {
-  whenIdle(() => {
-    void import("@/lib/sentry-client")
-      .then(({ setClientUser }) => {
-        setClientUser(user ? { id: user.id } : null);
-        return null;
-      })
-      .catch(() => null);
-  }, AUTH_IDLE_TIMEOUT_MS);
-}
 
 /**
  * Backward-compatible unified hook
@@ -228,8 +216,13 @@ export function GameProvider({
   const [authFailed, setAuthFailed] = useState(false);
   const [startFailed, setStartFailed] = useState(false);
   const [captcha, captchaDispatch] = useCaptchaStage();
-  // Turnstile can deliver a second token (refresh) while a sign-in is still in flight.
-  const signInInFlight = useRef(false);
+  // Dialogs open over the game; the guest check waits until the last one closes.
+  const [openDialogs, setOpenDialogs] = useState(0);
+  const reportDialogOpen = (open: boolean) =>
+    setOpenDialogs((count) => count + (open ? 1 : -1));
+  // Turnstile can deliver a second token (refresh) while a sign-in is on its way; once the
+  // player signed in to an account, no token may replace the account's session (see the type).
+  const guestCheck = useRef<GuestCheckState>({ kind: "idle" });
   // Start of the Turnstile check; cleared once reported, so the duration is sent once per page.
   const captchaStartedAt = useRef<number | null>(null);
 
@@ -240,15 +233,20 @@ export function GameProvider({
   };
 
   const handleCaptchaVerify = async (token: string) => {
-    if (signInInFlight.current) return;
-    signInInFlight.current = true;
+    if (guestCheck.current.kind !== "running") return;
+    guestCheck.current = { kind: "signing-in" };
     reportCaptchaVerified(captchaStartedAt, captcha.stage);
     // Closed before the sign-in, so a timer of a waiting stage cannot open it during a slow one.
     captchaDispatch({ at: performance.now(), type: "close" });
     const result = await signInWithToken(token);
-    signInInFlight.current = false;
+    const afterSignIn = guestCheck.current as GuestCheckState;
+    if (afterSignIn.kind === "dropped") {
+      await restoreAccountSession(afterSignIn.session);
+      return;
+    }
 
     if (!result.ok) {
+      guestCheck.current = { kind: "running" };
       console.error("Anonymous sign-in with captcha failed:", result.message);
       if (captcha.attempt + 1 >= MAX_SIGN_IN_ATTEMPTS) {
         failAuth(result.unavailable ? "server" : "unknown");
@@ -258,6 +256,7 @@ export function GameProvider({
       return;
     }
 
+    guestCheck.current = { kind: "idle" };
     if (result.user) setUser(result.user);
     // The player is signed in now: a failure from here on is a start-up error, not a failed
     // verification, so it is logged like initGame's and the dialog stays closed.
@@ -311,65 +310,7 @@ export function GameProvider({
     return () => clearTimeout(timer);
   }, [captchaDispatch, captchaStage, closingHoldMs]);
 
-  // auth listener for real-time updates (login/logout)
-  const router = useRouter();
-  useEffect(() => {
-    // Use a ref to hold the subscription so the sync cleanup fn can unsubscribe
-    // even though the import is async.
-    const subscriptionReference = {
-      current: null as { unsubscribe: () => void } | null,
-    };
-    let cancelled = false;
-    // Id of the user the client currently plays as; a sign-in as someone else needs a reload.
-    let knownUserId: string | null = null;
-
-    void getSupabaseClient().then((supabase) => {
-      if (cancelled) return;
-      const {
-        data: { subscription },
-      } = supabase.auth.onAuthStateChange((_event, session) => {
-        // INITIAL_SESSION fires synchronously when getSession() is first called –
-        // initGame already reads it and sets user state there. Calling setUser here
-        // would cause a duplicate re-render on every page load.
-        const newUser = session?.user ?? null;
-        const previousUserId = knownUserId;
-        // eslint-disable-next-line fp/no-mutation -- reassigning let tracker to remember the current user across auth events
-        knownUserId = newUser?.id ?? null;
-
-        if (_event === "INITIAL_SESSION") return;
-
-        // Anonymous SIGNED_IN comes from this provider's own sign-in (initGame or
-        // handleCaptchaVerify), which sets the user; doing it here would render twice.
-        const isAnonymousSignIn =
-          _event === "SIGNED_IN" && newUser?.is_anonymous === true;
-        if (isAnonymousSignIn) return;
-
-        // Signing in as a different user (typically from a guest session): a soft
-        // refresh would keep the previous user's game state, so reload the page.
-        if (shouldReloadOnAuthChange(previousUserId, _event, newUser)) {
-          globalThis.location.reload();
-          return;
-        }
-
-        setUser(newUser);
-        // Lazy fire-and-forget: Sentry user metadata – not time-sensitive.
-        // Extracted to module-level fn to avoid promise/no-nesting.
-        updateSentryUser(newUser);
-
-        if (_event === "SIGNED_IN" || _event === "SIGNED_OUT") {
-          router.refresh();
-        }
-      });
-      subscriptionReference.current = subscription;
-      return null;
-    });
-
-    return () => {
-      // eslint-disable-next-line fp/no-mutation -- reassigning let flag to cancel pending async import on cleanup
-      cancelled = true;
-      subscriptionReference.current?.unsubscribe();
-    };
-  }, [router]);
+  useAuthListener({ guestCheck, idleTimeoutMs: AUTH_IDLE_TIMEOUT_MS, setUser });
 
   // Initialize Game (with proper auth sequencing). Runs at the player's first interaction or
   // when the browser is idle after start-up, so the sign-in does not compete with hydration;
@@ -413,6 +354,7 @@ export function GameProvider({
           // gets one and handleCaptchaVerify signs in and finishes the initialization.
           awaitingCaptcha.current = true;
           captchaStartedAt.current = performance.now();
+          guestCheck.current = { kind: "running" };
           captchaDispatch({ type: "start" });
           return;
         } else {
@@ -478,31 +420,35 @@ export function GameProvider({
       >
         {/* While the captcha dialog is visible, the game behind it is out of reach of the
             keyboard and assistive technology, as aria-modal promises. */}
-        <div
-          className="contents"
-          inert={
-            captchaStage !== "none" &&
-            captchaStage !== "pending" &&
-            captchaStage !== "attention"
-          }
-        >
-          {children}
-        </div>
-        {captchaStage === "none" ? null : (
-          <AuthCaptchaModal
-            closingHoldMs={closingHoldMs}
-            failure={captcha.failure}
-            key={captcha.attempt}
-            onFail={failAuth}
-            onNeedsAttention={() =>
-              captchaDispatch({ at: performance.now(), type: "attention" })
+        <DialogOpenContext value={reportDialogOpen}>
+          <div
+            className="contents"
+            inert={
+              openDialogs === 0 &&
+              captchaStage !== "none" &&
+              captchaStage !== "pending" &&
+              captchaStage !== "attention"
             }
-            onVerify={(token) => void handleCaptchaVerify(token)}
-            stage={captchaStage}
-            widgetVisible={captcha.attempt > 0}
-          />
-        )}
-        <MigrationModal />
+          >
+            {children}
+          </div>
+          {captchaStage === "none" ? null : (
+            <AuthCaptchaModal
+              closingHoldMs={closingHoldMs}
+              deferred={openDialogs > 0}
+              failure={captcha.failure}
+              key={captcha.attempt}
+              onFail={failAuth}
+              onNeedsAttention={() =>
+                captchaDispatch({ at: performance.now(), type: "attention" })
+              }
+              onVerify={(token) => void handleCaptchaVerify(token)}
+              stage={captchaStage}
+              widgetVisible={captcha.attempt > 0}
+            />
+          )}
+          <MigrationModal />
+        </DialogOpenContext>
       </GameActionsProvider>
     </GameStateProvider>
   );

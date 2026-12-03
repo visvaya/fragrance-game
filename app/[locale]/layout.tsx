@@ -9,6 +9,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, getMessages } from "next-intl/server";
 
 import { AuthErrorWatcher } from "@/components/auth/auth-error-watcher";
+import { SignedOutNotice } from "@/components/auth/signed-out-notice";
 import { UIPreferencesProvider } from "@/components/game/contexts/ui-preferences-context";
 import { AnalyticsProviders } from "@/components/providers/analytics-providers";
 import { LazyToaster } from "@/components/providers/lazy-toaster";
@@ -200,6 +201,7 @@ export default async function RootLayout({
                   {children}
                 </TooltipProvider>
                 <AuthErrorWatcher />
+                <SignedOutNotice />
                 <LazyToaster />
               </SmoothScrollProvider>
             </UIPreferencesProvider>
