@@ -3,12 +3,14 @@ import { HIDDEN_CLUES, type RevealedClues } from "@/lib/game/clue-reveal";
 import { SKIP_FEEDBACK } from "@/lib/game/guess-history";
 
 import type {
+  AnswerReveal,
   DailyChallenge,
   SkipAttemptResult,
   StartGameResponse,
   SubmitGuessResult,
 } from "@/lib/game/move-results";
 import type { AttemptFeedback } from "@/lib/game/guess-feedback";
+import type { DifficultyLevel } from "@/lib/game/scoring";
 
 /** One row of the guess log: a guessed perfume with its feedback, or a skip. */
 export type Attempt = {
@@ -34,10 +36,11 @@ export type GameState = "playing" | "won" | "lost";
  */
 export type DailyPerfume = {
   concentration: string | undefined;
+  /** Star level of the answer; known once the game is over. */
+  difficulty: DifficultyLevel | undefined;
   id: string;
   imageUrl: string;
   name: string;
-  xsolve: number;
 };
 
 /** The daily puzzle on screen: its id and its UTC day (`daily_challenges.challenge_date`). */
@@ -64,10 +67,10 @@ const EMPTY_IMAGE_URL = "/placeholder.svg";
 /** Placeholder daily perfume shown while the real challenge loads (avoids null checks). */
 export const SKELETON_PERFUME: DailyPerfume = {
   concentration: undefined,
+  difficulty: undefined,
   id: "skeleton",
   imageUrl: PLACEHOLDER_IMAGE_URL,
   name: GENERIC_PLACEHOLDER.repeat(5),
-  xsolve: 0,
 };
 
 /** Row appended to the log when the player skips; nothing matched. */
@@ -81,7 +84,7 @@ export const SKIPPED_ATTEMPT: Attempt = {
 
 type GameSessionInit = {
   initialChallenge?:
-    | Pick<DailyChallenge, "challenge_date" | "id" | "revealed" | "xsolve">
+    | Pick<DailyChallenge, "challenge_date" | "id" | "revealed">
     | null
     | undefined;
   initialImageUrl?: string | null | undefined;
@@ -89,7 +92,7 @@ type GameSessionInit = {
 };
 
 /** What a state change needs to know about a challenge. */
-type ChallengeInfo = Pick<DailyChallenge, "challenge_date" | "id" | "xsolve">;
+type ChallengeInfo = Pick<DailyChallenge, "challenge_date" | "id">;
 
 /** The puzzle on screen for a loaded challenge. */
 function puzzleOf(challenge: ChallengeInfo): PuzzleOnScreen {
@@ -161,28 +164,23 @@ function gameStateFromGuesses(
 }
 
 /** The daily perfume before the answer is known: the name stays secret. */
-function mysteryPerfume({ xsolve }: ChallengeInfo): DailyPerfume {
+function mysteryPerfume(): DailyPerfume {
   return {
     concentration: undefined,
+    difficulty: undefined,
     id: "daily",
     imageUrl: EMPTY_IMAGE_URL,
     name: "Mystery Perfume",
-    xsolve,
   };
 }
 
 /** Fills in the answer once the server sends it (game over). */
-function withAnswer(
-  perfume: DailyPerfume,
-  answer: {
-    answerConcentration?: string | undefined;
-    answerName?: string | undefined;
-  },
-): DailyPerfume {
+function withAnswer(perfume: DailyPerfume, answer: AnswerReveal): DailyPerfume {
   return answer.answerName
     ? {
         ...perfume,
         concentration: answer.answerConcentration,
+        difficulty: answer.answerDifficulty,
         name: answer.answerName,
       }
     : perfume;
@@ -204,7 +202,7 @@ export function initialGameSessionState({
     dailyPerfume: initialChallenge
       ? withAnswer(
           {
-            ...mysteryPerfume(initialChallenge),
+            ...mysteryPerfume(),
             imageUrl: initialImageUrl ?? PLACEHOLDER_IMAGE_URL,
           },
           initialSession ?? {},
@@ -290,7 +288,7 @@ function applyHydration(
     ...state,
     attempts: hydrateAttempts(session.guesses),
     clues: session.revealed,
-    dailyPerfume: withAnswer(mysteryPerfume(challenge), session),
+    dailyPerfume: withAnswer(mysteryPerfume(), session),
     gameState: gameStateFromGuesses(session.guesses),
     imageUrl: session.imageUrl || state.imageUrl,
     nonce: session.nonce,
@@ -340,7 +338,7 @@ export function gameSessionReducer(
       return {
         ...state,
         clues: session.revealed,
-        dailyPerfume: mysteryPerfume(challenge),
+        dailyPerfume: mysteryPerfume(),
         // The session id makes the URL new, so the browser does not show the cached image.
         imageUrl: session.imageUrl
           ? `${session.imageUrl}?reset=${session.sessionId}`

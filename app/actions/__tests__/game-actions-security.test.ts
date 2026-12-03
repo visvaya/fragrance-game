@@ -209,10 +209,7 @@ describe("Server Actions Security", () => {
 
       expect(challenge).toBeDefined();
 
-      // xsolve is exposed as difficulty (public API)
-      expect(challenge?.xsolve).toBeDefined();
-
-      // But NOT as raw score (internal calculation)
+      expect(challenge).not.toHaveProperty("xsolve");
       expect(challenge).not.toHaveProperty("xsolve_score");
       expect(JSON.stringify(challenge)).not.toContain("xsolve_score");
     });
@@ -238,7 +235,6 @@ describe("Server Actions Security", () => {
       expect(challenge?.revealed.year).toBeDefined();
       expect(challenge?.revealed.notes).toBeDefined();
       expect(challenge?.revealed.perfumer).toBeDefined();
-      expect(challenge?.xsolve).toBeDefined(); // Difficulty (public)
 
       // Dangerous data should NOT be present
       expect(challenge).not.toHaveProperty("perfume_id");
@@ -260,15 +256,11 @@ describe("Server Actions Security", () => {
       expect(challenge?.revealed.answerHas.notes).toBe(true);
     });
 
-    it("Server Action can read xsolve_score from perfumes table", async () => {
+    it("Server Action reads xsolve_score but does not return it", async () => {
       const challenge = await getDailyChallenge();
 
       expect(challenge).toBeDefined();
-      expect(challenge?.xsolve).toBeDefined();
-
-      // xsolve is exposed as difficulty multiplier (public API)
-      expect(typeof challenge?.xsolve).toBe("number");
-      expect(challenge?.xsolve).toBeGreaterThan(0);
+      expect(challenge).not.toHaveProperty("xsolve");
     });
   });
 });

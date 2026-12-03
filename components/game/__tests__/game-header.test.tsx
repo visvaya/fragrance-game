@@ -79,10 +79,10 @@ const makeDefaultGame = (overrides: Record<string, unknown> = {}) => ({
   currentAttempt: 1,
   dailyPerfume: {
     concentration: "EDP",
+    difficulty: undefined,
     id: "test-id",
     imageUrl: "/test.jpg",
     name: "Sauvage",
-    xsolve: 80,
   },
   gameState: "playing",
   getBlurLevel: vi.fn().mockReturnValue(1),
@@ -118,7 +118,6 @@ const makeDefaultGame = (overrides: Record<string, unknown> = {}) => ({
     theme: "light" as const,
   },
   user: null as User | null,
-  xsolveScore: 0,
   ...overrides,
 });
 

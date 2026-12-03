@@ -142,18 +142,18 @@ const MESSAGES = {
 
 const SKELETON_PERFUME: DailyPerfume = {
   concentration: undefined,
+  difficulty: undefined,
   id: "skeleton",
   imageUrl: "/placeholder.svg",
   name: "?????",
-  xsolve: 0,
 };
 
 const DAILY_PERFUME: DailyPerfume = {
   concentration: "EDP",
+  difficulty: undefined,
   id: "daily",
   imageUrl: "/dior.jpg",
   name: "Sauvage",
-  xsolve: 80,
 };
 
 const DEFAULT_FEEDBACK = {

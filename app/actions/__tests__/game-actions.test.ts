@@ -448,6 +448,7 @@ describe("game-actions", () => {
                   data: {
                     concentrations: { name: "Parfum" },
                     name: "Answer Perfume",
+                    xsolve_score: 0.6,
                   },
                   error: null,
                 });
@@ -485,6 +486,7 @@ describe("game-actions", () => {
 
         expect(result.answerName).toBe("Answer Perfume");
         expect(result.answerConcentration).toBe("Parfum");
+        expect(result.answerDifficulty).toBe(5);
       });
     });
   });

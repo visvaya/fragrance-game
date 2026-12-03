@@ -58,7 +58,6 @@ type GameStateContextType = {
   /** True when the start-up fetch failed, as opposed to a day without a puzzle. */
   startFailed: boolean;
   user: User | null;
-  xsolveScore: number;
 };
 
 const GameStateContext = createContext<GameStateContextType | undefined>(
@@ -151,7 +150,6 @@ export function GameStateProvider({
       sessionReady,
       startFailed,
       user,
-      xsolveScore: dailyPerfume.xsolve,
     }),
     [
       attempts,

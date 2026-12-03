@@ -35,14 +35,10 @@ const CHALLENGE_CLUES: RevealedClues = { ...HIDDEN_CLUES, brand: "C____l" };
 const SESSION_CLUES: RevealedClues = { ...HIDDEN_CLUES, brand: "Ch___l" };
 const NEXT_CLUES: RevealedClues = { ...HIDDEN_CLUES, brand: "Cha__l" };
 
-const CHALLENGE: Pick<
-  DailyChallenge,
-  "challenge_date" | "id" | "revealed" | "xsolve"
-> = {
+const CHALLENGE: Pick<DailyChallenge, "challenge_date" | "id" | "revealed"> = {
   challenge_date: "2026-11-29",
   id: "challenge-1",
   revealed: CHALLENGE_CLUES,
-  xsolve: 3,
 };
 
 function guessItem(
@@ -145,10 +141,10 @@ describe("initialGameSessionState", () => {
       clues: CHALLENGE_CLUES,
       dailyPerfume: {
         concentration: undefined,
+        difficulty: undefined,
         id: "daily",
         imageUrl: "/ssr.jpg",
         name: "Mystery Perfume",
-        xsolve: 3,
       },
       gameState: "playing",
       imageUrl: "/ssr.jpg",
@@ -185,6 +181,7 @@ describe("initialGameSessionState", () => {
       initialChallenge: CHALLENGE,
       initialSession: session({
         answerConcentration: "EDP",
+        answerDifficulty: 2,
         answerName: "N5",
         guesses: [guessItem({ isCorrect: true })],
       }),
@@ -193,6 +190,7 @@ describe("initialGameSessionState", () => {
     expect(state.gameState).toBe("won");
     expect(state.dailyPerfume).toMatchObject({
       concentration: "EDP",
+      difficulty: 2,
       name: "N5",
     });
   });
@@ -217,6 +215,7 @@ describe("gameSessionReducer", () => {
       challenge: CHALLENGE,
       session: session({
         answerConcentration: "EDP",
+        answerDifficulty: 4,
         answerName: "N5",
         guesses: [guessItem(), guessItem({ isCorrect: true })],
       }),
@@ -228,10 +227,10 @@ describe("gameSessionReducer", () => {
       clues: SESSION_CLUES,
       dailyPerfume: {
         concentration: "EDP",
+        difficulty: 4,
         id: "daily",
         imageUrl: "/placeholder.svg",
         name: "N5",
-        xsolve: 3,
       },
       gameState: "won",
       imageUrl: "/session.jpg",
@@ -405,6 +404,7 @@ describe("gameSessionReducer", () => {
       guess: GUESS,
       result: guessResult({
         answerConcentration: "EDP",
+        answerDifficulty: 5,
         answerName: "Sauvage",
         gameStatus: "won",
         result: "correct",
@@ -416,6 +416,7 @@ describe("gameSessionReducer", () => {
     expect(state.attempts[0]?.isCorrect).toBe(true);
     expect(state.dailyPerfume).toMatchObject({
       concentration: "EDP",
+      difficulty: 5,
       name: "Sauvage",
     });
   });
@@ -468,6 +469,7 @@ describe("gameSessionReducer", () => {
     const state = gameSessionReducer(playing(), {
       result: skipResult({
         answerConcentration: "EDP",
+        answerDifficulty: 5,
         answerName: "Sauvage",
         gameStatus: "lost",
       }),
@@ -477,6 +479,7 @@ describe("gameSessionReducer", () => {
     expect(state.gameState).toBe("lost");
     expect(state.dailyPerfume).toMatchObject({
       concentration: "EDP",
+      difficulty: 5,
       name: "Sauvage",
     });
   });
@@ -515,10 +518,10 @@ describe("gameSessionReducer", () => {
       clues: SESSION_CLUES,
       dailyPerfume: {
         concentration: undefined,
+        difficulty: undefined,
         id: "daily",
         imageUrl: "/placeholder.svg",
         name: "Mystery Perfume",
-        xsolve: 3,
       },
       gameState: "playing",
       imageUrl: "/session.jpg?reset=session-2",

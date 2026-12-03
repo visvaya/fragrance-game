@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import {
   calculateBaseScore,
   calculateFinalScore,
+  difficultyLevel,
   revealLetters,
 } from "@/lib/game/scoring";
 
@@ -88,6 +89,23 @@ describe("Reveal Logic", () => {
 
     it("should always show separators", () => {
       expect(revealLetters("Yves Saint Laurent", 0)).toBe("⎵⎵⎵⎵ ⎵⎵⎵⎵⎵ ⎵⎵⎵⎵⎵⎵⎵");
+    });
+  });
+
+  describe("difficultyLevel", () => {
+    it.each([
+      [0, 1],
+      [0.349, 1],
+      [0.35, 2],
+      [0.429, 2],
+      [0.43, 3],
+      [0.509, 3],
+      [0.51, 4],
+      [0.579, 4],
+      [0.58, 5],
+      [1, 5],
+    ])("maps %s to level %s", (xsolve, level) => {
+      expect(difficultyLevel(xsolve)).toBe(level);
     });
   });
 });

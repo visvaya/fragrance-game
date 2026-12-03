@@ -92,18 +92,18 @@ const found = (
 
 const DAILY_PERFUME: DailyPerfume = {
   concentration: "EDP",
+  difficulty: undefined,
   id: "test-perfume-id",
   imageUrl: "/test.jpg",
   name: "Sauvage",
-  xsolve: 80,
 };
 
 const SKELETON_PERFUME: DailyPerfume = {
   concentration: undefined,
+  difficulty: undefined,
   id: "skeleton",
   imageUrl: "/placeholder.svg",
   name: "?????",
-  xsolve: 0,
 };
 
 const makeDefaultState = (overrides: Record<string, unknown> = {}) => ({
@@ -124,7 +124,6 @@ const makeDefaultState = (overrides: Record<string, unknown> = {}) => ({
   sessionId: "session-123",
   sessionReady: true,
   user: null,
-  xsolveScore: 0,
   ...overrides,
 });
 

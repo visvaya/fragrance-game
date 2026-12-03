@@ -67,20 +67,51 @@ describe("fetchAnswerLabel", () => {
     ["a list", [{ name: "EDP" }]],
   ])("reads the concentration name from %s", async (_label, concentrations) => {
     mockAdmin({
-      perfumes: { data: { concentrations, name: "Coco" }, error: null },
+      perfumes: {
+        data: { concentrations, name: "Coco", xsolve_score: null },
+        error: null,
+      },
     });
 
-    expect(await fetchAnswerLabel(ANSWER_ID)).toEqual({
+    expect(await fetchAnswerLabel(ANSWER_ID, {})).toEqual({
       answerConcentration: "EDP",
+      answerDifficulty: undefined,
       answerName: "Coco",
     });
+  });
+
+  it("returns the level of the score the challenge was published with", async () => {
+    mockAdmin({
+      perfumes: {
+        data: { concentrations: null, name: "Coco", xsolve_score: 0.9 },
+        error: null,
+      },
+    });
+
+    const label = await fetchAnswerLabel(ANSWER_ID, { xsolve: 0.44 });
+
+    expect(label.answerDifficulty).toBe(3);
+  });
+
+  it("falls back to the current score when the challenge has no snapshot", async () => {
+    mockAdmin({
+      perfumes: {
+        data: { concentrations: null, name: "Coco", xsolve_score: 0.9 },
+        error: null,
+      },
+    });
+
+    const label = await fetchAnswerLabel(ANSWER_ID, {});
+
+    expect(label.answerDifficulty).toBe(5);
   });
 
   it("returns undefined fields when the perfume is missing", async () => {
     mockAdmin({ perfumes: { data: null, error: null } });
 
-    expect(await fetchAnswerLabel(ANSWER_ID)).toEqual({
+    expect(await fetchAnswerLabel(ANSWER_ID, {})).toEqual({
       answerConcentration: undefined,
+      answerDifficulty: undefined,
       answerName: undefined,
     });
   });
