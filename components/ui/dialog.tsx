@@ -8,6 +8,8 @@ import { useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
 
+import { useReportDialogOpen } from "./dialog-open-context";
+
 /**
  *
  * @param root0
@@ -73,6 +75,7 @@ function DialogContent({
   showCloseButton?: boolean;
 }) {
   const t = useTranslations("Common");
+  const reportDialogOpen = useReportDialogOpen();
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -84,6 +87,12 @@ function DialogContent({
           )}
           data-slot="dialog-content"
           {...props}
+          // Mounted while the dialog is open (and while it fades out): the guest check waits.
+          ref={(node) => {
+            if (!node) return;
+            reportDialogOpen(true);
+            return () => reportDialogOpen(false);
+          }}
         >
           {children}
           {showCloseButton ? (

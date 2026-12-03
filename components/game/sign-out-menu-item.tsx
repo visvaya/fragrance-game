@@ -22,10 +22,10 @@ export function SignOutMenuItem({
       onClick={async () => {
         onSelect();
         const { createClient } = await import("@/lib/supabase/client");
-        await createClient().auth.signOut();
+        const result = await createClient().auth.signOut();
         // Hard reload: reinitializes GameProvider with a new anonymous session,
         // which restores the "Zobacz profil" button in the menu.
-        reloadAfterSignOut();
+        reloadAfterSignOut(result);
       }}
     >
       {t("signOut")}

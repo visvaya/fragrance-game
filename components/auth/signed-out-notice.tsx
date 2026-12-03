@@ -9,12 +9,14 @@ import { toast } from "@/lib/toast";
 const SIGNED_OUT_KEY = "eauxle_signed_out";
 
 /**
- * Reloads the page after a sign-out and leaves a one-time mark, so the reloaded page can say
- * that the sign-out worked (a toast shown before the reload would vanish with the page).
+ * Reloads the page after a sign-out and, when it worked, leaves a one-time mark, so the
+ * reloaded page can say so (a toast shown before the reload would vanish with the page).
+ * @param result - What `auth.signOut()` returned; on an error the session is kept.
+ * @param result.error - The sign-out error, if any.
  */
-export function reloadAfterSignOut(): void {
+export function reloadAfterSignOut(result: { error: unknown }): void {
   try {
-    sessionStorage.setItem(SIGNED_OUT_KEY, "1");
+    if (result.error === null) sessionStorage.setItem(SIGNED_OUT_KEY, "1");
   } catch {
     // Storage can be unavailable (private mode); the reload still signs the player out.
   }

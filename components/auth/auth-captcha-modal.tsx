@@ -22,6 +22,8 @@ type AuthCaptchaModalProperties = {
    * before the token came does not vanish in a blink.
    */
   readonly closingHoldMs: number | null;
+  /** Another dialog is open (sign-in, help): the check goes on unseen and leaves focus alone. */
+  readonly deferred: boolean;
   /** Why the check failed, shown in the "failed" stage. */
   readonly failure: TurnstileErrorKind;
   /**
@@ -50,6 +52,7 @@ type AuthCaptchaModalProperties = {
  */
 export function AuthCaptchaModal({
   closingHoldMs,
+  deferred,
   failure,
   onFail,
   onNeedsAttention,
@@ -59,7 +62,7 @@ export function AuthCaptchaModal({
 }: AuthCaptchaModalProperties) {
   const t = useTranslations("Auth.register");
   const tError = useTranslations("Auth.captchaErrors");
-  const isVisible = stage !== "pending" && stage !== "attention";
+  const isVisible = !deferred && stage !== "pending" && stage !== "attention";
   // A closing dialog still shows for its hold, then fades, but takes no more input.
   const isOpen = isVisible && closingHoldMs === null;
   const [widgetLoaded, setWidgetLoaded] = useState(false);
@@ -93,13 +96,10 @@ export function AuthCaptchaModal({
         // inside, such as in the widget) and gives it back to the page element that had it
         // when the dialog closes. Reading `stage` makes the callback run again when the widget
         // is replaced by the reload offer, which would otherwise drop focus to the page.
-        // Focus in another open dialog (the sign-in form) stays there: that dialog's focus trap
-        // would take it back and select the typed text, so the next key would replace it.
         ref={(node) => {
-          if (stage === "pending" || stage === "attention" || !node) return;
+          if (!isVisible || !node) return;
           const previous = document.activeElement;
-          const isInOtherDialog = previous?.closest('[role="dialog"]') != null;
-          if (!node.contains(previous) && !isInOtherDialog) node.focus();
+          if (!node.contains(previous)) node.focus();
           return () => {
             if (previous instanceof HTMLElement && previous.isConnected)
               previous.focus();

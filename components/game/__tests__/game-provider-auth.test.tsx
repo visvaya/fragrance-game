@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +9,8 @@ import { captureAnalyticsEvent } from "@/components/providers/posthog-provider";
 import * as getClientModule from "@/lib/supabase/get-client";
 
 import { UIPreferencesProvider } from "../contexts/ui-preferences-context";
+import { useReportDialogOpen } from "@/components/ui/dialog-open-context";
+
 import { GameProvider, useGame } from "../game-provider";
 
 vi.mock("next/navigation", () => ({
@@ -139,6 +141,21 @@ function StateProbe() {
   );
 }
 
+/** Stands in for a dialog (help, sign-in) that the player opens and closes over the game. */
+function DialogProbe() {
+  const reportDialogOpen = useReportDialogOpen();
+  return (
+    <>
+      <button onClick={() => reportDialogOpen(true)} type="button">
+        open-dialog
+      </button>
+      <button onClick={() => reportDialogOpen(false)} type="button">
+        close-dialog
+      </button>
+    </>
+  );
+}
+
 function renderProvider(initialChallenge?: typeof SSR_CHALLENGE) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
@@ -149,6 +166,7 @@ function renderProvider(initialChallenge?: typeof SSR_CHALLENGE) {
             : {})}
         >
           <StateProbe />
+          <DialogProbe />
         </GameProvider>
       </UIPreferencesProvider>
     </NextIntlClientProvider>,
@@ -173,6 +191,7 @@ async function clickTurnstile(
 
 describe("GameProvider anonymous sign-in for a new visitor", () => {
   const signInAnonymously = vi.fn();
+  const onAuthStateChange = vi.fn();
 
   // The provider loads the dialog lazily; loading it here, under the hook timeout, keeps the
   // first test from paying for the module import out of its own 5 s.
@@ -183,6 +202,9 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     signInAnonymously.mockResolvedValue({ error: null });
+    onAuthStateChange.mockReturnValue({
+      data: { subscription: { unsubscribe: vi.fn() } },
+    });
     const getSession = vi
       .fn()
       // No session yet: a first visit.
@@ -191,9 +213,7 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
     vi.mocked(getClientModule.getSupabaseClient).mockResolvedValue({
       auth: {
         getSession,
-        onAuthStateChange: vi.fn().mockReturnValue({
-          data: { subscription: { unsubscribe: vi.fn() } },
-        }),
+        onAuthStateChange,
         signInAnonymously,
       },
     } as never);
@@ -229,6 +249,25 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
       options: { captchaToken: "turnstile-token" },
     });
     expect(screen.queryByRole("alertdialog", { hidden: true })).toBeNull();
+  });
+
+  it("drops the guest check and reloads when the player signs in to an account meanwhile", async () => {
+    const user = userEvent.setup();
+    const reload = vi.fn();
+    vi.stubGlobal("location", { reload });
+    renderProvider();
+    const solved = await findTurnstile("turnstile-solved");
+
+    const listener = onAuthStateChange.mock.calls[0]?.[0] as
+      | ((event: string, session: { user: object }) => void)
+      | undefined;
+    listener?.("SIGNED_IN", { user: { id: "player", is_anonymous: false } });
+    expect(reload).toHaveBeenCalledOnce();
+
+    // A token that arrives before the reload must not replace the account's session.
+    await user.click(solved);
+    expect(signInAnonymously).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it("reports how long the check took, once, with the stage at the token", async () => {
@@ -285,6 +324,21 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
     expect(
       await screen.findByRole("alertdialog", {}, { timeout: 3000 }),
     ).toHaveTextContent("Verification Required");
+  });
+
+  it("waits unseen while another dialog is open and shows once it closes", async () => {
+    const user = userEvent.setup();
+    renderProvider();
+    const needsInteraction = await findTurnstile("needs-interaction");
+
+    await user.click(screen.getByRole("button", { name: "open-dialog" }));
+    await user.click(needsInteraction);
+    // Longer than the dialog's own wait before it shows.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 2500)));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "close-dialog" }));
+    expect(await screen.findByRole("alertdialog")).toHaveFocus();
   });
 
   it("never shows the dialog when the token comes soon after the request for a click", async () => {

@@ -177,8 +177,7 @@ export function SessionsModal({
               if (globalThis.confirm(t("revokeAllConfirm"))) {
                 const supabase = createClient();
                 await revokeAllSessions();
-                await supabase.auth.signOut();
-                reloadAfterSignOut();
+                reloadAfterSignOut(await supabase.auth.signOut());
               }
             }}
             size="sm"

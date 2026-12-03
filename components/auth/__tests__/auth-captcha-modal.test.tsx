@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthCaptchaModal } from "../auth-captcha-modal";
 
@@ -34,12 +34,14 @@ function renderModal(
   stage: Stage,
   overrides: {
     closingHoldMs?: number;
+    deferred?: boolean;
     failure?: "challenge" | "unknown";
     widgetVisible?: boolean;
   } = {},
 ) {
   const props = {
     closingHoldMs: overrides.closingHoldMs ?? null,
+    deferred: overrides.deferred ?? false,
     failure: overrides.failure ?? ("unknown" as const),
     onFail: vi.fn(),
     onNeedsAttention: vi.fn(),
@@ -52,10 +54,10 @@ function renderModal(
       <AuthCaptchaModal {...props} />
     </NextIntlClientProvider>,
   );
-  const rerenderStage = (next: typeof stage) =>
+  const rerenderStage = (next: typeof stage, deferred = props.deferred) =>
     view.rerender(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <AuthCaptchaModal {...props} stage={next} />
+        <AuthCaptchaModal {...props} deferred={deferred} stage={next} />
       </NextIntlClientProvider>,
     );
   return { rerenderStage, ...view };
@@ -134,20 +136,31 @@ describe("AuthCaptchaModal", () => {
     expect(screen.getByRole("alertdialog")).toHaveFocus();
   });
 
-  it("leaves focus in another open dialog, such as the sign-in form being typed in", () => {
-    // A focus trap would take focus back and select the typed text, so the next key replaced it.
-    const signIn = document.createElement("div");
-    signIn.setAttribute("role", "dialog");
+  describe("with another dialog open, such as the sign-in form", () => {
     const email = document.createElement("input");
-    signIn.append(email);
-    document.body.append(signIn);
-    email.focus();
 
-    const { rerenderStage } = renderModal("pending");
-    rerenderStage("interactive");
+    beforeEach(() => {
+      document.body.append(email);
+      email.focus();
+    });
+    afterEach(() => {
+      email.remove();
+    });
 
-    expect(email).toHaveFocus();
-    signIn.remove();
+    it("waits unseen and leaves focus in the form", () => {
+      // Taking focus made the form's focus trap select the typed text, so the next key
+      // replaced it.
+      const { rerenderStage } = renderModal("pending", { deferred: true });
+      rerenderStage("interactive");
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(email).toHaveFocus();
+    });
+
+    it("appears and takes focus once that dialog closes", () => {
+      const { rerenderStage } = renderModal("interactive", { deferred: true });
+      rerenderStage("interactive", false);
+      expect(screen.getByRole("alertdialog")).toHaveFocus();
+    });
   });
 
   it("says why the check failed", () => {

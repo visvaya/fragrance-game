@@ -27,7 +27,7 @@ describe("signed-out notice", () => {
     const reload = vi.fn();
     vi.stubGlobal("location", { reload });
 
-    reloadAfterSignOut();
+    reloadAfterSignOut({ error: null });
     expect(reload).toHaveBeenCalledOnce();
 
     render(<SignedOutNotice />);
@@ -37,6 +37,13 @@ describe("signed-out notice", () => {
 
     render(<SignedOutNotice />);
     expect(mockToast.success).toHaveBeenCalledOnce();
+  });
+
+  it("says nothing after a sign-out that failed, which keeps the session", () => {
+    vi.stubGlobal("location", { reload: vi.fn() });
+    reloadAfterSignOut({ error: new Error("network") });
+    render(<SignedOutNotice />);
+    expect(mockToast.success).not.toHaveBeenCalled();
   });
 
   it("says nothing on an ordinary page load", () => {
