@@ -342,19 +342,11 @@
 08 trigger | CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.auto_create_player() enabled=O
 08 trigger | CREATE TRIGGER set_unique_slug BEFORE INSERT OR UPDATE ON public.perfumes FOR EACH ROW EXECUTE FUNCTION public.generate_unique_slug() enabled=O
 09 policy | app_admins "Service role only app_admins" PERMISSIVE ALL to=service_role using=true check=true
-09 policy | brands "Public read brands" PERMISSIVE SELECT to=public using=true check=-
-09 policy | concentrations "Public read concentrations" PERMISSIVE SELECT to=public using=true check=-
-09 policy | game_results "Owner read results" PERMISSIVE SELECT to=public using=(( SELECT auth.uid() AS uid) = player_id) check=-
-09 policy | game_sessions "Owner read sessions" PERMISSIVE SELECT to=public using=(( SELECT auth.uid() AS uid) = player_id) check=-
 09 policy | import_conflicts "Enable service_role access" PERMISSIVE ALL to=service_role using=true check=true
 09 policy | import_runs "Enable service_role access" PERMISSIVE ALL to=service_role using=true check=true
-09 policy | manufacturers "Public read manufacturers" PERMISSIVE SELECT to=public using=true check=-
 09 policy | perfume_asset_sources "Enable service_role access" PERMISSIVE ALL to=service_role using=true check=true
-09 policy | player_auth_links "Owner read auth links" PERMISSIVE SELECT to=public using=(player_id = ( SELECT auth.uid() AS uid)) check=-
 09 policy | player_auth_links "Service role all auth links" PERMISSIVE ALL to=service_role using=true check=true
-09 policy | player_streaks "Owner read streaks" PERMISSIVE SELECT to=public using=(( SELECT auth.uid() AS uid) = player_id) check=-
 09 policy | raw_import_rows "Enable service_role access" PERMISSIVE ALL to=service_role using=true check=true
-09 policy | user_sessions "Users can view own sessions" PERMISSIVE SELECT to=public using=(( SELECT auth.uid() AS uid) = user_id) check=-
 10 acl | function public.auto_create_player() service_role=EXECUTE
 10 acl | function public.choose_daily_perfume(date,integer) service_role=EXECUTE
 10 acl | function public.delete_auth_session(uuid) service_role=EXECUTE

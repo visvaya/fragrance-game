@@ -77,10 +77,10 @@ SELECT is(
 
 SELECT is(
   (SELECT count(*)::int FROM pg_policies
-   WHERE schemaname = 'public' AND cmd IN ('INSERT', 'UPDATE', 'DELETE', 'ALL')
+   WHERE schemaname = 'public'
      AND roles && ARRAY['public', 'anon', 'authenticated']::name[]),
   0,
-  'no public table has an INSERT, UPDATE, DELETE or ALL policy for client roles'
+  'no public table has a policy for client roles'
 );
 
 SELECT is(

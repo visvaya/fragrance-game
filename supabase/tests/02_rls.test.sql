@@ -10,7 +10,7 @@ BEGIN;
 -- supabase test db installs pgTAP for the run; switch to postgres for this transaction.
 SET LOCAL ROLE postgres;
 SET LOCAL search_path = public, extensions;
-SELECT plan(47);
+SELECT plan(41);
 
 -- ============================================================
 -- RLS ENABLED – core game tables
@@ -90,52 +90,25 @@ SELECT ok(
 );
 
 -- ============================================================
--- RLS POLICIES – core game
+-- Client roles read none of the tables that once had client read policies; the server reads
+-- them with the service role. RLS stays enabled on all of them (asserted above).
 -- Note: uses pg_policies directly to avoid pgTAP version compatibility issues
 -- ============================================================
 
-SELECT ok(
-  EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='game_sessions' AND policyname='Owner read sessions'),
-  'game_sessions has owner-only read policy'
-);
-
-SELECT ok(
-  EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='game_results' AND policyname='Owner read results'),
-  'game_results has owner-only read policy'
-);
-
-SELECT ok(
-  EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='player_streaks' AND policyname='Owner read streaks'),
-  'player_streaks has owner-only read policy'
-);
-
-SELECT ok(
-  EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='brands' AND policyname='Public read brands'),
-  'brands has public read policy'
-);
-
-SELECT ok(
-  EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='concentrations' AND policyname='Public read concentrations'),
-  'concentrations has public read policy'
-);
-
--- ============================================================
--- RLS POLICIES – player account
--- ============================================================
-
-SELECT ok(
-  EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='player_auth_links' AND policyname='Owner read auth links'),
-  'player_auth_links has owner-only read policy'
+SELECT is(
+  (SELECT count(*)::int
+     FROM (VALUES ('anon'), ('authenticated')) AS r(role_name)
+     CROSS JOIN (VALUES ('public.brands'), ('public.concentrations'), ('public.manufacturers'),
+                        ('public.game_results'), ('public.game_sessions'), ('public.player_auth_links'),
+                        ('public.player_streaks'), ('public.user_sessions')) AS t(table_name)
+    WHERE has_any_column_privilege(r.role_name, t.table_name, 'SELECT')),
+  0,
+  'client roles cannot select from the catalogue, game state or player account tables'
 );
 
 SELECT ok(
   EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='player_auth_links' AND policyname='Service role all auth links'),
   'player_auth_links has service_role policy'
-);
-
-SELECT ok(
-  EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='user_sessions' AND policyname='Users can view own sessions'),
-  'user_sessions has owner-only read policy'
 );
 
 SELECT ok(
