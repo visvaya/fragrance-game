@@ -99,6 +99,7 @@ def test_shuffled_returns_a_permutation_in_a_different_order() -> None:
     result = shuffled(items, seeded())
     assert result != items
     assert sorted(result) == items
+    assert result == shuffled(items, seeded())
 
 
 def test_shuffled_uses_a_system_random_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -111,4 +112,3 @@ def test_shuffled_uses_a_system_random_by_default(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr("asset_keys.secrets.SystemRandom", fake_system_random)
     assert sorted(shuffled(range(5))) == [0, 1, 2, 3, 4]
     assert len(seen) == 1
-    assert isinstance(random.SystemRandom(), random.Random)
