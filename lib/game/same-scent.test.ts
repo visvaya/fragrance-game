@@ -42,10 +42,15 @@ describe("isSameScent", () => {
     ["another top note", { top_notes: ["Lemon"] }],
     ["another middle note", { middle_notes: ["Jasmine"] }],
     ["another base note", { base_notes: ["Vanilla", "Amber"] }],
-    ["the notes in another order", { base_notes: ["Musk", "Vanilla"] }],
     ["an extra note", { top_notes: ["Bergamot", "Lemon"] }],
   ])("rejects %s", (_label, overrides) => {
     expect(isSameScent(twin(overrides), answer)).toBe(false);
+  });
+
+  it("accepts the same notes listed in another order", () => {
+    expect(isSameScent(twin({ base_notes: ["Musk", "Vanilla"] }), answer)).toBe(
+      true,
+    );
   });
 
   it("rejects two perfumes of an unknown year", () => {

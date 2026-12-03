@@ -7,9 +7,10 @@ export type ScentRow = NoteColumns & {
   release_year: number | null;
 };
 
+/** Notes compared as sets: the order comes from the source listing and says nothing about the scent. */
 const sameNotes = (a: string[] | null, b: string[] | null): boolean => {
-  const left = a ?? [];
-  const right = b ?? [];
+  const left = [...(a ?? [])].toSorted();
+  const right = [...(b ?? [])].toSorted();
   return (
     left.length === right.length &&
     left.every((note, index) => note === right[index])
