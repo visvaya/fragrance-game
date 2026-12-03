@@ -13,6 +13,20 @@ const { capture, init } = vi.hoisted(() => ({
 
 vi.mock("posthog-js", () => ({ default: { capture, init } }));
 
+const deployment = vi.hoisted(() => ({ env: undefined as string | undefined }));
+
+vi.mock("@/lib/public-env", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/public-env")>();
+  return {
+    publicEnv: {
+      ...actual.publicEnv,
+      get NEXT_PUBLIC_VERCEL_ENV() {
+        return deployment.env;
+      },
+    },
+  };
+});
+
 const mountCount = { current: 0 };
 
 /** Child with local state; remounting it would reset the counter to zero. */
@@ -33,6 +47,26 @@ describe("PostHogProvider", () => {
     mountCount.current = 0;
     capture.mockClear();
     init.mockClear();
+    deployment.env = undefined;
+  });
+
+  it("does not load PostHog on a preview deployment, so test games stay out of the analytics", async () => {
+    deployment.env = "preview";
+    const user = userEvent.setup();
+    render(
+      <PostHogProvider>
+        <StatefulChild />
+      </PostHogProvider>,
+    );
+
+    // The first interaction is what loads PostHog everywhere else.
+    await user.click(screen.getByRole("button", { name: "count 0" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("button", { name: "count 1" })).toBeInTheDocument();
+    expect(init).not.toHaveBeenCalled();
   });
 
   it("keeps the subtree mounted when PostHog loads after the first interaction", async () => {
