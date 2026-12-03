@@ -3,6 +3,7 @@ import "server-only";
 import { PostHog } from "posthog-node";
 
 import { env } from "@/lib/env";
+import { isPreviewDeployment } from "@/lib/public-env";
 
 // Initialize PostHog client
 // Leveraging singleton pattern by module caching in Node.js
@@ -28,6 +29,7 @@ export async function trackEvent(
   properties?: Record<string, unknown>,
   distinctId = "anon_user",
 ): Promise<void> {
+  if (isPreviewDeployment()) return;
   try {
     const client = getPostHogClient();
     await client.captureImmediate({
@@ -53,6 +55,7 @@ export async function identifyUser(
   distinctId: string,
   properties?: Record<string, unknown>,
 ): Promise<void> {
+  if (isPreviewDeployment()) return;
   try {
     const client = getPostHogClient();
     await client.identifyImmediate({

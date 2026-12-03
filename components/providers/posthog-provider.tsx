@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { publicEnv } from "@/lib/public-env";
+import { isPreviewDeployment, publicEnv } from "@/lib/public-env";
 import { useMountEffect } from "@/lib/hooks/use-mount-effect";
 
 // Module-level ref – set when PostHog initializes, used by captureAnalyticsEvent
@@ -82,15 +82,6 @@ async function initPostHog() {
 }
 
 /**
- * Whether analytics load. Preview deployments are test games on made-up data, so their events
- * would only add noise to the production project.
- * @param deploymentEnv - The host's deployment environment, if it sets one.
- */
-function isAnalyticsEnabled(deploymentEnv: string | undefined): boolean {
-  return deploymentEnv !== "preview";
-}
-
-/**
  * PostHogProvider handles lazy loading of posthog-js.
  * This prevents posthog from being included in the main bundle,
  * improving initial load performance (TBT, LCP).
@@ -99,7 +90,7 @@ export function PostHogProvider({
   children,
 }: Readonly<{ children: ReactNode }>) {
   useMountEffect(() => {
-    if (!isAnalyticsEnabled(publicEnv.NEXT_PUBLIC_VERCEL_ENV)) return;
+    if (isPreviewDeployment()) return;
     let triggered = false;
 
     const load = () => {

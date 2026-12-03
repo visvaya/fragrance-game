@@ -13,19 +13,12 @@ const { capture, init } = vi.hoisted(() => ({
 
 vi.mock("posthog-js", () => ({ default: { capture, init } }));
 
-const deployment = vi.hoisted(() => ({ env: undefined as string | undefined }));
+const deployment = vi.hoisted(() => ({ preview: false }));
 
-vi.mock("@/lib/public-env", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/public-env")>();
-  return {
-    publicEnv: {
-      ...actual.publicEnv,
-      get NEXT_PUBLIC_VERCEL_ENV() {
-        return deployment.env;
-      },
-    },
-  };
-});
+vi.mock("@/lib/public-env", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/public-env")>()),
+  isPreviewDeployment: () => deployment.preview,
+}));
 
 const mountCount = { current: 0 };
 
@@ -47,11 +40,11 @@ describe("PostHogProvider", () => {
     mountCount.current = 0;
     capture.mockClear();
     init.mockClear();
-    deployment.env = undefined;
+    deployment.preview = false;
   });
 
   it("does not load PostHog on a preview deployment, so test games stay out of the analytics", async () => {
-    deployment.env = "preview";
+    deployment.preview = true;
     const user = userEvent.setup();
     render(
       <PostHogProvider>

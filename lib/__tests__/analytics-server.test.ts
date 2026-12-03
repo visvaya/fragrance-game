@@ -26,6 +26,12 @@ vi.mock("@/lib/env", () => ({
   },
 }));
 
+const deployment = vi.hoisted(() => ({ preview: false }));
+
+vi.mock("@/lib/public-env", () => ({
+  isPreviewDeployment: () => deployment.preview,
+}));
+
 // Import after mocks are in place
 import { identifyUser, trackEvent } from "../analytics-server";
 
@@ -35,6 +41,17 @@ describe("analytics-server", () => {
     // Restore default successful implementations
     mockCaptureImmediate.mockResolvedValue(undefined);
     mockIdentifyImmediate.mockResolvedValue(undefined);
+    deployment.preview = false;
+  });
+
+  it("sends nothing from a preview deployment, so test games stay out of the analytics", async () => {
+    deployment.preview = true;
+
+    await trackEvent("game_started", { mode: "daily" }, "user-1");
+    await identifyUser("user-1");
+
+    expect(mockCaptureImmediate).not.toHaveBeenCalled();
+    expect(mockIdentifyImmediate).not.toHaveBeenCalled();
   });
 
   afterEach(() => {
