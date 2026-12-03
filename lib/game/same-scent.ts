@@ -7,10 +7,10 @@ export type ScentRow = NoteColumns & {
   release_year: number | null;
 };
 
-/** Notes compared as sets: the order comes from the source listing and says nothing about the scent. */
+/** Notes compared in any order: the order comes from the source listing and says nothing about the scent. */
 const sameNotes = (a: string[] | null, b: string[] | null): boolean => {
-  const left = [...(a ?? [])].toSorted();
-  const right = [...(b ?? [])].toSorted();
+  const left = (a ?? []).toSorted();
+  const right = (b ?? []).toSorted();
   return (
     left.length === right.length &&
     left.every((note, index) => note === right[index])
@@ -19,8 +19,8 @@ const sameNotes = (a: string[] | null, b: string[] | null): boolean => {
 
 /**
  * Whether two catalogue rows are one scent that differs only in concentration: the same brand,
- * the same name (case and outer spaces ignored), the same known release year and identical
- * notes at every level. The caller compares the ids first; this does not.
+ * the same name (case and outer spaces ignored), the same known release year and the same
+ * notes at every level, in any order. The caller compares the ids first; this does not.
  * @param guess - The guessed perfume.
  * @param answer - The perfume of the puzzle.
  */
