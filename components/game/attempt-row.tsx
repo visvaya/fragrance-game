@@ -52,8 +52,8 @@ const SAME_SCENT_MARK = "≈";
 const CLUE_TOOLTIP_CLASS = "size-7 items-center justify-center sm:size-8";
 
 /**
- * A clue cell: the tooltip, and its text for screen readers, because the icon says nothing to them
- * and the tooltip needs a pointer.
+ * A clue cell: a focusable button that opens the tooltip on focus, hover or tap. Its text is the
+ * button's accessible name, because the icon says nothing to screen readers.
  */
 function Clue({
   children,
@@ -61,8 +61,13 @@ function Clue({
 }: Readonly<{ children: ReactNode; content: string }>) {
   return (
     <GameTooltip className={CLUE_TOOLTIP_CLASS} content={content}>
-      {children}
-      <span className="sr-only">{content}</span>
+      <button
+        className="inline-flex size-full cursor-help items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        type="button"
+      >
+        {children}
+        <span className="sr-only">{content}</span>
+      </button>
     </GameTooltip>
   );
 }
@@ -95,7 +100,7 @@ function ClueCheck({
 }: Readonly<{ content: string; iconClassName?: string }>) {
   return (
     <Clue content={content}>
-      <IconCell cursor="default" variant="success">
+      <IconCell as="span" cursor="default" variant="success">
         <Check
           className={cn(iconClassName, "text-success", iconInnerVariants())}
         />
@@ -203,15 +208,21 @@ export function AttemptRow({
     />
   );
 
-  const interactiveProperties = {
+  // Cells that hold clue buttons take clicks only: a focusable control inside role="button" is
+  // invalid, and keyboard users activate the row from the name cell.
+  const pointerProperties = {
     onClick: handleClick,
+    onPointerDown: handlePointerDown,
+  };
+
+  const interactiveProperties = {
+    ...pointerProperties,
     onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         handleClick(e);
       }
     },
-    onPointerDown: handlePointerDown,
     role: "button" as const,
     tabIndex: 0,
   };
@@ -289,7 +300,7 @@ export function AttemptRow({
         id={`attempt-${index}`}
         isActive={isActive}
         isTouch={isTouch}
-        {...interactiveProperties}
+        {...pointerProperties}
       >
         {isNew && index === totalAttempts - 1 ? (
           <div
@@ -438,7 +449,7 @@ export function AttemptRow({
         className="grid w-full grid-cols-5 pr-1.5 pl-0 font-hand text-xl text-primary sm:pr-2 sm:pl-1"
         isActive={isActive}
         isTouch={isTouch}
-        {...interactiveProperties}
+        {...pointerProperties}
       >
         {isNew && index === totalAttempts - 1 ? (
           <div

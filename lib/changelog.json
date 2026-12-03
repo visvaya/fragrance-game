@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-03",
+    "notes": [],
+    "version": "0.19.1"
+  },
+  {
+    "date": "2026-12-03",
     "notes": [
       {
         "en": "A hit on the same perfume in another concentration is now marked with a small ≈ sign by the attempt number, with a short explanation.",
