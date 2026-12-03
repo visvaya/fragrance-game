@@ -90,8 +90,7 @@ describe("AttemptRow: keyboard access to clues", () => {
     const clue = screen.getByRole("button", { name: "Brand: Incorrect" });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
-    // Tab stops: the same-scent clue, the name cell, then the brand clue.
-    await user.tab();
+    // Tab stops: the same-scent clue, then the brand clue.
     await user.tab();
     await user.tab();
     expect(clue).toHaveFocus();
@@ -99,10 +98,14 @@ describe("AttemptRow: keyboard access to clues", () => {
       "Brand: Incorrect",
     );
 
+    // Back to the same-scent clue: the brand tooltip closes and the marker's opens.
     await user.tab({ shift: true });
     await waitFor(() =>
-      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument(),
+      expect(screen.getByRole("tooltip")).toHaveTextContent(
+        "Correct: the same perfume in another concentration.",
+      ),
     );
+    expect(screen.getAllByRole("tooltip")).toHaveLength(1);
   });
 
   it("toggles the tooltip with Enter", async () => {
@@ -131,8 +134,30 @@ describe("AttemptRow: keyboard access to clues", () => {
     }
   });
 
-  it("exposes the clue text to assistive technology once", () => {
+  it("toggles the tooltip with Space", async () => {
+    const user = userEvent.setup();
     renderRow();
-    expect(screen.getAllByText("Brand: Incorrect")).toHaveLength(1);
+    const clue = screen.getByRole("button", { name: "Brand: Incorrect" });
+    act(() => clue.focus());
+    expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+    await user.keyboard(" ");
+    await waitFor(() =>
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("keeps the clue name to the button while its tooltip is open", async () => {
+    renderRow();
+    const clue = screen.getByRole("button", { name: "Brand: Incorrect" });
+    act(() => clue.focus());
+    expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "Brand: Incorrect" }),
+    ).toHaveLength(1);
+  });
+
+  it("leaves the perfume name out of the tab order", () => {
+    renderRow();
+    expect(screen.queryByRole("button", { name: /Chanel/ })).toBeNull();
   });
 });

@@ -1,6 +1,5 @@
 import type {
   HTMLAttributes,
-  KeyboardEvent,
   PointerEvent,
   ReactNode,
   SyntheticEvent,
@@ -208,23 +207,12 @@ export function AttemptRow({
     />
   );
 
-  // Cells that hold clue buttons take clicks only: a focusable control inside role="button" is
-  // invalid, and keyboard users activate the row from the name cell.
+  // Row cells take pointer events only: the row responds to taps on touch screens, and keyboard
+  // users reach each clue through its own button (a focusable control inside role="button" is
+  // invalid).
   const pointerProperties = {
     onClick: handleClick,
     onPointerDown: handlePointerDown,
-  };
-
-  const interactiveProperties = {
-    ...pointerProperties,
-    onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        handleClick(e);
-      }
-    },
-    role: "button" as const,
-    tabIndex: 0,
   };
 
   if (attempt.isSkipped) {
@@ -334,7 +322,7 @@ export function AttemptRow({
         className="flex min-w-0 flex-row items-center gap-2 pr-0 pl-1 sm:pl-2"
         isActive={isActive}
         isTouch={isTouch}
-        {...interactiveProperties}
+        {...pointerProperties}
       >
         {isNew && index === totalAttempts - 1 ? (
           <div
