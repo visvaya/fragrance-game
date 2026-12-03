@@ -1232,6 +1232,18 @@ describe("game-actions", () => {
       expect(result.revealed.gender).toBeNull();
     });
 
+    it("submitGuess keeps the gender hidden before the fourth attempt, even when the guess shares it", async () => {
+      // The guessed perfume has the answer's gender; that must not reveal it early.
+      mockAdmin({ ...baseSession, attempts_count: 1 });
+      vi.mocked(createClient).mockResolvedValue(
+        authOnlyClient(USER_ID) as never,
+      );
+
+      const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+
+      expect(result.revealed.gender).toBeNull();
+    });
+
     it("submitGuess on attempt 3 returns the gender for the fourth attempt", async () => {
       mockAdmin({ ...baseSession, attempts_count: 2 });
       vi.mocked(createClient).mockResolvedValue(
