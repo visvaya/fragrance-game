@@ -1,4 +1,5 @@
 import os
+import random
 import re
 import sys
 from collections.abc import Callable
@@ -15,8 +16,13 @@ from asset_keys import (  # noqa: E402
     is_valid_step_key,
     new_asset_id,
     new_step_keys,
+    shuffled,
     step_column,
 )
+
+
+def seeded() -> random.Random:
+    return random.Random(1)  # noqa: S311 - seeded on purpose so the order is reproducible
 
 
 def counter_token_hex() -> Callable[[int], str]:
@@ -86,3 +92,23 @@ def test_local_dirs_treat_empty_env_as_unset(monkeypatch: pytest.MonkeyPatch) ->
     assert local_dirs().illustrations.as_posix().endswith("img/bottles/3illustrations")
     monkeypatch.setenv("ASSET_ILLUSTRATIONS_DIR", "img/bottles/custom")
     assert local_dirs().illustrations.as_posix().endswith("img/bottles/custom")
+
+
+def test_shuffled_returns_a_permutation_in_a_different_order() -> None:
+    items = list(range(20))
+    result = shuffled(items, seeded())
+    assert result != items
+    assert sorted(result) == items
+
+
+def test_shuffled_uses_a_system_random_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[random.Random] = []
+
+    def fake_system_random() -> random.Random:
+        seen.append(seeded())
+        return seen[-1]
+
+    monkeypatch.setattr("asset_keys.secrets.SystemRandom", fake_system_random)
+    assert sorted(shuffled(range(5))) == [0, 1, 2, 3, 4]
+    assert len(seen) == 1
+    assert isinstance(random.SystemRandom(), random.Random)

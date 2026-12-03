@@ -5,6 +5,7 @@ import hashlib
 import importlib
 import json
 import os
+import random
 import sys
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,10 @@ OLD_ID = "1" * 16
 NEW_ID = "a" * 32
 OLD_KEYS = {s: f"a/{OLD_ID}/{s}_abc{s}.avif" for s in range(1, 7)}
 NEW_KEYS = {s: f"a/{NEW_ID}/{str(s) * 32}.avif" for s in range(1, 7)}
+
+
+def seeded() -> random.Random:
+    return random.Random(1)  # noqa: S311 - seeded on purpose so the order is reproducible
 
 
 class FakeBody:
@@ -209,6 +214,29 @@ def test_copy_is_a_dry_run_unless_executed(
     assert sorted(s3.copied) == sorted(NEW_KEYS.values())
     assert rekey_assets.main(["copy", "--plan", plan, "--execute"]) == 0
     assert len(s3.copied) == 6  # the second run skips objects that already match
+
+
+def test_copy_writes_objects_in_random_order(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    entries = []
+    for n in range(10):
+        old_id, new_id = f"{n:x}" * 16, f"{n:x}" * 32
+        old = {s: f"a/{old_id}/{s}_abc{s}.avif" for s in range(1, 7)}
+        new = {s: f"a/{new_id}/{str(s) * 32}.avif" for s in range(1, 7)}
+        entries.append(
+            rekey_plan.RekeyEntry(f"{n:08x}-b494-4550-bc1e-269dd0f33a7e", old_id, old, new_id, new)
+        )
+    plan = rekey_plan.RekeyPlan(entries=tuple(entries), orphan_keys=())
+    plan_path = tmp_path / "plan.json"
+    plan_path.write_text(rekey_plan.plan_to_json(plan), encoding="utf-8")
+    s3 = CopyS3({k: "e" for entry in entries for k in entry.old_keys.values()})
+    _patch_s3(monkeypatch, s3)  # type: ignore[arg-type]
+    args = argparse.Namespace(plan=str(plan_path), execute=True)
+    assert rekey_assets.cmd_copy(args, seeded()) == 0
+    in_plan_order = [k for entry in entries for k in entry.new_keys.values()]
+    assert s3.copied != in_plan_order
+    assert sorted(s3.copied) == sorted(in_plan_order)
 
 
 def test_etag_failures_other_than_not_found_are_raised() -> None:

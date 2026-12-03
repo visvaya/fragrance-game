@@ -10,6 +10,7 @@ import contextlib
 import importlib
 import io
 import logging
+import random
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -17,6 +18,7 @@ from typing import Any
 
 import numpy as np
 from asset_config import load_env, local_dirs
+from asset_keys import shuffled
 from asset_publish import publish_asset
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 from r2_client import bucket_name, make_r2_io, make_s3_client, make_supabase
@@ -461,7 +463,7 @@ def process_file(
     return True
 
 
-def main() -> None:
+def main(rng: random.Random | None = None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--local", action="store_true", help="Generate assets in the debug directory without upload"
@@ -488,7 +490,7 @@ def main() -> None:
         logger.error(f"Input dir not found: {input_dir}")
         return
 
-    files = sorted(list(input_dir.glob("*.png")) + list(input_dir.glob("*.avif")))
+    files = shuffled(sorted([*input_dir.glob("*.png"), *input_dir.glob("*.avif")]), rng)
     logger.info(f"Found {len(files)} files in {input_dir}")
 
     clients: dict[str, Any] | None = None
