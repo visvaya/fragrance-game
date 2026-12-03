@@ -9,7 +9,9 @@ import { isPreviewDeployment } from "@/lib/public-env";
 // Leveraging singleton pattern by module caching in Node.js
 let posthogClient: PostHog | null = null;
 
-function getPostHogClient() {
+/** The shared client, or null on a preview deployment, whose test games stay out of analytics. */
+function getPostHogClient(): PostHog | null {
+  if (isPreviewDeployment()) return null;
   // eslint-disable-next-line fp/no-mutation -- necessary for singleton pattern
   posthogClient ??= new PostHog(
     env.NEXT_PUBLIC_POSTHOG_KEY,
@@ -29,10 +31,8 @@ export async function trackEvent(
   properties?: Record<string, unknown>,
   distinctId = "anon_user",
 ): Promise<void> {
-  if (isPreviewDeployment()) return;
   try {
-    const client = getPostHogClient();
-    await client.captureImmediate({
+    await getPostHogClient()?.captureImmediate({
       distinctId,
       event: eventName,
       ...(properties ? { properties } : {}),
@@ -55,10 +55,8 @@ export async function identifyUser(
   distinctId: string,
   properties?: Record<string, unknown>,
 ): Promise<void> {
-  if (isPreviewDeployment()) return;
   try {
-    const client = getPostHogClient();
-    await client.identifyImmediate({
+    await getPostHogClient()?.identifyImmediate({
       distinctId,
       properties: properties ?? {},
     });
