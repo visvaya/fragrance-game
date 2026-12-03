@@ -323,6 +323,7 @@
 07 function | public.choose_daily_perfume(date,integer) returns TABLE(perfume_id uuid, xsolve_score double precision, unused_for_a_year bigint) lang=sql secdef=false vol=v strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=1000 cost=100 leakproof=false args=puzzle_date date, brand_gap_days integer DEFAULT 7 md5=2c3c1256985dd2f24f75bc2ce9d6b70b
 07 function | public.delete_auth_session(uuid) returns void lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args=session_id uuid md5=a4f37582e257754288395d448ead7a6a
 07 function | public.f_unaccent(text) returns text lang=sql secdef=true vol=i strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args=text md5=5755b3ccb0752ce5bde5a8d6dda00431
+07 function | public.finish_game_session(uuid,uuid,text,text,jsonb,timestamp with time zone,jsonb) returns TABLE(attempts_count integer, id uuid, last_nonce text, status text) lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=1000 cost=100 leakproof=false args=p_player_id uuid, p_session_id uuid, p_expected_nonce text, p_new_nonce text, p_guesses jsonb, p_last_guess timestamp with time zone, p_result jsonb md5=c692d245ca512cb9cf287840bc88ce33
 07 function | public.generate_unique_slug() returns trigger lang=plpgsql secdef=false vol=v strict=false parallel=u config={search_path=public} owner=postgres rows=0 cost=100 leakproof=false args= md5=4b7ddbfc59e13183ff207d614dc3a69f
 07 function | public.guest_merge_preview(uuid,uuid) returns jsonb lang=sql secdef=true vol=s strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=0 cost=100 leakproof=false args=p_guest_id uuid, p_account_id uuid md5=0596f10cdcef38c3bcc43a52b6a26c4f
 07 function | public.handle_new_session() returns trigger lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args= md5=b70ba6a731ad85815ac4dd26c9a6777c
@@ -358,6 +359,7 @@
 10 acl | function public.choose_daily_perfume(date,integer) service_role=EXECUTE
 10 acl | function public.delete_auth_session(uuid) service_role=EXECUTE
 10 acl | function public.f_unaccent(text) service_role=EXECUTE
+10 acl | function public.finish_game_session(uuid,uuid,text,text,jsonb,timestamp with time zone,jsonb) service_role=EXECUTE
 10 acl | function public.generate_unique_slug() PUBLIC=EXECUTE
 10 acl | function public.generate_unique_slug() anon=EXECUTE
 10 acl | function public.generate_unique_slug() authenticated=EXECUTE

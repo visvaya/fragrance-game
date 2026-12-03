@@ -900,6 +900,23 @@ export type Database = {
       };
       delete_auth_session: { Args: { session_id: string }; Returns: undefined };
       f_unaccent: { Args: { "": string }; Returns: string };
+      finish_game_session: {
+        Args: {
+          p_expected_nonce: string;
+          p_guesses: Json;
+          p_last_guess: string;
+          p_new_nonce: string;
+          p_player_id: string;
+          p_result: Json;
+          p_session_id: string;
+        };
+        Returns: {
+          attempts_count: number;
+          id: string;
+          last_nonce: string;
+          status: string;
+        }[];
+      };
       guest_merge_preview: {
         Args: { p_account_id: string; p_guest_id: string };
         Returns: Json;

@@ -1,10 +1,10 @@
 import "server-only";
 
-import * as Sentry from "@sentry/nextjs";
+import { z } from "zod";
 
 import { createAdminClient } from "@/lib/supabase/server";
 
-import type { Database } from "@/types/supabase";
+import type { Database, Json } from "@/types/supabase";
 
 type Tables = Database["public"]["Tables"];
 
@@ -18,6 +18,14 @@ type GameSessionRow = {
   last_nonce: string;
   status: string;
 };
+
+/** The session row `finish_game_session` returns. */
+const finishedSessionSchema = z.object({
+  attempts_count: z.number(),
+  id: z.string(),
+  last_nonce: z.string(),
+  status: z.string(),
+}) satisfies z.ZodType<GameSessionRow>;
 
 /**
  * PostgREST code for a `.single()` query that matched no row. After an update filtered
@@ -58,6 +66,16 @@ const UNIQUE_VIOLATION_CODE = "23505";
 export function isUniqueViolation(error: { code?: string } | null): boolean {
   return error?.code === UNIQUE_VIOLATION_CODE;
 }
+
+/** The session a move writes to, as the caller read it. */
+export type MoveTarget = {
+  /** Nonce the caller read together with the session. */
+  expectedNonce: string;
+  /** Id of the signed-in user from `auth.getUser()`, never client input. */
+  playerId: string;
+  /** Id of the session. */
+  sessionId: string;
+};
 
 /** Values of a new session; the owner always comes from the caller's verified identity. */
 export type NewSessionValues = Omit<
@@ -101,14 +119,11 @@ export async function insertGameSession(
  * the service role from touching another player's row; the filter on the nonce turns
  * a concurrent move into an error (no row matched) instead of a lost update.
  * @param target - Session id, its verified owner and the nonce the caller read.
- * @param target.expectedNonce - Nonce the caller read together with the session.
- * @param target.playerId - Id of the signed-in user from `auth.getUser()`, never client input.
- * @param target.sessionId - Id of the session to update.
  * @param values - Columns the move changes.
  * @returns The stored row, or the error when no row matched or the write failed.
  */
 export async function updateGameSession(
-  target: { expectedNonce: string; playerId: string; sessionId: string },
+  target: MoveTarget,
   values: SessionMoveValues,
 ): Promise<SessionWriteResult> {
   return await createAdminClient()
@@ -123,26 +138,34 @@ export async function updateGameSession(
 }
 
 /**
- * Records a finished game with the service role. A failure is reported to Sentry and
- * not thrown: the session update before it has already changed the nonce, so the
- * player must still receive the outcome of the move.
- * @param playerId - Id of the signed-in user from `auth.getUser()`, never client input.
- * @param values - Result columns other than the owner.
+ * Writes the move that ends a game and the game's result in one transaction with the service
+ * role (`finish_game_session`). The function takes the owner's players row lock first, so a
+ * transfer of the player's games cannot split the session from its result. Like an update,
+ * it matches only the player's active session with the expected nonce; no row means another
+ * move came first. Owner, puzzle and session of the result come from the session row.
+ * @param target - Session id, its verified owner and the nonce the caller read.
+ * @param move - The final move: the guesses with it, its time and the new nonce.
+ * @param move.guesses - Every guess of the session, the final one included.
+ * @param move.lastGuess - Time of the final move as an ISO string.
+ * @param move.newNonce - Nonce the session gets with the final move.
+ * @param result - Result columns; attempts and status also go to the session.
+ * @returns The stored session, or the error when no row matched or the write failed.
  */
-export async function recordGameResult(
-  playerId: string,
-  values: GameResultValues,
-): Promise<void> {
-  const { error } = await createAdminClient()
-    .from("game_results")
-    .insert({ ...values, player_id: playerId });
-  if (error) {
-    Sentry.captureException(new Error("Game result insert failed"), {
-      extra: {
-        dbCode: error.code,
-        dbError: error.message,
-        sessionId: values.session_id,
-      },
-    });
-  }
+export async function finishGameSession(
+  target: MoveTarget,
+  move: { guesses: Json; lastGuess: string; newNonce: string },
+  result: GameResultValues,
+): Promise<SessionWriteResult> {
+  const { data, error } = await createAdminClient()
+    .rpc("finish_game_session", {
+      p_expected_nonce: target.expectedNonce,
+      p_guesses: move.guesses,
+      p_last_guess: move.lastGuess,
+      p_new_nonce: move.newNonce,
+      p_player_id: target.playerId,
+      p_result: result,
+      p_session_id: z.uuid().parse(target.sessionId),
+    })
+    .single();
+  return { data: error ? null : finishedSessionSchema.parse(data), error };
 }

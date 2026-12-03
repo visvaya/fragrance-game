@@ -20,6 +20,11 @@ const { mockSupabase } = vi.hoisted(() => {
     limit: vi.fn(() => m),
     maybeSingle: vi.fn(),
     order: vi.fn(() => m),
+    // finish_game_session returns the session row, so it is answered like a session read.
+    rpc: vi.fn(() => {
+      m._lastTable = "game_sessions";
+      return m;
+    }),
     select: vi.fn(() => m),
     single: vi.fn(),
     update: vi.fn(() => m),

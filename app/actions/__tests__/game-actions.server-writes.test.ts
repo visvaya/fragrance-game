@@ -5,6 +5,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { trackEvent } from "@/lib/analytics-server";
 import { checkRateLimit } from "@/lib/redis";
 
 import {
@@ -22,7 +23,6 @@ import {
   makeSession,
   NONCE,
   NOW,
-  OWNER_AND_NONCE,
   PAST_DATE,
   type Query,
   SESSION_ID,
@@ -54,6 +54,19 @@ vi.mock("@sentry/nextjs", () => ({
 }));
 
 const OTHER_PLAYER_ID = "55555555-5555-4555-8555-555555555555";
+
+/** The one call that writes the final move and the result, with the result's columns. */
+const finishCall = (result: Record<string, unknown>): unknown =>
+  expect.objectContaining({
+    op: "rpc",
+    table: "finish_game_session",
+    values: expect.objectContaining({
+      p_expected_nonce: NONCE,
+      p_player_id: USER_ID,
+      p_result: expect.objectContaining(result),
+      p_session_id: SESSION_ID,
+    }),
+  });
 
 describe("game state writes go through the service role", () => {
   beforeEach(() => {
@@ -113,29 +126,14 @@ describe("game state writes go through the service role", () => {
     },
   );
 
-  it("applies a winning guess and records the result", async () => {
+  it("applies a winning guess and records the result in one write", async () => {
     const writes = useClients({ session: makeSession(2) });
 
     const result = await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
 
     expect(result.gameStatus).toBe("won");
     expect(writes).toEqual([
-      expect.objectContaining({
-        eqs: OWNER_AND_NONCE,
-        op: "update",
-        table: "game_sessions",
-        values: expect.objectContaining({ attempts_count: 3, status: "won" }),
-      }),
-      expect.objectContaining({
-        op: "insert",
-        table: "game_results",
-        values: expect.objectContaining({
-          attempts: 3,
-          player_id: USER_ID,
-          session_id: SESSION_ID,
-          status: "won",
-        }),
-      }),
+      finishCall({ attempts: 3, session_id: SESSION_ID, status: "won" }),
     ]);
   });
 
@@ -148,12 +146,7 @@ describe("game state writes go through the service role", () => {
     await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
 
     // 490 points for the third attempt, +30% at the stored score 1; the live 0.5 would give 564.
-    expect(writes).toContainEqual(
-      expect.objectContaining({
-        table: "game_results",
-        values: expect.objectContaining({ score: 637, score_raw: 490 }),
-      }),
-    );
+    expect(writes).toEqual([finishCall({ score: 637, score_raw: 490 })]);
   });
 
   it.each([
@@ -174,11 +167,13 @@ describe("game state writes go through the service role", () => {
       const startTime = new Date(makeSession(5).start_time);
       expect(writes.map(({ values }) => values)).toEqual([
         expect.objectContaining({
-          guesses: [expect.objectContaining({ timestamp: NOW.toISOString() })],
-          last_guess: NOW.toISOString(),
-        }),
-        expect.objectContaining({
-          time_seconds: (NOW.getTime() - startTime.getTime()) / 1000,
+          p_guesses: [
+            expect.objectContaining({ timestamp: NOW.toISOString() }),
+          ],
+          p_last_guess: NOW.toISOString(),
+          p_result: expect.objectContaining({
+            time_seconds: (NOW.getTime() - startTime.getTime()) / 1000,
+          }),
         }),
       ]);
     },
@@ -191,22 +186,7 @@ describe("game state writes go through the service role", () => {
 
     expect(result.gameStatus).toBe("lost");
     expect(writes).toEqual([
-      expect.objectContaining({
-        eqs: OWNER_AND_NONCE,
-        op: "update",
-        table: "game_sessions",
-        values: expect.objectContaining({ attempts_count: 6, status: "lost" }),
-      }),
-      expect.objectContaining({
-        op: "insert",
-        table: "game_results",
-        values: expect.objectContaining({
-          attempts: 6,
-          player_id: USER_ID,
-          score: 0,
-          status: "lost",
-        }),
-      }),
+      finishCall({ attempts: 6, score: 0, status: "lost" }),
     ]);
   });
 
@@ -217,17 +197,13 @@ describe("game state writes go through the service role", () => {
 
     await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
 
-    expect(writes).toContainEqual(
-      expect.objectContaining({
-        op: "insert",
-        table: "game_results",
-        values: expect.objectContaining({
-          is_ranked: false,
-          ranked_reason: "started_as_guest",
-          status: "won",
-        }),
+    expect(writes).toEqual([
+      finishCall({
+        is_ranked: false,
+        ranked_reason: "started_as_guest",
+        status: "won",
       }),
-    );
+    ]);
   });
 
   it("keeps a lost game started as a guest out of the ranking", async () => {
@@ -237,17 +213,13 @@ describe("game state writes go through the service role", () => {
 
     await skipAttempt(SESSION_ID, NONCE);
 
-    expect(writes).toContainEqual(
-      expect.objectContaining({
-        op: "insert",
-        table: "game_results",
-        values: expect.objectContaining({
-          is_ranked: false,
-          ranked_reason: "started_as_guest",
-          status: "lost",
-        }),
+    expect(writes).toEqual([
+      finishCall({
+        is_ranked: false,
+        ranked_reason: "started_as_guest",
+        status: "lost",
       }),
-    );
+    ]);
   });
 
   it("reports a conflict when the nonce changed before the skip was written", async () => {
@@ -299,17 +271,69 @@ describe("game state writes go through the service role", () => {
     });
   });
 
-  it("returns the move and reports to Sentry when the result insert fails", async () => {
-    useClients({
-      admin: { failResultInsert: true },
+  it.each([
+    ["guess", async () => submitGuess(SESSION_ID, GUESS_ID, NONCE)],
+    ["skip", async () => skipAttempt(SESSION_ID, NONCE)],
+  ])(
+    "throws and reports when the %s that ends the game cannot be written",
+    async (_kind, move) => {
+      useClients({ admin: { finishFails: true }, session: makeSession(5) });
+
+      await expect(move()).rejects.toThrow("Game session update failed");
+      expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+      expect(trackEvent).not.toHaveBeenCalledWith(
+        "game_completed",
+        expect.anything(),
+        USER_ID,
+      );
+    },
+  );
+
+  it.each([
+    ["guess", async () => submitGuess(SESSION_ID, GUESS_ID, NONCE)],
+    ["skip", async () => skipAttempt(SESSION_ID, NONCE)],
+  ])(
+    "reports a conflict when another move finished the game before this %s",
+    async (_kind, move) => {
+      useClients({
+        admin: { updateMatchesNoRow: true },
+        session: makeSession(5),
+      });
+
+      await expect(move()).rejects.toThrow(`CONFLICT:${NONCE}`);
+    },
+  );
+
+  it("refuses the final skip and writes nothing when the challenge timing is missing", async () => {
+    const writes = useClients({
+      admin: { timingMissing: true },
       session: makeSession(5),
     });
 
-    const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+    await expect(skipAttempt(SESSION_ID, NONCE)).rejects.toThrow(
+      "Challenge data missing",
+    );
+    expect(writes).toEqual([]);
+  });
 
-    expect(result.gameStatus).toBe("lost");
-    expect(result.newNonce).not.toBe(NONCE);
-    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+  it("tracks the finished game only after it is written", async () => {
+    const writes = useClients({ session: makeSession(2) });
+    const writtenBeforeTracking: string[][] = [];
+    vi.mocked(trackEvent).mockImplementation(async () => {
+      writtenBeforeTracking.push(writes.map(({ table }) => table));
+      await Promise.resolve();
+    });
+
+    await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
+
+    expect(writtenBeforeTracking).toEqual([
+      ["finish_game_session"],
+      ["finish_game_session"],
+    ]);
+    expect(vi.mocked(trackEvent).mock.calls.map(([name]) => name)).toEqual([
+      "guess_submitted",
+      "game_completed",
+    ]);
   });
 
   it("creates the session and applies the first guess without client writes", async () => {

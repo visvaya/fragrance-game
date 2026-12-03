@@ -47,10 +47,11 @@ import {
   difficultyLevel,
 } from "@/lib/game/scoring";
 import {
+  finishGameSession,
   insertGameSession,
   isNoRowMatched,
   isUniqueViolation,
-  recordGameResult,
+  type MoveTarget,
   type SessionWriteResult,
   updateGameSession,
 } from "@/lib/game/session-writes";
@@ -111,11 +112,15 @@ function generateNonce(): string {
 
 const NEW_SESSION = { attempts_count: 0, status: "active" } as const;
 
+/** The challenge data a read found; throws when the challenge is missing. */
+function challengeOrThrow<T>(data: T | null | undefined): T {
+  if (!data) throw new Error("Challenge data missing");
+  return data;
+}
+
 /** Loads the challenge answer or fails; every game response needs it for the clues. */
 async function requireChallengeAnswer(challengeId: string) {
-  const answer = await fetchChallengeAnswer(challengeId);
-  if (!answer) throw new Error("Challenge data missing");
-  return answer;
+  return challengeOrThrow(await fetchChallengeAnswer(challengeId));
 }
 
 /**
@@ -264,29 +269,75 @@ async function queryPublicChallenge(targetDate: string) {
     : { data: publicChallengeSchema.parse(data), error: null };
 }
 
-/** Records the result of a session that ended with the move made at `now`. */
-async function recordSessionEnd(
-  playerId: string,
+/**
+ * Writes a move made at `now`. A move that ends the game is written together with the game's
+ * result in one transaction; any other move updates the session.
+ */
+async function writeMove(
+  target: MoveTarget,
   session: { challenge_id: string; metadata: unknown; start_time: string },
-  outcome: {
+  move: {
     attempts: number;
-    graceDeadline: string;
+    ending:
+      | {
+          graceDeadline: string;
+          score: number;
+          scoreRaw: number;
+          status: "won" | "lost";
+        }
+      | undefined;
+    guesses: StoredGuess[];
+    newNonce: string;
     now: Date;
-    score: number;
-    scoreRaw: number;
-    sessionId: string;
-    status: "won" | "lost";
   },
 ) {
-  return recordGameResult(
-    playerId,
+  const { attempts, ending, guesses, newNonce, now } = move;
+  if (!ending) {
+    return updateGameSession(target, {
+      attempts_count: attempts,
+      guesses,
+      last_guess: now.toISOString(),
+      last_nonce: newNonce,
+      status: "active",
+    } satisfies TablesUpdate<"game_sessions">);
+  }
+  return finishGameSession(
+    target,
+    { guesses, lastGuess: now.toISOString(), newNonce },
     gameResultValues({
-      ...outcome,
+      ...ending,
+      attempts,
       challengeId: session.challenge_id,
       metadata: session.metadata,
+      now,
+      sessionId: target.sessionId,
       startTime: session.start_time,
     }),
   );
+}
+
+/** Score and difficulty of a game that ends with this move; reads the answer's xSolve score. */
+async function scoreFinishedGame(
+  challenge: { perfume_id: string; snapshot_metadata?: unknown },
+  isCorrect: boolean,
+  attempts: number,
+) {
+  const { data: targetPerfume } = (await createAdminClient()
+    .from("perfumes")
+    .select("xsolve_score")
+    .eq("id", challenge.perfume_id)
+    .single()) as { data: { xsolve_score: number } | null };
+
+  const xsolve = challengeXsolve(
+    challenge.snapshot_metadata,
+    targetPerfume?.xsolve_score ?? null,
+  );
+  const baseScore = isCorrect ? calculateBaseScore(attempts) : 0;
+  return {
+    baseScore,
+    difficulty: xsolve == null ? undefined : difficultyLevel(xsolve),
+    score: isCorrect ? calculateFinalScore(baseScore, xsolve ?? 0) : 0,
+  };
 }
 
 // --- Actions ---
@@ -709,11 +760,9 @@ export async function submitGuess(
   }
 
   const adminSupabase = createAdminClient();
-  const challenge = await fetchChallengeTiming(session.challenge_id);
-
-  if (!challenge) {
-    throw new Error("Challenge data missing");
-  }
+  const challenge = challengeOrThrow(
+    await fetchChallengeTiming(session.challenge_id),
+  );
 
   const isCorrect = perfumeId === challenge.perfume_id;
   const nextAttempts = session.attempts_count + 1;
@@ -789,17 +838,26 @@ export async function submitGuess(
     ],
   );
 
-  const updatePayload = {
-    attempts_count: nextAttempts,
-    guesses: nextGuesses,
-    last_guess: now.toISOString(),
-    last_nonce: newNonce,
-    status: newStatus,
-  } satisfies TablesUpdate<"game_sessions">;
+  // The score of a game that ends here is written in the same transaction as the move.
+  const ending = isGameOver
+    ? await scoreFinishedGame(challenge, isCorrect, nextAttempts)
+    : undefined;
 
-  const { data: updatedSession, error: updateError } = await updateGameSession(
+  const { data: updatedSession, error: updateError } = await writeMove(
     { expectedNonce: clientNonce, playerId: user.id, sessionId },
-    updatePayload,
+    session,
+    {
+      attempts: nextAttempts,
+      ending: ending && {
+        graceDeadline: challenge.grace_deadline_at_utc,
+        score: ending.score,
+        scoreRaw: ending.baseScore,
+        status: isCorrect ? "won" : "lost",
+      },
+      guesses: nextGuesses,
+      newNonce,
+      now,
+    },
   );
 
   throwIfMoveNotWritten(updateError, sessionId, session.last_nonce);
@@ -820,46 +878,18 @@ export async function submitGuess(
     user.id,
   );
 
-  const { difficulty, finalScore } = await (async () => {
-    if (!isGameOver) return { difficulty: undefined, finalScore: 0 };
-    const { data: targetPerfume } = (await adminSupabase
-      .from("perfumes")
-      .select("xsolve_score")
-      .eq("id", challenge.perfume_id)
-      .single()) as { data: { xsolve_score: number } | null };
-
-    const xsolve = challengeXsolve(
-      challenge.snapshot_metadata,
-      targetPerfume?.xsolve_score ?? null,
-    );
-    const xScore = xsolve ?? 0;
-    const baseScore = isCorrect ? calculateBaseScore(nextAttempts) : 0;
-    const score = isCorrect ? calculateFinalScore(baseScore, xScore) : 0;
-
-    await recordSessionEnd(user.id, session, {
-      attempts: nextAttempts,
-      graceDeadline: challenge.grace_deadline_at_utc,
-      now,
-      score,
-      scoreRaw: baseScore,
-      sessionId,
-      status: isCorrect ? "won" : "lost",
-    });
+  if (ending) {
     await trackEvent(
       "game_completed",
       {
         attempts: nextAttempts,
         challenge_id: session.challenge_id,
-        score,
+        score: ending.score,
         status: isCorrect ? "won" : "lost",
       },
       user.id,
     );
-    return {
-      difficulty: xsolve == null ? undefined : difficultyLevel(xsolve),
-      finalScore: score,
-    };
-  })();
+  }
 
   const nextImageUrl = await getImageUrlForStep(sessionId);
 
@@ -867,10 +897,10 @@ export async function submitGuess(
     answerConcentration: isGameOver
       ? getArrayName(answerPerfume.concentrations)
       : undefined,
-    answerDifficulty: difficulty,
+    answerDifficulty: ending?.difficulty,
     answerName: isGameOver ? answerPerfume.name : undefined,
     feedback,
-    finalScore: isGameOver ? finalScore : undefined,
+    finalScore: ending?.score,
     gameStatus: gameStatusSchema.parse(updatedSession.status),
     guessedPerfumeDetails: mapPerfumeDetails(guessedPerfume),
     guessedPerfumers: guessedPerfume.perfumers ?? [],
@@ -880,36 +910,6 @@ export async function submitGuess(
     result: isCorrect ? "correct" : "incorrect",
     revealed,
   };
-}
-
-/**
- * Perfume concentration data (e.g., Eau de Parfum).
- */
-/**
- * Records a loss in game_results and fetches the answer perfume name for reveal.
- */
-async function recordSkipLoss(
-  session: { challenge_id: string; metadata: unknown; start_time: string },
-  sessionId: string,
-  playerId: string,
-  attemptCount: number,
-  now: Date,
-): ReturnType<typeof fetchAnswerLabel> {
-  const challenge = await fetchChallengeTiming(session.challenge_id);
-
-  if (!challenge) return {};
-
-  await recordSessionEnd(playerId, session, {
-    attempts: attemptCount,
-    graceDeadline: challenge.grace_deadline_at_utc,
-    now,
-    score: 0,
-    scoreRaw: 0,
-    sessionId,
-    status: "lost",
-  });
-
-  return fetchAnswerLabel(challenge.perfume_id, challenge.snapshot_metadata);
 }
 
 /**
@@ -967,14 +967,24 @@ export async function skipAttempt(
     [...previousHistory, skipHistoryItem(skipEntry.timestamp)],
   );
 
-  const { error: updateError } = await updateGameSession(
+  const lossChallenge = isGameOver
+    ? challengeOrThrow(await fetchChallengeTiming(session.challenge_id))
+    : undefined;
+
+  const { error: updateError } = await writeMove(
     { expectedNonce: clientNonce, playerId: user.id, sessionId },
+    session,
     {
-      attempts_count: nextAttempts,
+      attempts: nextAttempts,
+      ending: lossChallenge && {
+        graceDeadline: lossChallenge.grace_deadline_at_utc,
+        score: 0,
+        scoreRaw: 0,
+        status: "lost",
+      },
       guesses: nextGuesses,
-      last_guess: now.toISOString(),
-      last_nonce: newNonce,
-      status: newStatus,
+      newNonce,
+      now,
     },
   );
 
@@ -993,8 +1003,11 @@ export async function skipAttempt(
     user.id,
   );
 
-  const { answerConcentration, answerDifficulty, answerName } = isGameOver
-    ? await recordSkipLoss(session, sessionId, user.id, nextAttempts, now)
+  const { answerConcentration, answerDifficulty, answerName } = lossChallenge
+    ? await fetchAnswerLabel(
+        lossChallenge.perfume_id,
+        lossChallenge.snapshot_metadata,
+      )
     : {};
 
   const imageUrl = await getImageUrlForStep(sessionId);
