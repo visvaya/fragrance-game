@@ -1919,10 +1919,7 @@
     },
     // react-hook-form watch() cannot be memoized by the React Compiler (findings of 2026-11-17).
     {
-      "files": [
-        "components/auth/reset-password-form.tsx",
-        "components/auth/register-form.tsx"
-      ],
+      "files": ["components/auth/reset-password-form.tsx"],
       "rules": {
         "react/incompatible-library": "off"
       }

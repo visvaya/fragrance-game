@@ -11,6 +11,7 @@ const { mockAuth, mockPublicEnv, mockRouter, mockSafety, mockToast } =
   vi.hoisted(() => ({
     mockAuth: {
       resetPasswordForEmail: vi.fn(),
+      signInWithOtp: vi.fn(),
       signInWithPassword: vi.fn(),
       signUp: vi.fn(),
       updateUser: vi.fn(),
@@ -71,6 +72,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockPublicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY = undefined;
   mockAuth.resetPasswordForEmail.mockResolvedValue({ error: null });
+  mockAuth.signInWithOtp.mockResolvedValue({ error: null });
   mockAuth.signInWithPassword.mockResolvedValue({ error: null });
   mockAuth.signUp.mockResolvedValue({ error: null });
   mockAuth.updateUser.mockResolvedValue({ error: null });
@@ -341,44 +343,25 @@ describe("RegisterForm", () => {
     mockPublicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY = "site-key";
   });
 
-  async function fill(password: string, confirmPassword = password) {
+  async function fillEmail() {
     await userEvent.type(
       screen.getByLabelText("Auth.register.emailLabel"),
       "a@b.co",
-    );
-    await userEvent.type(
-      screen.getByLabelText("Auth.register.passwordLabel"),
-      password,
-    );
-    await userEvent.type(
-      screen.getByLabelText("Auth.register.confirmPasswordLabel"),
-      confirmPassword,
     );
   }
 
-  it("asks to repeat the password when the confirmation is empty", async () => {
+  it("asks only for the address: the password is set after the link", () => {
     render(<RegisterForm />);
-    await userEvent.type(
-      screen.getByLabelText("Auth.register.emailLabel"),
-      "a@b.co",
-    );
-    await userEvent.type(
-      screen.getByLabelText("Auth.register.passwordLabel"),
-      STRONG_PASSWORD,
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Auth.register.submit" }),
-    );
 
     expect(
-      await screen.findByText("Auth.register.confirmPasswordRequired"),
+      screen.getByLabelText("Auth.register.emailLabel"),
     ).toBeInTheDocument();
-    expect(mockAuth.signUp).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
   });
 
   it("requires the captcha", async () => {
     render(<RegisterForm />);
-    await fill(STRONG_PASSWORD);
+    await fillEmail();
     await userEvent.click(
       screen.getByRole("button", { name: "Auth.register.submit" }),
     );
@@ -388,13 +371,13 @@ describe("RegisterForm", () => {
         "Auth.register.captchaError",
       );
     });
-    expect(mockAuth.signUp).not.toHaveBeenCalled();
+    expect(mockAuth.signInWithOtp).not.toHaveBeenCalled();
   });
 
-  it("signs up with the captcha token", async () => {
+  it("sends a sign-up link without a password that leads to the password step", async () => {
     const onSuccess = vi.fn();
     render(<RegisterForm onSuccess={onSuccess} />);
-    await fill(STRONG_PASSWORD);
+    await fillEmail();
     await userEvent.click(screen.getByRole("button", { name: "captcha" }));
     await userEvent.click(
       screen.getByRole("button", { name: "Auth.register.submit" }),
@@ -403,24 +386,31 @@ describe("RegisterForm", () => {
     await waitFor(() => {
       expect(onSuccess).toHaveBeenCalled();
     });
-    expect(mockAuth.signUp).toHaveBeenCalledWith(
-      expect.objectContaining({
-        email: "a@b.co",
-        options: expect.objectContaining({ captchaToken: "captcha-token" }),
-        password: STRONG_PASSWORD,
-      }),
-    );
+    expect(mockAuth.signUp).not.toHaveBeenCalled();
+    expect(mockAuth.signInWithOtp).toHaveBeenCalledWith({
+      email: "a@b.co",
+      options: {
+        captchaToken: "captcha-token",
+        emailRedirectTo: `${globalThis.location.origin}/api/auth/callback?next=/auth/set-password`,
+        shouldCreateUser: true,
+      },
+    });
+    expect(mockToast.success).toHaveBeenCalledWith("Auth.register.success", {
+      description: "Auth.register.successDescription",
+    });
   });
 
   it("needs a new captcha token after a rejected sign-up", async () => {
-    mockAuth.signUp.mockResolvedValue({ error: { message: "rejected" } });
+    mockAuth.signInWithOtp.mockResolvedValue({
+      error: { message: "rejected" },
+    });
     render(<RegisterForm />);
-    await fill(STRONG_PASSWORD);
+    await fillEmail();
     await userEvent.click(screen.getByRole("button", { name: "captcha" }));
     const submit = screen.getByRole("button", { name: "Auth.register.submit" });
     await userEvent.click(submit);
     await waitFor(() => {
-      expect(mockAuth.signUp).toHaveBeenCalledTimes(1);
+      expect(mockAuth.signInWithOtp).toHaveBeenCalledTimes(1);
     });
 
     await userEvent.click(submit);
@@ -430,31 +420,15 @@ describe("RegisterForm", () => {
         "Auth.register.captchaError",
       );
     });
-    expect(mockAuth.signUp).toHaveBeenCalledTimes(1);
-  });
-
-  it("rejects a common password reported by the server", async () => {
-    mockSafety.mockResolvedValue({ isSafe: false });
-    render(<RegisterForm />);
-    await fill(STRONG_PASSWORD);
-    await userEvent.click(screen.getByRole("button", { name: "captcha" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Auth.register.submit" }),
-    );
-
-    expect(
-      await screen.findByText("Auth.register.passwordCommon"),
-    ).toBeInTheDocument();
-    expect(mockAuth.signUp).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole("button", { name: "Auth.register.submit" }),
-    ).toBeEnabled();
+    expect(mockAuth.signInWithOtp).toHaveBeenCalledTimes(1);
   });
 
   it("titles a provider error as unexpected", async () => {
-    mockAuth.signUp.mockResolvedValue({ error: { message: "rate limited" } });
+    mockAuth.signInWithOtp.mockResolvedValue({
+      error: { message: "rate limited" },
+    });
     render(<RegisterForm />);
-    await fill(STRONG_PASSWORD);
+    await fillEmail();
     await userEvent.click(screen.getByRole("button", { name: "captcha" }));
     await userEvent.click(
       screen.getByRole("button", { name: "Auth.register.submit" }),
@@ -468,19 +442,47 @@ describe("RegisterForm", () => {
     });
   });
 
-  it("rejects a weak password and a mismatched confirmation", async () => {
+  it("rejects an invalid address", async () => {
     render(<RegisterForm />);
-    await fill("short", "other");
+    await userEvent.type(
+      screen.getByLabelText("Auth.register.emailLabel"),
+      "not-an-address",
+    );
     await userEvent.click(
       screen.getByRole("button", { name: "Auth.register.submit" }),
     );
 
     expect(
-      await screen.findByText("Auth.register.passwordMinLength"),
+      await screen.findByText("Auth.register.invalidEmail"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Auth.register.passwordsDoNotMatch"),
-    ).toBeInTheDocument();
+    expect(mockAuth.signInWithOtp).not.toHaveBeenCalled();
+  });
+});
+
+describe("ResetPasswordForm after a sign-up link", () => {
+  it("sets the first password with the set-password texts", async () => {
+    render(<ResetPasswordForm purpose="set" />);
+    await userEvent.type(
+      screen.getByLabelText("Auth.setPassword.newPasswordLabel"),
+      STRONG_PASSWORD,
+    );
+    await userEvent.type(
+      screen.getByLabelText("Auth.setPassword.confirmPasswordLabel"),
+      STRONG_PASSWORD,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Auth.setPassword.submit" }),
+    );
+
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith("/");
+    });
+    expect(mockAuth.updateUser).toHaveBeenCalledWith({
+      password: STRONG_PASSWORD,
+    });
+    expect(mockToast.success).toHaveBeenCalledWith("Auth.setPassword.success", {
+      description: "Auth.setPassword.successDescription",
+    });
   });
 });
 

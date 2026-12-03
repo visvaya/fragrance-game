@@ -21,14 +21,24 @@ import {
 } from "./auth-form-parts";
 import { PasswordStrength } from "./password-strength";
 
+export type ResetPasswordFormProperties = {
+  /** `set` after a sign-up link (the first password), `reset` after a recovery link. */
+  readonly purpose?: "reset" | "set";
+};
+
 /**
- * ResetPasswordForm component for authenticated password reset.
+ * Sets the password of the signed-in account: a new one after a recovery link, or the
+ * first one after a sign-up link. The two differ only in their texts.
  */
-export function ResetPasswordForm() {
+export function ResetPasswordForm({
+  purpose = "reset",
+}: ResetPasswordFormProperties) {
   const { isLoading, submit } = useAuthSubmit();
   const router = useRouter();
   const supabase = createClient();
-  const t = useTranslations("Auth.resetPassword");
+  const t = useTranslations(
+    purpose === "set" ? "Auth.setPassword" : "Auth.resetPassword",
+  );
   const tRegister = useTranslations("Auth.register");
 
   // jscpd:ignore-start -- each auth screen validates its own fields; the password rules are shared in strongPasswordSchema

@@ -2,14 +2,16 @@ import { type ReactNode, useRef, useState } from "react";
 
 import dynamic from "next/dynamic";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type {
-  Control,
-  FieldPath,
-  FieldValues,
-  SubmitHandler,
-  UseFormReturn,
+import {
+  type Control,
+  type FieldPath,
+  type FieldValues,
+  type SubmitHandler,
+  type UseFormReturn,
+  useForm,
 } from "react-hook-form";
 import { toast } from "@/lib/toast";
 import * as z from "zod";
@@ -299,6 +301,70 @@ export function showProviderError(
 ): error is { message: string } {
   if (error) toast.error(title, { description: error.message });
   return error !== null;
+}
+
+type EmailLinkTexts = {
+  readonly captchaError: string;
+  /** Title of a provider error and of an unexpected failure. */
+  readonly error: string;
+  readonly invalidEmail: string;
+  readonly success: string;
+  readonly successDescription: string;
+};
+
+/**
+ * State of a screen that asks only for an e-mail address and sends a link to it (sign-up,
+ * password reset): the address form, the captcha, and a submit that needs the captcha, sends,
+ * clears the used token, then shows the provider error or the success toast.
+ * @param options - Texts, the provider request, and what to do once the link is sent.
+ * @param options.onSent - Called after the success toast.
+ * @param options.send - Provider request that sends the link; gets the captcha token, if any.
+ * @param options.texts - Messages of the screen.
+ * @returns The form, the captcha, the loading state and the submit handler.
+ */
+export function useEmailLinkForm({
+  onSent,
+  send,
+  texts,
+}: {
+  readonly onSent?: (() => void) | undefined;
+  readonly send: (
+    email: string,
+    captcha: { captchaToken?: string },
+  ) => Promise<{ error: { message: string } | null }>;
+  readonly texts: EmailLinkTexts;
+}) {
+  const { isLoading, submit } = useAuthSubmit();
+  const captcha = useCaptcha();
+  const form = useForm<{ email: string }>({
+    defaultValues: { email: "" },
+    resolver: zodResolver(
+      z.object({ email: z.email({ message: texts.invalidEmail }) }),
+    ),
+  });
+
+  async function onSubmit({ email }: { email: string }) {
+    if (captcha.isMissing) {
+      toast.error(texts.captchaError);
+      return;
+    }
+
+    await submit(async () => {
+      const { error } = await send(
+        email,
+        captcha.token ? { captchaToken: captcha.token } : {},
+      );
+      // A token works once: a second attempt after an error needs a new one.
+      captcha.reset();
+
+      if (showProviderError(texts.error, error)) return;
+
+      toast.success(texts.success, { description: texts.successDescription });
+      onSent?.();
+    }, texts.error);
+  }
+
+  return { captcha, form, isLoading, onSubmit };
 }
 
 /**

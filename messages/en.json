@@ -300,16 +300,14 @@
     },
     "register": {
       "title": "Create an Account",
-      "description": "Enter your email below to create your account",
+      "description": "Enter your email and we'll send you a link to create your account",
       "emailLabel": "Email",
       "emailPlaceholder": "mail@example.com",
-      "passwordLabel": "Password",
-      "confirmPasswordLabel": "Confirm Password",
       "submit": "Sign Up",
       "hasAccount": "Already have an account?",
       "signInLink": "Sign in",
-      "success": "Account created!",
-      "successDescription": "Please check your email to confirm your account.",
+      "success": "Check your inbox",
+      "successDescription": "We sent you a link. Open it in this browser and set your password.",
       "captchaError": "Please complete the captcha verification",
       "passwordsDoNotMatch": "Passwords don't match",
       "confirmPasswordRequired": "Repeat your password",
@@ -351,6 +349,16 @@
       "error": "Failed to reset password",
       "passwordsDoNotMatch": "Passwords do not match"
     },
+    "setPassword": {
+      "title": "Set Your Password",
+      "description": "Your address is confirmed. Set a password for your account.",
+      "newPasswordLabel": "Password",
+      "confirmPasswordLabel": "Confirm Password",
+      "submit": "Set Password",
+      "success": "Account ready",
+      "successDescription": "Password set. Next time, sign in with your email and this password.",
+      "error": "Failed to set the password"
+    },
     "header": {
       "signIn": "Sign In",
       "createAccount": "Create Account",
@@ -360,7 +368,8 @@
     },
     "errorWatcher": {
       "authError": "Authentication Error",
-      "unknownError": "An unknown error occurred during login."
+      "unknownError": "An unknown error occurred during login.",
+      "linkNotExchanged": "Sign-in was cancelled, or the link expired or was opened in a different browser. Request a new link and open it in the same browser."
     },
     "passwordStrength": {
       "tooCommon": "Too common",

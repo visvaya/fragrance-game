@@ -300,16 +300,14 @@
     },
     "register": {
       "title": "Stwórz konto",
-      "description": "Wpisz swój email poniżej, aby utworzyć konto",
+      "description": "Wpisz swój email, a wyślemy ci link do założenia konta",
       "emailLabel": "Email",
       "emailPlaceholder": "mail@przyklad.com",
-      "passwordLabel": "Hasło",
-      "confirmPasswordLabel": "Potwierdź hasło",
       "submit": "Zarejestruj się",
       "hasAccount": "Masz już konto?",
       "signInLink": "Zaloguj się",
-      "success": "Konto utworzone!",
-      "successDescription": "Sprawdź swoją skrzynkę email, aby potwierdzić konto.",
+      "success": "Sprawdź skrzynkę",
+      "successDescription": "Wysłaliśmy ci link. Otwórz go w tej przeglądarce i ustaw hasło.",
       "captchaError": "Proszę potwierdzić weryfikację captcha",
       "passwordsDoNotMatch": "Hasła nie są identyczne",
       "confirmPasswordRequired": "Powtórz hasło",
@@ -351,6 +349,16 @@
       "error": "Nie udało się zresetować hasła",
       "passwordsDoNotMatch": "Hasła nie pasują do siebie"
     },
+    "setPassword": {
+      "title": "Ustaw hasło",
+      "description": "Adres potwierdzony. Ustaw hasło do swojego konta.",
+      "newPasswordLabel": "Hasło",
+      "confirmPasswordLabel": "Potwierdź hasło",
+      "submit": "Ustaw hasło",
+      "success": "Konto gotowe",
+      "successDescription": "Hasło ustawione. Następnym razem zalogujesz się adresem email i tym hasłem.",
+      "error": "Nie udało się ustawić hasła"
+    },
     "header": {
       "signIn": "Zaloguj się",
       "createAccount": "Załóż konto",
@@ -360,7 +368,8 @@
     },
     "errorWatcher": {
       "authError": "Błąd uwierzytelniania",
-      "unknownError": "Wystąpił nieznany błąd podczas logowania."
+      "unknownError": "Wystąpił nieznany błąd podczas logowania.",
+      "linkNotExchanged": "Logowanie przerwano albo link wygasł lub otwarto go w innej przeglądarce. Poproś o nowy link i otwórz go w tej samej przeglądarce."
     },
     "passwordStrength": {
       "tooCommon": "Zbyt pospolite",
