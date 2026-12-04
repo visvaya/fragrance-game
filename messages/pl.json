@@ -83,7 +83,8 @@
   },
   "GameActions": {
     "rateLimitError": "Zbyt wiele prób – poczekaj 1 minutę przed kolejnym działaniem",
-    "networkError": "Coś poszło nie tak – spróbuj ponownie"
+    "networkError": "Coś poszło nie tak – spróbuj ponownie",
+    "moveConflict": "Ta gra toczy się też w innym oknie albo na innym urządzeniu. Plansza jest już aktualna."
   },
   "GameBoard": {
     "magnifique": "Magnifique!",

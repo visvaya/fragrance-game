@@ -214,9 +214,10 @@ describe("skipAttempt", () => {
     vi.mocked(createClient).mockResolvedValue(makeClientMock() as any);
     vi.mocked(createAdminClient).mockReturnValue(makeAdminMock(session) as any);
 
-    await expect(skipAttempt(SESSION_ID, "WRONG")).rejects.toThrow(
-      "CONFLICT:DIFFERENT",
-    );
+    await expect(skipAttempt(SESSION_ID, "WRONG")).resolves.toEqual({
+      error: "conflict",
+      ok: false,
+    });
   });
 
   it("returns an exceeded rate limit as a value", async () => {

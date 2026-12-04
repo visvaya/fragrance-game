@@ -1014,7 +1014,7 @@ describe("game-actions", () => {
 
         await expect(
           submitGuess(mockSessionId, mockPerfumeId, wrongNonce),
-        ).rejects.toThrow("CONFLICT");
+        ).resolves.toEqual({ error: "conflict", ok: false });
       });
 
       it("returns inactive status when game already finished", async () => {

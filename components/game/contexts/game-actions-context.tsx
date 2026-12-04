@@ -35,7 +35,7 @@ import type {
   SkipAttemptResult,
   SubmitGuessResult,
 } from "@/lib/game/move-results";
-import type { RateLimited } from "@/lib/rate-limit-error";
+import type { MoveOutcome } from "@/lib/move-refusal";
 
 type GameActionsContextType = {
   isRateLimited: boolean;
@@ -101,7 +101,7 @@ async function resolveGuess(
   perfumeId: string,
   nonce: string,
 ): Promise<
-  RateLimited<{ result: SubmitGuessResult; startedSession?: StartedSession }>
+  MoveOutcome<{ result: SubmitGuessResult; startedSession?: StartedSession }>
 > {
   if (sessionId) {
     const moved = await submitGuess(sessionId, perfumeId, nonce);
@@ -127,7 +127,7 @@ async function resolveSkip(
   challengeId: string | null,
   nonce: string,
 ): Promise<
-  RateLimited<{ result: SkipAttemptResult; startedSession?: StartedSession }>
+  MoveOutcome<{ result: SkipAttemptResult; startedSession?: StartedSession }>
 > {
   if (sessionId) {
     const moved = await skipAttempt(sessionId, nonce);
@@ -195,6 +195,51 @@ export function GameActionsProvider({
     );
   }, [t]);
 
+  /**
+   * A move another window or device beat to the session: the board here is stale, so it is
+   * reloaded from the server, whose nonce the next move needs.
+   */
+  const handleMoveConflict = useCallback(async () => {
+    toast.info(t("moveConflict"));
+    const started = await initializeGame();
+    if (!started.ok) {
+      handleRateLimit();
+      return;
+    }
+    const { challenge, session } = started.value;
+    if (challenge && session)
+      dispatch({ challenge, session, type: "sessionHydrated" });
+  }, [dispatch, handleRateLimit, t]);
+
+  /** A refused move: a conflict reloads the session, an exceeded limit locks the input. */
+  const handleRefusal = useCallback(
+    async (refusal: "conflict" | "rate_limited") => {
+      if (refusal === "conflict") await handleMoveConflict();
+      else handleRateLimit();
+    },
+    [handleMoveConflict, handleRateLimit],
+  );
+
+  /**
+   * The value of a move the server played, with its lazily started session stored;
+   * undefined after a refusal, which is handled here.
+   */
+  const acceptMove = useCallback(
+    async <T extends { startedSession?: StartedSession }>(
+      resolved: MoveOutcome<T>,
+    ): Promise<T | undefined> => {
+      if (!resolved.ok) {
+        await handleRefusal(resolved.error);
+        return undefined;
+      }
+      const { startedSession } = resolved.value;
+      if (startedSession)
+        dispatch({ session: startedSession, type: "lazySessionStarted" });
+      return resolved.value;
+    },
+    [dispatch, handleRefusal],
+  );
+
   /** A failed move is logged and shown as a network error. */
   const reportActionError = useCallback(
     (error: unknown, logMessage: string) => {
@@ -222,19 +267,11 @@ export function GameActionsProvider({
     async (perfumeName: string, brand: string, perfumeId: string) => {
       if (!beginAction()) return;
       try {
-        const resolved = await resolveGuess(
-          sessionId,
-          challengeId,
-          perfumeId,
-          nonce,
+        const moved = await acceptMove(
+          await resolveGuess(sessionId, challengeId, perfumeId, nonce),
         );
-        if (!resolved.ok) {
-          handleRateLimit();
-          return;
-        }
-        const { result, startedSession } = resolved.value;
-        if (startedSession)
-          dispatch({ session: startedSession, type: "lazySessionStarted" });
+        if (!moved) return;
+        const { result } = moved;
         dispatch({
           guess: { brand, perfumeId, perfumeName },
           result,
@@ -256,10 +293,10 @@ export function GameActionsProvider({
       }
     },
     [
+      acceptMove,
       beginAction,
       challengeId,
       dispatch,
-      handleRateLimit,
       haptic,
       sessionId,
       nonce,
@@ -271,14 +308,11 @@ export function GameActionsProvider({
   const handleSkip = useCallback(async () => {
     if (!beginAction()) return;
     try {
-      const resolved = await resolveSkip(sessionId, challengeId, nonce);
-      if (!resolved.ok) {
-        handleRateLimit();
-        return;
-      }
-      const { result, startedSession } = resolved.value;
-      if (startedSession)
-        dispatch({ session: startedSession, type: "lazySessionStarted" });
+      const moved = await acceptMove(
+        await resolveSkip(sessionId, challengeId, nonce),
+      );
+      if (!moved) return;
+      const { result } = moved;
       dispatch({ result, type: "skipResolved" });
 
       // Same haptic as a wrong guess, synced with the row highlight
@@ -290,10 +324,10 @@ export function GameActionsProvider({
       setLoading(false);
     }
   }, [
+    acceptMove,
     beginAction,
     challengeId,
     dispatch,
-    handleRateLimit,
     haptic,
     nonce,
     sessionId,

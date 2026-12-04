@@ -40,8 +40,9 @@ const { mockHapticTrigger } = vi.hoisted(() => ({
   mockHapticTrigger: vi.fn().mockResolvedValue(undefined),
 }));
 
-const { mockToastError, mockToastWarning } = vi.hoisted(() => ({
+const { mockToastError, mockToastInfo, mockToastWarning } = vi.hoisted(() => ({
   mockToastError: vi.fn(),
+  mockToastInfo: vi.fn(),
   mockToastWarning: vi.fn(),
 }));
 
@@ -62,6 +63,7 @@ vi.mock("web-haptics/react", () => ({
 vi.mock("@/lib/toast", () => ({
   toast: {
     error: mockToastError,
+    info: mockToastInfo,
     warning: mockToastWarning,
   },
 }));
@@ -540,6 +542,78 @@ const SKIP_RESULT = {
   newNonce: "skip-nonce",
   revealed: LEVEL_2_CLUES,
 };
+
+describe("a move that lost a race with another window", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const CONFLICT = { error: "conflict" as const, ok: false as const };
+  const SESSION_ON_SERVER = {
+    challenge: {
+      challenge_date: "2026-12-04",
+      id: "550e8400-e29b-41d4-a716-446655440000",
+    },
+    session: {
+      guesses: [{ feedback: SKIPPED_ATTEMPT.feedback, isSkip: true }],
+      imageUrl: "/step-2.jpg",
+      nonce: "server-nonce",
+      revealed: LEVEL_2_CLUES,
+      sessionId: "test-session",
+    },
+  };
+
+  it.each([
+    [
+      "a guess",
+      mockSubmitGuess,
+      async (actions: ReturnType<typeof useGameActions>) =>
+        actions.makeGuess("X", "Dior", VALID_PERFUME_ID),
+    ],
+    [
+      "a skip",
+      mockSkipAttempt,
+      async (actions: ReturnType<typeof useGameActions>) =>
+        actions.skipAttempt(),
+    ],
+  ])(
+    "reloads the session from the server after %s",
+    async (_, action, play) => {
+      action.mockResolvedValueOnce(CONFLICT);
+      mockInitializeGame.mockResolvedValueOnce(allowed(SESSION_ON_SERVER));
+      const { probe, wrapper } = createAuthWrapper();
+
+      const { result } = renderHook(() => useGameActions(), { wrapper });
+      await act(async () => {
+        await play(result.current);
+      });
+
+      expect(mockToastInfo).toHaveBeenCalledWith("moveConflict");
+      expect(mockToastError).not.toHaveBeenCalled();
+      expect(probe.state).toMatchObject({
+        attempts: [SKIPPED_ATTEMPT],
+        clues: LEVEL_2_CLUES,
+        gameState: "playing",
+        nonce: "server-nonce",
+      });
+      expect(probe.setLoading).toHaveBeenLastCalledWith(false);
+    },
+  );
+
+  it("warns about the limit when reloading the session is rate limited", async () => {
+    mockSubmitGuess.mockResolvedValueOnce(CONFLICT);
+    mockInitializeGame.mockResolvedValueOnce(RATE_LIMITED);
+    const { probe, wrapper } = createAuthWrapper();
+
+    const { result } = renderHook(() => useGameActions(), { wrapper });
+    await act(async () => {
+      await result.current.makeGuess("X", "Dior", VALID_PERFUME_ID);
+    });
+
+    expect(mockToastWarning).toHaveBeenCalledWith("rateLimitError");
+    expect(probe.state.nonce).toBe("test-nonce");
+  });
+});
 
 describe("skipAttempt – successful paths", () => {
   beforeEach(() => {
