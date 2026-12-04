@@ -154,8 +154,8 @@ const allowedWhileDown = createMemoryLimiter(() => Date.now());
  * Checks the rate limit for a specific action and user.
  * Throws an error if the limit is exceeded. While Redis is down the limits other than moves
  * are counted in memory and moves pass.
- * @param action
- * @param userId
+ * @param action - Action whose limit applies.
+ * @param userId - User id or IP address to count the request against.
  */
 export async function checkRateLimit(
   action: LimitedAction,

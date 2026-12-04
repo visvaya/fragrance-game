@@ -100,6 +100,8 @@ jobs:
       - run: pnpm lint:duplicates
       # Every tracked JavaScript file is on the allowlist in scripts/check-typed-files.ts.
       - run: pnpm lint:typed-files
+      # Code comments are in English (word list and threshold in scripts/comment-language.json).
+      - run: pnpm lint:comment-language
       # Every file under public/ is referenced somewhere (scripts/check-public-assets.ts).
       - run: pnpm lint:public-assets
       # robots.txt, sitemap, canonical/hreflang and noindex contract (lib/seo/__tests__/seo-guard.test.ts).

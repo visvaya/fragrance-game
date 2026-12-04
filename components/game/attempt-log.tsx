@@ -33,7 +33,7 @@ import { GameTooltip } from "./game-tooltip";
 import { InfoPopover } from "./info-popover";
 
 /**
- * Komponent logu prób gracza.
+ * The player's attempts so far, one row per guess or skip.
  */
 export const AttemptLog = memo(function AttemptLog() {
   const { attempts, clues, dailyPerfume, gameState, loading, maxAttempts } =

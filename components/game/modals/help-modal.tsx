@@ -18,12 +18,7 @@ type HelpModalProperties = {
   open: boolean;
 };
 
-/**
- *
- * @param root0
- * @param root0.onClose
- * @param root0.open
- */
+/** How-to-play modal with the legend of the clue markers. */
 export function HelpModal({ onClose, open }: Readonly<HelpModalProperties>) {
   const t = useTranslations("HelpModal");
 

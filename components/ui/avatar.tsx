@@ -6,11 +6,7 @@ import * as AvatarPrimitive from "@radix-ui/react-avatar";
 
 import { cn } from "@/lib/utils";
 
-/**
- *
- * @param root0
- * @param root0.className
- */
+/** Round avatar frame that clips its image or fallback. */
 function Avatar({
   className,
   ...props
@@ -27,11 +23,7 @@ function Avatar({
   );
 }
 
-/**
- *
- * @param root0
- * @param root0.className
- */
+/** Avatar picture; the fallback shows until it loads or when it fails. */
 function AvatarImage({
   className,
   ...props
@@ -45,11 +37,7 @@ function AvatarImage({
   );
 }
 
-/**
- *
- * @param root0
- * @param root0.className
- */
+/** Muted placeholder (such as initials) shown while the avatar image is missing. */
 function AvatarFallback({
   className,
   ...props

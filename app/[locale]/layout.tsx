@@ -58,7 +58,7 @@ const caveat = Caveat({
 });
 
 /**
- * Generuje metadane dla strony.
+ * Page metadata for the locale: title, description, Open Graph and alternate languages.
  */
 export async function generateMetadata({
   params,
@@ -128,7 +128,7 @@ export async function generateViewport({
 }
 
 /**
- * Główny layout aplikacji.
+ * Root layout: fonts, theme bootstrap, connection hints and the providers of every page.
  */
 export default async function RootLayout({
   children,
@@ -186,7 +186,7 @@ export default async function RootLayout({
           href={env.NEXT_PUBLIC_SUPABASE_URL}
           rel="preconnect"
         />
-        {/* Sentry CDN – dns-prefetch wystarczy (SDK ładowany na idle) */}
+        {/* Sentry: dns-prefetch is enough, the SDK loads when the browser is idle */}
         <link href="https://browser.sentry-cdn.com" rel="dns-prefetch" />
       </head>
       <body

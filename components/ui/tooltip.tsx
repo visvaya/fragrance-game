@@ -6,11 +6,7 @@ import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 
 import { cn } from "@/lib/utils";
 
-/**
- *
- * @param root0
- * @param root0.delayDuration
- */
+/** Radix tooltip provider; tooltips open after `delayDuration` ms, 0 by default. */
 function TooltipProvider({
   delayDuration = 0,
   ...props
@@ -24,31 +20,19 @@ function TooltipProvider({
   );
 }
 
-/**
- *
- * @param root0
- */
+/** Radix tooltip root; holds the open state of one tooltip. */
 function Tooltip({ ...props }: ComponentProps<typeof TooltipPrimitive.Root>) {
   return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
 }
 
-/**
- *
- * @param root0
- */
+/** Element that shows the tooltip on hover or focus. */
 function TooltipTrigger({
   ...props
 }: ComponentProps<typeof TooltipPrimitive.Trigger>) {
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
-/**
- *
- * @param root0
- * @param root0.children
- * @param root0.className
- * @param root0.sideOffset
- */
+/** Tooltip bubble with an arrow, rendered in a portal; `sideOffset` is its gap from the trigger in px. */
 function TooltipContent({
   children,
   className,

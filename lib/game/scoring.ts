@@ -7,7 +7,7 @@ import { ATTEMPT_POINTS } from "@/lib/game/attempt-values";
 
 /**
  * Calculates raw score based on attempt number.
- * @param attempt
+ * @param attempt - 1-based number of the guess that solved the puzzle.
  */
 export function calculateBaseScore(attempt: number): number {
   // If somehow out of bounds, clamp
@@ -19,8 +19,8 @@ export function calculateBaseScore(attempt: number): number {
 /**
  * Calculates final score including difficulty multiplier (xSolve).
  * precision: 0 decimal places.
- * @param baseScore
- * @param xSolve
+ * @param baseScore - Score from `calculateBaseScore`.
+ * @param xSolve - Difficulty score of the answer perfume.
  */
 export function calculateFinalScore(baseScore: number, xSolve: number): number {
   // xSolve bonus: +30% for max difficulty (xSolve=1.0)

@@ -6,13 +6,7 @@ import * as SeparatorPrimitive from "@radix-ui/react-separator";
 
 import { cn } from "@/lib/utils";
 
-/**
- *
- * @param root0
- * @param root0.className
- * @param root0.decorative
- * @param root0.orientation
- */
+/** Thin horizontal or vertical divider; `decorative` hides it from assistive technology. */
 function Separator({
   className,
   decorative = true,

@@ -350,7 +350,7 @@ async function scoreFinishedGame(
 // --- Actions ---
 
 /**
- * Pobiera dane codziennego wyzwania (widok publiczny + detale od admina).
+ * The daily challenge: the public view, with details read by the service-role client.
  * @internal
  */
 export async function getDailyChallenge(): Promise<DailyChallenge | null> {
@@ -616,8 +616,8 @@ async function createNewGameSession(
 }
 
 /**
- * Rozpoczyna nową sesję gry lub wznawia istniejącą. Nowa sesja zawsze startuje od
- * zera prób: liczby prób nie ustala klient.
+ * Starts a new game session or resumes the existing one. A new session always starts at
+ * zero attempts: the client does not set the attempt count.
  */
 export async function startGame(
   challengeId: string,
@@ -659,7 +659,7 @@ async function startDailyGame(): Promise<InitializeGameResponse> {
 }
 
 /**
- * Inicjalizuje grę, pobierając wyzwanie i rozpoczynając sesję.
+ * Starts the game: fetches the daily challenge and starts or resumes its session.
  */
 export async function initializeGame(): Promise<
   RateLimited<InitializeGameResponse>
@@ -675,7 +675,7 @@ const uuidSchema = z.string().regex(uuidRegex, "Invalid UUID");
 const MISSING_IMAGE_URL = "/placeholder.svg";
 
 /**
- * Pobiera URL obrazka dla danego etapu gry.
+ * URL of the bottle image for the current step of the game.
  */
 async function getImageUrlForStep(sessionId: string): Promise<string | null> {
   if (!uuidSchema.safeParse(sessionId).success) {
@@ -930,7 +930,7 @@ async function playGuess(
 }
 
 /**
- * Wysyła zgadnięcie użytkownika i aktualizuje stan gry.
+ * Plays the player's guess and updates the game state.
  */
 export async function submitGuess(
   sessionId: string,
@@ -1054,8 +1054,8 @@ async function playSkip(
 }
 
 /**
- * Pomija aktualną próbę. Zużywa jedną próbę bez podawania perfum.
- * Jeśli to ostatnia próba, kończy grę przegraną.
+ * Skips the current attempt: uses one attempt without naming a perfume.
+ * When it was the last attempt, the game ends as lost.
  */
 export async function skipAttempt(
   sessionId: string,
@@ -1070,7 +1070,7 @@ export async function skipAttempt(
 }
 
 /**
- * Resetuje grę dla użytkownika i wyzwania.
+ * Resets the player's game for the challenge.
  */
 export async function resetGame(
   sessionId: string,
@@ -1118,10 +1118,10 @@ export async function resetGame(
 }
 
 /**
- * Pobiera pełne dane dzisiejszego wyzwania bez wymagania auth użytkownika.
- * Używane wyłącznie do SSR w page.tsx (ISR-safe).
- * W razie błędu zwraca null – GameProvider fallback'uje do initializeGame().
- * Znaleziony wynik jest cachowany przez Next.js na 24h (revalidate: 86_400); null nie.
+ * Full data of today's challenge, without the user's auth.
+ * Used only for SSR in page.tsx (ISR-safe).
+ * Returns null on error; GameProvider then falls back to initializeGame().
+ * A found result is cached by Next.js for 24 h (revalidate: 86_400); null is not.
  */
 export const getDailyChallengeSSR = cacheFound(
   async (targetDate: string): Promise<DailyChallenge | null> => {
@@ -1173,10 +1173,10 @@ export const getDailyChallengeSSR = cacheFound(
 );
 
 /**
- * Pobiera URL obrazka step-1 dzisiejszego wyzwania bez wymagania auth.
- * Używane wyłącznie do SSR preload w page.tsx (ISR-safe).
- * W razie błędu zwraca null – GameProvider fallback'uje do /placeholder.svg.
- * Znaleziony wynik jest cachowany przez Next.js na 24h (revalidate: 86_400); null nie.
+ * URL of the step-1 image of today's challenge, without auth.
+ * Used only for the SSR preload in page.tsx (ISR-safe).
+ * Returns null on error; GameProvider then falls back to /placeholder.svg.
+ * A found result is cached by Next.js for 24 h (revalidate: 86_400); null is not.
  */
 export const getDailyStep1ImageUrl = cacheFound(
   async (targetDate: string): Promise<string | null> => {

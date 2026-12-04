@@ -26,13 +26,7 @@ const badgeVariants = cva(
   },
 );
 
-/**
- *
- * @param root0
- * @param root0.asChild
- * @param root0.className
- * @param root0.variant
- */
+/** Small pill label in one of the badge variants; with `asChild` it styles its child element. */
 function Badge({
   asChild = false,
   className,

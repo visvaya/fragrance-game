@@ -20,13 +20,12 @@ const timedFetch = fetchWithTimeout(
 );
 
 /**
- * Tworzy klienta Supabase do użycia w Server Components, Route Handlers i Server Actions.
- * Wykorzystuje \`@supabase/ssr\` z obsługą ciasteczek Next.js.
+ * Supabase client of the request's user for Server Components, Route Handlers and Server Actions,
+ * through \`@supabase/ssr\` with the Next.js cookie store.
  *
- * UWAGA: Ten klient ma dostęp tylko do odczytu ciasteczek w Server Components.
- * Dla operacji wymagających zapisu ciasteczek (auth) użyj middleware.
- * @returns Promise z klientem Supabase skonfigurowanym dla serwera
- * @throws {Error} gdy brakuje zmiennych środowiskowych
+ * In Server Components the cookies are read-only, so a refreshed session cannot be stored there.
+ * @returns Supabase client bound to the request's cookies
+ * @throws {Error} when the environment variables are missing
  * @example
  * ```tsx
  * // W Server Component
@@ -58,8 +57,8 @@ export async function createClient(): Promise<SupabaseClient<Database>> {
             cookieStore.set(name, value, options);
           }
         } catch {
-          // Operacja setAll może zawieść w Server Component (read-only context).
-          // Supabase SSR wyemituje ostrzeżenie, jeśli odświeżanie sesji jest wymagane.
+          // setAll fails in a Server Component, whose cookies are read-only.
+          // Supabase SSR warns when the session needed a refresh.
         }
       },
     },
@@ -73,12 +72,11 @@ export async function createClient(): Promise<SupabaseClient<Database>> {
 }
 
 /**
- * Tworzy klienta administracyjnego Supabase z uprawnieniami SERVICE_ROLE.
+ * Supabase client with the service role key, which bypasses RLS.
  *
- * OSTRZEŻENIE: Używaj WYŁĄCZNIE w Server Actions/API Routes.
- * NIGDY nie eksponuj tego klienta na frontendzie!
- * @returns Klient Supabase z uprawnieniami administracyjnymi
- * @throws {Error} gdy brakuje SUPABASE_SERVICE_ROLE_KEY
+ * Server only (Server Actions, Route Handlers): never pass it or its key to the browser.
+ * @returns Supabase client with administrative rights
+ * @throws {Error} when SUPABASE_SERVICE_ROLE_KEY is missing
  */
 export function createAdminClient(): SupabaseClient<Database> {
   return createServerClient(

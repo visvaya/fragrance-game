@@ -24,7 +24,7 @@ const LOW_STOCK_PUZZLES = 30;
  * 1. Verify authorization
  * 2. Self-Healing: Check if TODAY's challenge exists. If not, generate it.
  * 3. Future-Proofing: Check if TOMORROW's challenge exists. If not, generate it.
- * @param request
+ * @param request - Incoming cron call; must carry the CRON_SECRET bearer token.
  */
 export async function GET(request: NextRequest): Promise<Response> {
   // 1. Security Check: Verify CRON_SECRET

@@ -39,8 +39,8 @@ export function edgeMaskClass(
 }
 
 /**
- * Zwraca informację, czy element zaczął ulegać nałożeniu overflow (np. tekst uciekający poza diva)
- * Monitoruje ResizeObserver i MutationObserver oraz zdarzenie 'scroll'.
+ * Whether an element's content overflows it (for example text running past a div), watched
+ * through ResizeObserver, MutationObserver and the scroll event.
  */
 export function useIsOverflowing<T extends HTMLElement>() {
   const [canScrollLeft, setCanScrollLeft] = useState(false);

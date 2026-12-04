@@ -37,14 +37,7 @@ const buttonVariants = cva(
   },
 );
 
-/**
- *
- * @param root0
- * @param root0.asChild
- * @param root0.className
- * @param root0.size
- * @param root0.variant
- */
+/** Button in the app's variants and sizes; with `asChild` it styles its child element (such as a link) instead of rendering a button. */
 function Button({
   asChild = false,
   className,
