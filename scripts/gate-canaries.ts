@@ -138,8 +138,11 @@ export const CANARIES: readonly Canary[] = [
   },
   {
     command: ["pnpm", "format:check"],
-    expect: ["lib/gate-canary-format.ts"],
-    files: { "lib/gate-canary-format.ts": "export const   gateCanaryFormat = {a:1}\n" },
+    expect: ["lib/gate-canary-format.ts", "scripts/gate-canary-format.ts"],
+    files: {
+      "lib/gate-canary-format.ts": "export const   gateCanaryFormat = {a:1}\n",
+      "scripts/gate-canary-format.ts": "export const   gateCanaryFormat = {a:1}\n",
+    },
     gate: "format",
   },
   {
