@@ -67,10 +67,12 @@ export function RegisterForm({
 
       <AuthForm form={form} onSubmit={onSubmit}>
         <TextField
+          autoComplete="email"
           control={form.control}
           label={t("emailLabel")}
           name="email"
           placeholder={t("emailPlaceholder")}
+          type="email"
         />
 
         {captcha.widget}

@@ -10,6 +10,7 @@ import { ResetPasswordForm } from "../reset-password-form";
 const { mockAuth, mockPublicEnv, mockRouter, mockSafety, mockToast } =
   vi.hoisted(() => ({
     mockAuth: {
+      getSession: vi.fn(),
       resetPasswordForEmail: vi.fn(),
       signInWithOtp: vi.fn(),
       signInWithPassword: vi.fn(),
@@ -71,6 +72,7 @@ const STRONG_PASSWORD = "Str0ng!pass";
 beforeEach(() => {
   vi.clearAllMocks();
   mockPublicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY = undefined;
+  mockAuth.getSession.mockResolvedValue({ data: { session: null } });
   mockAuth.resetPasswordForEmail.mockResolvedValue({ error: null });
   mockAuth.signInWithOtp.mockResolvedValue({ error: null });
   mockAuth.signInWithPassword.mockResolvedValue({ error: null });
@@ -107,7 +109,7 @@ describe("LoginForm", () => {
 
   it("shows the provider error and stays on the form", async () => {
     mockAuth.signInWithPassword.mockResolvedValue({
-      error: { message: "bad credentials" },
+      error: { code: "invalid_credentials", message: "bad credentials" },
     });
     render(<LoginForm />);
     await userEvent.type(
@@ -124,7 +126,7 @@ describe("LoginForm", () => {
 
     await waitFor(() => {
       expect(mockToast.error).toHaveBeenCalledWith("Auth.login.failed", {
-        description: "bad credentials",
+        description: "Auth.errors.invalid_credentials",
       });
     });
     expect(mockRouter.push).not.toHaveBeenCalled();
@@ -132,6 +134,38 @@ describe("LoginForm", () => {
       screen.getByRole("button", { name: "Auth.login.submit" }),
     ).toBeEnabled();
   });
+
+  it.each([
+    ["email_not_confirmed", "Auth.errors.email_not_confirmed"],
+    ["over_request_rate_limit", "Auth.errors.over_request_rate_limit"],
+    ["a_code_nobody_knows", "Auth.errors.unknown"],
+    [undefined, "Auth.errors.unknown"],
+  ])(
+    "shows the message of the code %s, not the provider text",
+    async (code, message) => {
+      mockAuth.signInWithPassword.mockResolvedValue({
+        error: { code, message: "Email not confirmed" },
+      });
+      render(<LoginForm />);
+      await userEvent.type(
+        screen.getByLabelText("Auth.login.emailLabel"),
+        "a@b.co",
+      );
+      await userEvent.type(
+        screen.getByLabelText("Auth.login.passwordLabel"),
+        "secret",
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Auth.login.submit" }),
+      );
+
+      await waitFor(() => {
+        expect(mockToast.error).toHaveBeenCalledWith("Auth.login.failed", {
+          description: message,
+        });
+      });
+    },
+  );
 
   it("disables the submit button while the request runs", async () => {
     const request = Promise.withResolvers<{ error: null }>();
@@ -294,14 +328,14 @@ describe("LoginForm", () => {
 
     it("needs a new captcha token after a rejected sign-in", async () => {
       mockAuth.signInWithPassword.mockResolvedValue({
-        error: { message: "bad credentials" },
+        error: { code: "invalid_credentials", message: "bad credentials" },
       });
       render(<LoginForm />);
       await userEvent.click(screen.getByRole("button", { name: "captcha" }));
       await fillAndSubmit();
       await waitFor(() => {
         expect(mockToast.error).toHaveBeenCalledWith("Auth.login.failed", {
-          description: "bad credentials",
+          description: "Auth.errors.invalid_credentials",
         });
       });
 
@@ -425,7 +459,7 @@ describe("RegisterForm", () => {
 
   it("titles a provider error as unexpected", async () => {
     mockAuth.signInWithOtp.mockResolvedValue({
-      error: { message: "rate limited" },
+      error: { code: "over_email_send_rate_limit", message: "rate limited" },
     });
     render(<RegisterForm />);
     await fillEmail();
@@ -437,7 +471,7 @@ describe("RegisterForm", () => {
     await waitFor(() => {
       expect(mockToast.error).toHaveBeenCalledWith(
         "Auth.register.unexpectedError",
-        { description: "rate limited" },
+        { description: "Auth.errors.over_email_send_rate_limit" },
       );
     });
   });
@@ -673,4 +707,73 @@ describe("ForgotPasswordForm", () => {
     );
     expect(onLoginClick).toHaveBeenCalled();
   });
+});
+
+describe("autofill hints for password managers", () => {
+  it("marks the sign-in fields as an existing account", () => {
+    render(<LoginForm />);
+    expect(screen.getByLabelText("Auth.login.emailLabel")).toHaveAttribute(
+      "autocomplete",
+      "email",
+    );
+    expect(screen.getByLabelText("Auth.login.passwordLabel")).toHaveAttribute(
+      "autocomplete",
+      "current-password",
+    );
+  });
+
+  it("marks the e-mail field of the sign-up form", () => {
+    render(<RegisterForm />);
+    expect(screen.getByLabelText("Auth.register.emailLabel")).toHaveAttribute(
+      "autocomplete",
+      "email",
+    );
+  });
+
+  it.each([
+    ["sign-in", <LoginForm key="login" />, "Auth.login.emailLabel"],
+    ["sign-up", <RegisterForm key="register" />, "Auth.register.emailLabel"],
+    [
+      "password reset request",
+      <ForgotPasswordForm key="forgot" />,
+      "Auth.forgotPassword.emailLabel",
+    ],
+  ])("gives the %s e-mail field the e-mail keyboard", (_name, form, label) => {
+    render(form);
+    expect(screen.getByLabelText(label)).toHaveAttribute("type", "email");
+  });
+
+  it("offers the account's address as the login for the new password", async () => {
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { user: { email: "a@b.co" } } },
+    });
+    render(<ResetPasswordForm purpose="set" />);
+
+    expect(await screen.findByDisplayValue("a@b.co")).toHaveAttribute(
+      "autocomplete",
+      "username",
+    );
+  });
+
+  it("marks the e-mail field of the password reset request", () => {
+    render(<ForgotPasswordForm />);
+    expect(
+      screen.getByLabelText("Auth.forgotPassword.emailLabel"),
+    ).toHaveAttribute("autocomplete", "email");
+  });
+
+  it.each(["reset", "set"] as const)(
+    "marks both new password fields when the purpose is %s",
+    (purpose) => {
+      render(<ResetPasswordForm purpose={purpose} />);
+      const namespace =
+        purpose === "set" ? "Auth.setPassword" : "Auth.resetPassword";
+      for (const label of ["newPasswordLabel", "confirmPasswordLabel"]) {
+        expect(screen.getByLabelText(`${namespace}.${label}`)).toHaveAttribute(
+          "autocomplete",
+          "new-password",
+        );
+      }
+    },
+  );
 });
