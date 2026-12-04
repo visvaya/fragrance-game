@@ -4,6 +4,7 @@ import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { HIDDEN_CLUES, type RevealedClues } from "@/lib/game/clue-reveal";
+import { allowed } from "@/app/actions/__tests__/helpers/played";
 import {
   SKIPPED_ATTEMPT,
   gameSessionReducer,
@@ -13,8 +14,6 @@ import {
 
 import { GameActionsProvider, useGameActions } from "../game-actions-context";
 
-/** An action result that was not rate limited. */
-const allowed = <T,>(value: T) => ({ ok: true as const, value });
 const RATE_LIMITED = { error: "rate_limited" as const, ok: false as const };
 
 // ---------------------------------------------------------------------------
@@ -597,19 +596,32 @@ describe("skipAttempt – successful paths", () => {
     expect(probe.dispatch).not.toHaveBeenCalled();
   });
 
-  it("shows rate limit toast on rate limit error during skip", async () => {
-    mockSkipAttempt.mockResolvedValueOnce(RATE_LIMITED);
+  it.each([
+    ["the skip", mockSkipAttempt, {}],
+    [
+      "the first skip",
+      mockInitializeAndSkip,
+      {
+        challengeId: "550e8400-e29b-41d4-a716-446655440000",
+        state: { nonce: "", sessionId: null, sessionReady: false },
+      },
+    ],
+  ])(
+    "warns and plays nothing when %s is rate limited",
+    async (_, action, options) => {
+      action.mockResolvedValueOnce(RATE_LIMITED);
+      const { probe, wrapper } = createAuthWrapper(options);
 
-    const { result } = renderHook(() => useGameActions(), {
-      wrapper: createAuthWrapper().wrapper,
-    });
+      const { result } = renderHook(() => useGameActions(), { wrapper });
 
-    await act(async () => {
-      await result.current.skipAttempt();
-    });
+      await act(async () => {
+        await result.current.skipAttempt();
+      });
 
-    expect(mockToastWarning).toHaveBeenCalled();
-  });
+      expect(mockToastWarning).toHaveBeenCalledWith("rateLimitError");
+      expect(probe.dispatch).not.toHaveBeenCalled();
+    },
+  );
 
   it("uses lazy init path (initializeAndSkip) when sessionId is null", async () => {
     mockInitializeAndSkip.mockResolvedValueOnce(
@@ -688,6 +700,25 @@ describe("resetGame – successful paths", () => {
       nonce: "fresh-nonce",
       sessionId: "fresh-session",
     });
+    expect(probe.setLoading).toHaveBeenCalledWith(false);
+  });
+
+  it("warns and keeps the cleared board when the new game is rate limited", async () => {
+    mockResetGame.mockResolvedValueOnce({ success: true });
+    mockInitializeGame.mockResolvedValueOnce(RATE_LIMITED);
+    const { probe, wrapper } = createWrapper({
+      state: { attempts: [SKIPPED_ATTEMPT], gameState: "lost" },
+    });
+
+    const { result } = renderHook(() => useGameActions(), { wrapper });
+
+    await act(async () => {
+      await result.current.resetGame();
+    });
+
+    expect(mockToastWarning).toHaveBeenCalledWith("rateLimitError");
+    expect(probe.dispatch).toHaveBeenCalledTimes(1);
+    expect(probe.dispatch).toHaveBeenCalledWith({ type: "resetCleared" });
     expect(probe.setLoading).toHaveBeenCalledWith(false);
   });
 

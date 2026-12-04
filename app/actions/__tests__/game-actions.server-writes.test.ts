@@ -10,6 +10,8 @@ import { checkRateLimit } from "@/lib/redis";
 
 import {
   initializeAndGuess,
+  initializeAndSkip,
+  initializeGame,
   skipAttempt,
   startGame,
   submitGuess,
@@ -352,6 +354,28 @@ describe("game state writes go through the service role", () => {
       player_id: USER_ID,
     });
   });
+
+  it.each([
+    ["the daily game", async () => initializeGame(), 1],
+    ["the first skip", async () => initializeAndSkip(CHALLENGE_ID), 0],
+  ])(
+    "returns an exceeded start limit of %s as a value, not an empty board",
+    async (_kind, start, readsBeforeStart) => {
+      const writes = useClients({ session: makeSession(0) });
+      for (let read = 0; read < readsBeforeStart; read++) {
+        vi.mocked(checkRateLimit).mockResolvedValueOnce(undefined);
+      }
+      vi.mocked(checkRateLimit).mockRejectedValueOnce(
+        new Error("Rate limit exceeded for startGame. Please try again later."),
+      );
+
+      await expect(start()).resolves.toEqual({
+        error: "rate_limited",
+        ok: false,
+      });
+      expect(writes).toEqual([]);
+    },
+  );
 
   it("refuses to start tomorrow's challenge and writes nothing", async () => {
     const writes = useClients({

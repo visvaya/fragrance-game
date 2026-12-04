@@ -643,6 +643,7 @@ async function startDailyGame(): Promise<InitializeGameResponse> {
     const session = await startGame(challenge.id);
     return { challenge, session };
   } catch (error) {
+    if (isRateLimitError(error)) throw error;
     if (error instanceof Error && error.message === "Unauthorized") {
       console.warn("initializeGame: Unauthorized, returning challenge only.");
       return { challenge, session: null };
