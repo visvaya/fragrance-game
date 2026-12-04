@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { reportProblems } from "./report-problems";
+import { reportProblems } from "./check-runner";
 
 describe("reportProblems", () => {
   it("passes when there are no problems", () => {

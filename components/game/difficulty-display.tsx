@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 import type { DifficultyLevel } from "@/lib/game/scoring";
 
 /**
- * Star rating and label of the answer's difficulty.
+ * Star rating (1 beginner to 5 expert) and label of the answer's difficulty.
  */
 export function DifficultyDisplay({
   level,

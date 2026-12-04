@@ -4,47 +4,35 @@
 // Usage: tsx scripts/check-comment-language.ts
 import { readFileSync } from "node:fs";
 
+import { parseSync } from "oxc-parser";
 import { z } from "zod";
 
 import { isMainModule } from "./is-main";
-import { reportProblems, trackedFiles } from "./report-problems";
+import { reportProblems, trackedFiles } from "./check-runner";
 
 const CONFIG_PATH = "scripts/comment-language.json";
 const CODE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 
 const configSchema = z.object({
-  excludedPaths: z.array(z.string()),
   minWords: z.number().int().positive(),
   words: z.array(z.string().regex(/^[a-z]+$/)),
 });
 
 /** The word list and threshold, kept as data so other repositories and audits can reuse them. */
-export type LanguageConfig = Pick<z.infer<typeof configSchema>, "minWords" | "words">;
+export type LanguageConfig = z.infer<typeof configSchema>;
 
 /** A comment of a source file: its text without the markers, and the line it starts on. */
 export type SourceComment = { line: number; text: string };
 
-/** Strings, template literals and comments; only the comments are kept, the rest is skipped over. */
-const TOKEN = new RegExp(
-  String.raw`"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|${"`"}(?:\\.|[^${"`"}\\])*${"`"}|//[^\n]*|/\*[\s\S]*?\*/`,
-  "g",
-);
-
 /**
- * Line and block comments of JavaScript or TypeScript source. Strings and template literals are
- * skipped, so markers inside them do not count. A heuristic, not a parser: regular expression
- * literals are not recognised, so a quote inside one can hide a comment on the same line.
+ * Line and block comments of JavaScript or TypeScript source, as the parser reports them.
+ * @param file - Path; its extension tells the parser the language.
  * @param source - File content.
  */
-export function commentsOf(source: string): SourceComment[] {
+export function commentsOf(file: string, source: string): SourceComment[] {
   const lineStarts = [0, ...Array.from(source.matchAll(/\n/g), (match) => match.index + 1)];
   const lineOf = (index: number) => lineStarts.findLastIndex((start) => start <= index) + 1;
-  return [...source.matchAll(TOKEN)]
-    .filter(([token]) => token.startsWith("/"))
-    .map(({ 0: token, index }) => ({
-      line: lineOf(index),
-      text: token.startsWith("//") ? token.slice(2) : token.slice(2, -2),
-    }));
+  return parseSync(file, source).comments.map(({ start, value }) => ({ line: lineOf(start), text: value }));
 }
 
 /** Lower-case text with Polish letters folded to ASCII (the stroked l does not decompose). */
@@ -76,7 +64,7 @@ export function polishWordsIn(text: string, words: readonly string[]): string[] 
  * @param config - Word list and threshold.
  */
 export function languageProblems(file: string, source: string, config: LanguageConfig): string[] {
-  return commentsOf(source).flatMap(({ line, text }) => {
+  return commentsOf(file, source).flatMap(({ line, text }) => {
     const found = [...new Set(polishWordsIn(text, config.words))];
     return found.length >= config.minWords
       ? [`${file}:${line}: the comment looks Polish (${found.join(", ")}). Comments in English; translate it.`]
@@ -85,8 +73,8 @@ export function languageProblems(file: string, source: string, config: LanguageC
 }
 
 function main(): number {
-  const { excludedPaths, ...config } = configSchema.parse(JSON.parse(readFileSync(CONFIG_PATH, "utf8")));
-  const files = trackedFiles().filter((file) => CODE_FILE.test(file) && !excludedPaths.some((path) => file.startsWith(path)));
+  const config = configSchema.parse(JSON.parse(readFileSync(CONFIG_PATH, "utf8")));
+  const files = trackedFiles().filter((file) => CODE_FILE.test(file) && !file.startsWith("public/"));
   const problems = files.flatMap((file) => languageProblems(file, readFileSync(file, "utf8"), config));
   return reportProblems(problems);
 }

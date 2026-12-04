@@ -25,7 +25,7 @@ const timedFetch = fetchWithTimeout(
  *
  * In Server Components the cookies are read-only, so a refreshed session cannot be stored there.
  * @returns Supabase client bound to the request's cookies
- * @throws {Error} gdy brakuje zmiennych środowiskowych
+ * @throws {Error} when the environment variables are missing
  * @example
  * ```tsx
  * // W Server Component

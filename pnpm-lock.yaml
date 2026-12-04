@@ -225,6 +225,9 @@ importers:
       markdownlint-cli2:
         specifier: 0.24.2
         version: 0.24.2(supports-color@7.2.0)
+      oxc-parser:
+        specifier: 0.156.0
+        version: 0.156.0
       oxfmt:
         specifier: 0.80.0
         version: 0.80.0

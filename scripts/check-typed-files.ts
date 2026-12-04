@@ -1,7 +1,7 @@
 // Keeps every code file under the type check: a tracked JavaScript file must be listed in ALLOWED_JS.
 // Usage: tsx scripts/check-typed-files.ts
 import { isMainModule } from "./is-main";
-import { reportProblems, trackedFiles } from "./report-problems";
+import { reportProblems, trackedFiles } from "./check-runner";
 
 /** Tracked JavaScript files that stay JavaScript, each with the reason. They are checked by tsc (checkJs). */
 const ALLOWED_JS: Readonly<Record<string, string>> = {

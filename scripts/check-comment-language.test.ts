@@ -6,7 +6,7 @@ const words = ["jest", "dla", "pobiera", "gracza", "zwraca"];
 describe("commentsOf", () => {
   it("finds line and block comments with their line numbers", () => {
     const source = ["const a = 1; // first", "/**", " * second", " */", "const b = 2;"].join("\n");
-    expect(commentsOf(source)).toEqual([
+    expect(commentsOf("a.ts", source)).toEqual([
       { line: 1, text: " first" },
       { line: 2, text: "*\n * second\n " },
     ]);
@@ -18,7 +18,17 @@ describe("commentsOf", () => {
       "const t = `/* not a comment ${'//'} */`;",
       "const s = '// not either';",
     ].join("\n");
-    expect(commentsOf(source)).toEqual([{ line: 1, text: " real" }]);
+    expect(commentsOf("a.ts", source)).toEqual([{ line: 1, text: " real" }]);
+  });
+
+  it("keeps finding comments after a regular expression with a backtick and quotes", () => {
+    const source = ["const CHARS = /[`'<>]/g;", "const a = `x`; // after"].join("\n");
+    expect(commentsOf("a.ts", source)).toEqual([{ line: 2, text: " after" }]);
+  });
+
+  it("counts lines after non-ASCII text", () => {
+    const source = `const t = "${String.fromCodePoint(0x1_42)}${String.fromCodePoint(0x1_05)}";\n// next`;
+    expect(commentsOf("a.ts", source)).toEqual([{ line: 2, text: " next" }]);
   });
 });
 
@@ -34,6 +44,11 @@ describe("polishWordsIn", () => {
       "zwraca",
       "zetony",
     ]);
+  });
+
+  it("folds the stroked l, which NFD leaves intact", () => {
+    const text = `G${String.fromCodePoint(0x1_42)}${String.fromCodePoint(0xf3)}wny uk${String.fromCodePoint(0x1_42)}ad`;
+    expect(polishWordsIn(text, ["glowny", "uklad"])).toEqual(["glowny", "uklad"]);
   });
 
   it("does not match a word inside a longer English word", () => {
