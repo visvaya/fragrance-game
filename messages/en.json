@@ -84,7 +84,7 @@
   "GameActions": {
     "rateLimitError": "Too many requests – please wait 1 minute before trying again",
     "networkError": "Something went wrong – please try again",
-    "moveConflict": "Your game changed since your last move. The board is up to date now."
+    "moveConflict": "Your game has changed since your last move. The board is up to date now."
   },
   "GameBoard": {
     "magnifique": "Magnifique!",
