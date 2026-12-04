@@ -70,6 +70,15 @@ describe("GET /api/auth/callback", () => {
     );
   });
 
+  it("falls back to x-real-ip, as the rate limits do, when there is no forwarded address", async () => {
+    await callback("?code=abc", { "x-real-ip": "203.0.113.8" });
+
+    expect(query.update).toHaveBeenCalledWith({
+      device_info: { user_agent: "unknown" },
+      ip_address: "203.0.113.8",
+    });
+  });
+
   it.each([
     ["the provider sent no code", "?error=access_denied"],
     ["the code is refused", "?code=expired"],

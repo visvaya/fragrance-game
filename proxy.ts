@@ -96,7 +96,7 @@ export async function proxy(request: NextRequest) {
       result === null ? allowedWhileDown("api", ip, API_LIMIT) : result.success;
 
     if (!isAllowed) {
-      // Without Redis the memory limiter does not know its window's end: wait a whole window.
+      // Without Redis the memory limiter does not report its window's end: wait a whole window.
       const retryAfterSeconds =
         result === null
           ? API_LIMIT.windowMs / 1000
