@@ -11,6 +11,14 @@ export type SearchResult = {
   suggestions: PerfumeSuggestion[];
 };
 
+/**
+ * What the search action returns. A refusal is a value, not a throw: production builds replace
+ * the message of an error thrown by a server action, so the client could not tell it apart.
+ */
+export type SearchResponse =
+  | { ok: true; value: SearchResult }
+  | { error: "rate_limited"; ok: false };
+
 export type PerfumeSuggestion = {
   brand_masked: string;
   brand_norm: string;

@@ -67,9 +67,11 @@ import { maskYear } from "@/lib/utils/brand-masking";
 
 import { searchPerfumes } from "../autocomplete";
 
+/** The suggestions of a search that was not refused. */
 const suggestionsFor = async (...search: Parameters<typeof searchPerfumes>) => {
-  const { suggestions } = await searchPerfumes(...search);
-  return suggestions;
+  const response = await searchPerfumes(...search);
+  if (!response.ok) throw new Error(`Search refused: ${response.error}`);
+  return response.value.suggestions;
 };
 
 /** One mock as both the user client (auth) and the service role client (search RPC). */
@@ -207,7 +209,7 @@ describe("autocomplete", () => {
         );
       });
 
-      it("throws error when rate limit exceeded", async () => {
+      it("tells the caller when the rate limit is exceeded", async () => {
         const mockSupabaseClient = {
           auth: {
             getUser: vi.fn().mockResolvedValue({
@@ -223,9 +225,10 @@ describe("autocomplete", () => {
           new Error("Rate limit exceeded for autocomplete"),
         );
 
-        await expect(searchPerfumes("Dior")).rejects.toThrow(
-          "Rate limit exceeded for autocomplete",
-        );
+        await expect(searchPerfumes("Dior")).resolves.toEqual({
+          error: "rate_limited",
+          ok: false,
+        });
 
         expect(mockSupabaseClient.rpc).not.toHaveBeenCalled();
       });

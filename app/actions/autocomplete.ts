@@ -8,7 +8,7 @@ import {
 import { getClientIp } from "@/lib/client-ip";
 import { MAX_GUESSES } from "@/lib/constants";
 import { createMemoryLimiter } from "@/lib/memory-rate-limit";
-import { RATE_LIMIT_MESSAGE_PREFIX } from "@/lib/rate-limit-error";
+import { isRateLimitError } from "@/lib/rate-limit-error";
 import { checkRateLimit } from "@/lib/redis";
 import {
   type FragranceRow,
@@ -22,7 +22,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { getRequestUser } from "@/lib/supabase/request-user";
 import { autocompleteSchema } from "@/lib/validations/game.schema";
 
-import type { SearchResult } from "@/lib/types/game";
+import type { SearchResponse } from "@/lib/types/game";
 
 /**
  * Searches per address and minute that this server instance answers at all, cached or not. A
@@ -33,22 +33,30 @@ const SEARCHES_PER_ADDRESS = { requests: 120, windowMs: 60_000 };
 
 const isSearchAllowed = createMemoryLimiter(() => Date.now());
 
-const NOTHING_FOUND: SearchResult = {
-  hiddenCount: 0,
-  mayHaveMore: false,
-  suggestions: [],
+const NOTHING_FOUND: SearchResponse = {
+  ok: true,
+  value: { hiddenCount: 0, mayHaveMore: false, suggestions: [] },
 };
+
+const RATE_LIMITED: SearchResponse = { error: "rate_limited", ok: false };
 
 /**
  * Applies per-user (authenticated) or per-IP (anonymous) rate limiting for autocomplete.
  * Anonymous requests are limited more strictly to deter scraping.
+ * @returns False when the caller has exceeded its limit.
  */
-async function applyRateLimit(user: { id: string } | null): Promise<void> {
-  if (user) {
-    await checkRateLimit("autocomplete", user.id);
-    return;
+async function isWithinRateLimit(
+  user: { id: string } | null,
+): Promise<boolean> {
+  try {
+    await (user
+      ? checkRateLimit("autocomplete", user.id)
+      : checkRateLimit("autocomplete_anon", await getClientIp()));
+    return true;
+  } catch (error) {
+    if (isRateLimitError(error)) return false;
+    throw error;
   }
-  await checkRateLimit("autocomplete_anon", await getClientIp());
 }
 
 /**
@@ -56,13 +64,14 @@ async function applyRateLimit(user: { id: string } | null): Promise<void> {
  * @param query - The string query to search for.
  * @param sessionId - Optional session string for tracking anonymous queries.
  * @param currentAttempt - The player's current attempt number (used for brand masking logic).
- * @returns The suggestions to show and how many matches stay hidden.
+ * @returns The suggestions to show and how many matches stay hidden, or a refusal when the
+ *   caller searches too often.
  */
 export async function searchPerfumes(
   query: string,
   sessionId?: string,
   currentAttempt?: number,
-): Promise<SearchResult> {
+): Promise<SearchResponse> {
   // 1. Input Validation
   const result = autocompleteSchema.safeParse({ query, sessionId });
 
@@ -79,9 +88,7 @@ export async function searchPerfumes(
 
   // 3. Per-address limit in memory, before the cache read spends a Redis command.
   if (!isSearchAllowed("search", await getClientIp(), SEARCHES_PER_ADDRESS)) {
-    throw new Error(
-      `${RATE_LIMIT_MESSAGE_PREFIX} for search. Please try again later.`,
-    );
+    return RATE_LIMITED;
   }
 
   // 4. Redis Cache – checked BEFORE auth (saves ~50-100ms on cache hit)
@@ -112,13 +119,13 @@ export async function searchPerfumes(
       sessionId ?? "anonymous",
     );
 
-    return found;
+    return { ok: true, value: found };
   }
 
   // 5. Cache miss – auth + rate limit
   const { user } = await getRequestUser();
 
-  await applyRateLimit(user);
+  if (!(await isWithinRateLimit(user))) return RATE_LIMITED;
 
   // 6. Database Query
   const startTime = performance.now();
@@ -175,7 +182,7 @@ export async function searchPerfumes(
     user?.id ?? validatedSessionId ?? "anonymous",
   );
 
-  return found;
+  return { ok: true, value: found };
 }
 
 export { type PerfumeSuggestion } from "@/lib/types/game";

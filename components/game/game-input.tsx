@@ -38,11 +38,14 @@ type PendingAction =
   | { kind: "skip" }
   | null;
 
+type SearchFailure = "failed" | "rate_limited";
+
 type GameInputState = {
+  /** Why the last search showed nothing; null when it did not fail. */
+  failure: SearchFailure | null;
   hasSearched: boolean;
   /** Matches the search left out; a locally filtered list knows of none. */
   hidden: Pick<SearchResult, "hiddenCount" | "mayHaveMore">;
-  isError: boolean;
   isLoading: boolean;
   query: string;
   selectedIndex: number;
@@ -54,7 +57,7 @@ type GameInputAction =
   | { payload: string; type: "SET_QUERY" }
   | { type: "SEARCH_START" }
   | { payload: SearchResult; type: "SEARCH_SUCCESS" }
-  | { type: "SEARCH_ERROR" }
+  | { payload: SearchFailure; type: "SEARCH_ERROR" }
   | { type: "CLEAR_SUGGESTIONS" }
   | { payload: boolean; type: "SET_SHOW_SUGGESTIONS" }
   | {
@@ -66,9 +69,9 @@ type GameInputAction =
 const NONE_HIDDEN = { hiddenCount: 0, mayHaveMore: false };
 
 const initialState: GameInputState = {
+  failure: null,
   hasSearched: false,
   hidden: NONE_HIDDEN,
-  isError: false,
   isLoading: false,
   query: "",
   selectedIndex: -1,
@@ -90,7 +93,7 @@ function gameInputReducer(
       };
     }
     case "SEARCH_START": {
-      return { ...state, hasSearched: false, isError: false, isLoading: true };
+      return { ...state, failure: null, hasSearched: false, isLoading: true };
     }
     case "SEARCH_SUCCESS": {
       return {
@@ -104,15 +107,15 @@ function gameInputReducer(
     case "SEARCH_ERROR": {
       return {
         ...state,
+        failure: action.payload,
         hasSearched: true,
-        isError: true,
         isLoading: false,
         suggestions: [],
       };
     }
     case "CLEAR_SUGGESTIONS": {
       // Used when the player is rate-limited: stops the spinner even if the request never resolves.
-      return { ...state, isError: false, isLoading: false, suggestions: [] };
+      return { ...state, failure: null, isLoading: false, suggestions: [] };
     }
     case "SET_SHOW_SUGGESTIONS": {
       return { ...state, showSuggestions: action.payload };
@@ -148,9 +151,10 @@ function hiddenResultsText(
 /** Why the list is empty; a short query is told that it matches whole names only. */
 function emptyListText(
   t: ReturnType<typeof useTranslations<"Game.input">>,
-  { isError, query }: GameInputState,
+  { failure, query }: GameInputState,
 ): string {
-  if (isError) return t("searchFailed");
+  if (failure === "rate_limited") return t("searchRateLimited");
+  if (failure) return t("searchFailed");
   const isShort = searchKey(query).length < WHOLE_NAME_ONLY_BELOW;
   return t(isShort ? "queryTooShort" : "noResults");
 }
@@ -217,8 +221,8 @@ export function GameInput() {
   const previousAttemptCount = useRef(attempts.length);
   const [state, dispatch] = useReducer(gameInputReducer, initialState);
   const {
+    failure,
     hasSearched,
-    isError,
     isLoading,
     query,
     selectedIndex,
@@ -321,17 +325,21 @@ export function GameInput() {
         dispatch({ type: "SEARCH_START" });
         try {
           // Ranked by the server; a short query returns only whole-name matches.
-          const result = await searchPerfumes(tq, sid, currentAttempt);
+          const response = await searchPerfumes(tq, sid, currentAttempt);
           if (ignore) return;
-          dispatch({ payload: result, type: "SEARCH_SUCCESS" });
+          if (!response.ok) {
+            dispatch({ payload: response.error, type: "SEARCH_ERROR" });
+            return;
+          }
+          dispatch({ payload: response.value, type: "SEARCH_SUCCESS" });
           previousResultsReference.current = {
             query: tq,
-            results: result.suggestions,
+            results: response.value.suggestions,
           };
         } catch (error) {
           if (ignore) return;
           console.error("Autocomplete failed:", error);
-          dispatch({ type: "SEARCH_ERROR" });
+          dispatch({ payload: "failed", type: "SEARCH_ERROR" });
         }
       })();
     }, 300);
@@ -545,7 +553,7 @@ export function GameInput() {
   const activeIcon: InputIcon = (() => {
     if (showWrongFeedback) return "wrong";
     if (isCurrentlyLoading || isConnecting || isSigningIn) return "loading";
-    if (isError) return "error";
+    if (failure) return "error";
     return "search";
   })();
 
