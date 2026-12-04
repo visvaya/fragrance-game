@@ -25,14 +25,18 @@ export type LanguageConfig = z.infer<typeof configSchema>;
 export type SourceComment = { line: number; text: string };
 
 /**
- * Line and block comments of JavaScript or TypeScript source, as the parser reports them.
+ * Line and block comments of JavaScript or TypeScript source, as the parser reports them, and the
+ * parser's first error: after a syntax error the comments that follow it may be missing.
  * @param file - Path; its extension tells the parser the language.
  * @param source - File content.
  */
-export function commentsOf(file: string, source: string): SourceComment[] {
+export function commentsOf(file: string, source: string): { comments: SourceComment[]; error?: string } {
   const lineStarts = [0, ...Array.from(source.matchAll(/\n/g), (match) => match.index + 1)];
   const lineOf = (index: number) => lineStarts.findLastIndex((start) => start <= index) + 1;
-  return parseSync(file, source).comments.map(({ start, value }) => ({ line: lineOf(start), text: value }));
+  const { comments, errors } = parseSync(file, source);
+  const found = comments.map(({ start, value }) => ({ line: lineOf(start), text: value }));
+  const [firstError] = errors;
+  return firstError ? { comments: found, error: firstError.message } : { comments: found };
 }
 
 /** Lower-case text with Polish letters folded to ASCII (the stroked l does not decompose). */
@@ -64,12 +68,18 @@ export function polishWordsIn(text: string, words: readonly string[]): string[] 
  * @param config - Word list and threshold.
  */
 export function languageProblems(file: string, source: string, config: LanguageConfig): string[] {
-  return commentsOf(file, source).flatMap(({ line, text }) => {
-    const found = [...new Set(polishWordsIn(text, config.words))];
-    return found.length >= config.minWords
-      ? [`${file}:${line}: the comment looks Polish (${found.join(", ")}). Comments in English; translate it.`]
-      : [];
-  });
+  const { comments, error } = commentsOf(file, source);
+  const unread =
+    error === undefined ? [] : [`${file}: the parser stopped at "${error}", so later comments are unchecked; fix the syntax.`];
+  return [
+    ...unread,
+    ...comments.flatMap(({ line, text }) => {
+      const found = [...new Set(polishWordsIn(text, config.words))];
+      return found.length >= config.minWords
+        ? [`${file}:${line}: the comment looks Polish (${found.join(", ")}). Comments in English; translate it.`]
+        : [];
+    }),
+  ];
 }
 
 function main(): number {

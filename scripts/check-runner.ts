@@ -1,8 +1,14 @@
 import { execFileSync } from "node:child_process";
 
-/** Paths of the files git tracks, relative to the repository root. */
-export function trackedFiles(): string[] {
-  return execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n");
+/**
+ * Paths of the files git tracks, relative to the repository root. NUL-separated output keeps paths
+ * with non-ASCII letters unquoted, so they can be opened as listed.
+ * @param cwd - Directory inside the repository; the current one by default.
+ */
+export function trackedFiles(cwd = "."): string[] {
+  return execFileSync("git", ["ls-files", "-z"], { cwd, encoding: "utf8" })
+    .split(String.fromCodePoint(0))
+    .filter((file) => file !== "");
 }
 
 /**
