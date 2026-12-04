@@ -138,6 +138,7 @@ describe("proxy middleware", () => {
       ["/api/monitoring", false],
       ["/api/monitoring/", false],
       ["/sentry-tunnel", false],
+      ["/.well-known/security.txt", false],
       ["/api/game", true],
       ["/en", true],
     ])("matcher runs the proxy for %s: %s", (path, matched) => {

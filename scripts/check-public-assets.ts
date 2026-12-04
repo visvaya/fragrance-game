@@ -12,6 +12,9 @@ const REFERRER_DIRS = ["app", "components", "hooks", "i18n", "lib", "messages", 
 const REFERRER_FILE = /\.(?:css|html|json|mjs|ts|tsx|webmanifest)$/;
 const TEST_FILE = /\.test\.tsx?|\/__tests__\//;
 
+/** Files fetched by outside clients at a fixed path (RFC 8615), which no code references. */
+const WELL_KNOWN_DIR = ".well-known/";
+
 /** Characters that may precede a file name in a URL, an import, a CSS url() or a string. */
 const NAME_BOUNDARY = new Set(["/", '"', "'", "`", "(", " ", "\t", "\n", "\r", "="]);
 
@@ -28,6 +31,7 @@ function mentionsName(text: string, name: string): boolean {
 
 /**
  * Public files referenced by neither their path nor their file name; a file's own content does not count.
+ * Files under `.well-known/` are exempt: outside clients fetch them by their fixed path.
  * @param publicFiles - Paths relative to public/, with forward slashes.
  * @param referrers - Files that may reference them, with paths relative to the app (public/ files start with "public/").
  */
@@ -36,6 +40,7 @@ export function unreferencedPublicFiles(
   referrers: readonly { file: string; text: string }[],
 ): string[] {
   return publicFiles.filter((file) => {
+    if (file.startsWith(WELL_KNOWN_DIR)) return false;
     const name = file.slice(file.lastIndexOf("/") + 1);
     return !referrers.some(
       (referrer) =>
