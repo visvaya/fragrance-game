@@ -24,12 +24,14 @@ import {
   initializeGame,
   resetGame,
   skipAttempt,
+  startGame,
   submitGuess,
 } from "@/app/actions/game-actions";
 import type {
   Attempt,
   GameSessionAction,
   GameState,
+  PuzzleOnScreen,
 } from "@/lib/game/game-session-state";
 import type {
   SkipAttemptResult,
@@ -67,6 +69,8 @@ type GameActionsProviderProperties = {
   gameState: GameState;
   maxAttempts: number;
   nonce: string;
+  /** The puzzle on screen; a move conflict reloads its session, not today's. */
+  puzzle: PuzzleOnScreen | null;
   /** Fetches the daily challenge again after the start-up could not load it. */
   retryStart: () => Promise<void>;
   sessionId: string | null;
@@ -163,6 +167,7 @@ export function GameActionsProvider({
   gameState,
   maxAttempts,
   nonce,
+  puzzle,
   retryStart,
   sessionId,
   setLoading,
@@ -196,29 +201,23 @@ export function GameActionsProvider({
   }, [t]);
 
   /**
-   * A move another window or device beat to the session: the board here is stale, so it is
-   * reloaded from the server, whose nonce the next move needs.
+   * A move the session had moved past (another window or device, or a lost response): the
+   * board here is stale, so the session of the puzzle on screen is reloaded from the server,
+   * whose nonce the next move needs. Resuming a session neither creates one nor is rate limited.
    */
   const handleMoveConflict = useCallback(async () => {
-    toast.info(t("moveConflict"));
-    const started = await initializeGame();
-    if (!started.ok) {
-      handleRateLimit();
+    if (!puzzle) {
+      toast.error(t("networkError"));
       return;
     }
-    const { challenge, session } = started.value;
-    if (challenge && session)
-      dispatch({ challenge, session, type: "sessionHydrated" });
-  }, [dispatch, handleRateLimit, t]);
-
-  /** A refused move: a conflict reloads the session, an exceeded limit locks the input. */
-  const handleRefusal = useCallback(
-    async (refusal: "conflict" | "rate_limited") => {
-      if (refusal === "conflict") await handleMoveConflict();
-      else handleRateLimit();
-    },
-    [handleMoveConflict, handleRateLimit],
-  );
+    const session = await startGame(puzzle.id);
+    dispatch({
+      challenge: { challenge_date: puzzle.date, id: puzzle.id },
+      session,
+      type: "sessionHydrated",
+    });
+    toast.info(t("moveConflict"));
+  }, [dispatch, puzzle, t]);
 
   /**
    * The value of a move the server played, with its lazily started session stored;
@@ -229,7 +228,8 @@ export function GameActionsProvider({
       resolved: MoveOutcome<T>,
     ): Promise<T | undefined> => {
       if (!resolved.ok) {
-        await handleRefusal(resolved.error);
+        if (resolved.error === "conflict") await handleMoveConflict();
+        else handleRateLimit();
         return undefined;
       }
       const { startedSession } = resolved.value;
@@ -237,7 +237,7 @@ export function GameActionsProvider({
         dispatch({ session: startedSession, type: "lazySessionStarted" });
       return resolved.value;
     },
-    [dispatch, handleRefusal],
+    [dispatch, handleMoveConflict, handleRateLimit],
   );
 
   /** A failed move is logged and shown as a network error. */

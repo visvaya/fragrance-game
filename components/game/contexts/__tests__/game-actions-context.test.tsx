@@ -26,6 +26,7 @@ const {
   mockInitializeGame,
   mockResetGame,
   mockSkipAttempt,
+  mockStartGame,
   mockSubmitGuess,
 } = vi.hoisted(() => ({
   mockInitializeAndGuess: vi.fn(),
@@ -33,6 +34,7 @@ const {
   mockInitializeGame: vi.fn(),
   mockResetGame: vi.fn(),
   mockSkipAttempt: vi.fn(),
+  mockStartGame: vi.fn(),
   mockSubmitGuess: vi.fn(),
 }));
 
@@ -75,6 +77,7 @@ vi.mock("@/app/actions/game-actions", () => ({
   initializeGame: mockInitializeGame,
   resetGame: mockResetGame,
   skipAttempt: mockSkipAttempt,
+  startGame: mockStartGame,
   submitGuess: mockSubmitGuess,
 }));
 
@@ -136,6 +139,7 @@ const createWrapper = ({
         gameState={current.gameState}
         maxAttempts={6}
         nonce={current.nonce}
+        puzzle={current.puzzle}
         retryStart={vi.fn()}
         sessionId={current.sessionId}
         setLoading={probe.setLoading}
@@ -549,18 +553,17 @@ describe("a move that lost a race with another window", () => {
   });
 
   const CONFLICT = { error: "conflict" as const, ok: false as const };
+  /** A puzzle of an earlier day, still on screen: the reload must not switch to today's. */
+  const PUZZLE = {
+    date: "2026-12-03",
+    id: "550e8400-e29b-41d4-a716-446655440003",
+  };
   const SESSION_ON_SERVER = {
-    challenge: {
-      challenge_date: "2026-12-04",
-      id: "550e8400-e29b-41d4-a716-446655440000",
-    },
-    session: {
-      guesses: [{ feedback: SKIPPED_ATTEMPT.feedback, isSkip: true }],
-      imageUrl: "/step-2.jpg",
-      nonce: "server-nonce",
-      revealed: LEVEL_2_CLUES,
-      sessionId: "test-session",
-    },
+    guesses: [{ feedback: SKIPPED_ATTEMPT.feedback, isSkip: true }],
+    imageUrl: "/step-2.jpg",
+    nonce: "server-nonce",
+    revealed: LEVEL_2_CLUES,
+    sessionId: "test-session",
   };
 
   it.each([
@@ -577,17 +580,21 @@ describe("a move that lost a race with another window", () => {
         actions.skipAttempt(),
     ],
   ])(
-    "reloads the session from the server after %s",
+    "reloads the session of the puzzle on screen after %s",
     async (_, action, play) => {
       action.mockResolvedValueOnce(CONFLICT);
-      mockInitializeGame.mockResolvedValueOnce(allowed(SESSION_ON_SERVER));
-      const { probe, wrapper } = createAuthWrapper();
+      mockStartGame.mockResolvedValueOnce(SESSION_ON_SERVER);
+      const { probe, wrapper } = createAuthWrapper({
+        state: { puzzle: PUZZLE },
+      });
 
       const { result } = renderHook(() => useGameActions(), { wrapper });
       await act(async () => {
         await play(result.current);
       });
 
+      expect(mockStartGame).toHaveBeenCalledWith(PUZZLE.id);
+      expect(mockInitializeGame).not.toHaveBeenCalled();
       expect(mockToastInfo).toHaveBeenCalledWith("moveConflict");
       expect(mockToastError).not.toHaveBeenCalled();
       expect(probe.state).toMatchObject({
@@ -595,22 +602,26 @@ describe("a move that lost a race with another window", () => {
         clues: LEVEL_2_CLUES,
         gameState: "playing",
         nonce: "server-nonce",
+        puzzle: PUZZLE,
       });
       expect(probe.setLoading).toHaveBeenLastCalledWith(false);
     },
   );
 
-  it("warns about the limit when reloading the session is rate limited", async () => {
+  it("shows a network error, not the update notice, when the reload fails", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
     mockSubmitGuess.mockResolvedValueOnce(CONFLICT);
-    mockInitializeGame.mockResolvedValueOnce(RATE_LIMITED);
-    const { probe, wrapper } = createAuthWrapper();
+    mockStartGame.mockRejectedValueOnce(new Error("Network error"));
+    const { probe, wrapper } = createAuthWrapper({ state: { puzzle: PUZZLE } });
 
     const { result } = renderHook(() => useGameActions(), { wrapper });
     await act(async () => {
       await result.current.makeGuess("X", "Dior", VALID_PERFUME_ID);
     });
 
-    expect(mockToastWarning).toHaveBeenCalledWith("rateLimitError");
+    expect(mockToastError).toHaveBeenCalledWith("networkError");
+    expect(mockToastInfo).not.toHaveBeenCalled();
+    expect(mockToastWarning).not.toHaveBeenCalled();
     expect(probe.state.nonce).toBe("test-nonce");
   });
 });
