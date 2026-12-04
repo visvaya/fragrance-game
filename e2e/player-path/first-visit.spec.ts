@@ -1,13 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { z } from "zod";
 
+import messages from "../../messages/en.json";
 import { loadSupabaseAdminConfig } from "../global-setup";
 import { createE2eAdminClient, deleteTestUser } from "../support/admin";
+import { blockTurnstile, stubTurnstile } from "../support/turnstile-stub";
 
 // The path of a real first visit: no session, so the game gets a Turnstile token and signs in
 // anonymously with it, as on production. The other specs start with a session from the Admin
 // API, which skips the captcha. Runs on a local stack that requires a captcha, with Cloudflare's
-// always-pass test keys (the local-supabase action with captcha: "true").
+// always-pass test keys (the local-supabase action with captcha: "true"). The failure tests
+// replace Cloudflare's script (see support/turnstile-stub.ts), so they need no failing site key.
 
 const signUpRequestSchema = z.looseObject({
   gotrue_meta_security: z.looseObject({ captcha_token: z.string().min(1) }),
@@ -88,6 +91,73 @@ test("A first-time player passes Turnstile, signs in and makes a guess", async (
   await expect(firstAttempt, "the guess was not recorded").toHaveCount(0, {
     timeout: 15_000,
   });
+});
+
+/** The dialog the game shows when the check fails. */
+const captchaDialog = (page: Page) => page.getByRole("alertdialog");
+
+test("A failed Turnstile check explains why and offers a reload", async ({
+  page,
+}) => {
+  // An uncaught exception or a logged captcha error would mean the failure was not handled.
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && /turnstile|sign-in/i.test(message.text()))
+      problems.push(message.text());
+  });
+  await stubTurnstile(page, ["fail"]);
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+
+  const dialog = captchaDialog(page);
+  await expect(dialog, "the failed check showed no dialog").toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(dialog).toContainText(messages.Auth.captchaErrors.challenge);
+  await expect(dialog).toBeFocused();
+  await expect(
+    dialog.getByRole("button", { name: messages.Auth.register.captchaReload }),
+  ).toBeVisible();
+  expect(problems, "the failed check was not handled cleanly").toEqual([]);
+});
+
+test("A blocked Turnstile script is reported as such", async ({ page }) => {
+  await blockTurnstile(page);
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+
+  await expect(captchaDialog(page)).toContainText(
+    messages.Auth.captchaErrors.blocked,
+    { timeout: 15_000 },
+  );
+});
+
+test("Reloading after a failed check runs it again and starts the game", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await stubTurnstile(page, ["fail", "pass"]);
+  const signUp = page.waitForResponse(
+    (response) =>
+      response.url().includes("/auth/v1/signup") &&
+      response.request().method() === "POST",
+    { timeout: 45_000 },
+  );
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await captchaDialog(page)
+    .getByRole("button", { name: messages.Auth.register.captchaReload })
+    .click({ timeout: 15_000 });
+
+  const response = await signUp;
+  expect(response.status(), "the auth server refused the sign-up").toBe(200);
+  const { user } = signUpResponseSchema.parse(await response.json());
+  createdUserIds.push(user.id);
+  await expect(page.getByTestId("game-input")).toBeEnabled({
+    timeout: 15_000,
+  });
+  await expect(captchaDialog(page)).toHaveCount(0);
 });
 
 test("The auth server refuses an anonymous sign-up without a Turnstile token", async () => {
