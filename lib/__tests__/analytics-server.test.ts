@@ -70,6 +70,19 @@ describe("analytics-server", () => {
     vi.restoreAllMocks();
   });
 
+  it("creates the client to fail fast, so a slow PostHog cannot hold the function open", async () => {
+    vi.resetModules();
+    const fresh = await import("../analytics-server");
+
+    fresh.trackEvent("game_started");
+    await runAfterCallbacks();
+
+    expect(MockPostHog).toHaveBeenCalledWith(
+      "phc_test_key",
+      expect.objectContaining({ fetchRetryCount: 0, requestTimeout: 2000 }),
+    );
+  });
+
   describe("trackEvent", () => {
     it("returns before the event is sent and sends it once the response is done", () => {
       mockCaptureImmediate.mockReturnValue(new Promise(vi.fn()));
