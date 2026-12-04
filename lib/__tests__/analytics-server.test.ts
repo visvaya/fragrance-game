@@ -70,7 +70,7 @@ describe("analytics-server", () => {
     vi.restoreAllMocks();
   });
 
-  it("creates the client to fail fast, so a slow PostHog cannot hold the function open", async () => {
+  it("creates the client to fail fast and retry an event once, so a slow PostHog cannot hold the function open", async () => {
     vi.resetModules();
     const fresh = await import("../analytics-server");
 
@@ -79,7 +79,11 @@ describe("analytics-server", () => {
 
     expect(MockPostHog).toHaveBeenCalledWith(
       "phc_test_key",
-      expect.objectContaining({ fetchRetryCount: 0, requestTimeout: 2000 }),
+      expect.objectContaining({
+        captureMaxRetries: 1,
+        fetchRetryCount: 0,
+        requestTimeout: 2000,
+      }),
     );
   });
 

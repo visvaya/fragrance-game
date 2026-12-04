@@ -17,7 +17,9 @@ function getPostHogClient(): PostHog | null {
   if (isPreviewDeployment()) return null;
   // eslint-disable-next-line fp/no-mutation -- necessary for singleton pattern
   posthogClient ??= new PostHog(env.NEXT_PUBLIC_POSTHOG_KEY, {
-    // Analytics must not hold a function open: fail fast and do not retry.
+    // Analytics must not hold a function open: fail fast. A lost event is retried once
+    // (the client waits about 100 ms first), other requests not at all.
+    captureMaxRetries: 1,
     fetchRetryCount: 0,
     requestTimeout: POSTHOG_REQUEST_TIMEOUT_MS,
     ...(env.NEXT_PUBLIC_POSTHOG_HOST
