@@ -13,7 +13,17 @@ if (!assetsHost && process.env.SKIP_ENV_VALIDATION !== "1") {
   );
 }
 
-const withNextIntl = createNextIntlPlugin();
+const withNextIntl = createNextIntlPlugin({
+  experimental: {
+    // Messages are compiled at build time, so the ICU parser stays out of the browser bundle.
+    messages: {
+      format: "json",
+      locales: "infer",
+      path: "./messages",
+      precompile: true,
+    },
+  },
+});
 const withBundleAnalyzer = createBundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
