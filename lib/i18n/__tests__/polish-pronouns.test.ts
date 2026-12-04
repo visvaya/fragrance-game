@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import changelog from "@/lib/changelog.json";
 import plMessages from "@/messages/pl.json";
 
+import { strings } from "./message-strings";
+
 /**
  * Second-person pronouns. UI text is not a letter, so inside a sentence they are written in
  * lower case ("twoja gra", "wyślemy ci link"); only the first word of a sentence is capitalised.
@@ -12,15 +14,6 @@ const CAPITALISED_PRONOUN =
 
 /** Text before a sentence: nothing, or a sentence end followed by spaces. */
 const SENTENCE_START = /(?:^|[.!?:…]\s+)$/u;
-
-/** Every string in a nested message object, with its key path. */
-function strings(value: unknown, path = ""): [string, string][] {
-  if (typeof value === "string") return [[path, value]];
-  if (typeof value !== "object" || value === null) return [];
-  return Object.entries(value).flatMap(([key, child]) =>
-    strings(child, path ? `${path}.${key}` : key),
-  );
-}
 
 /** Pronouns written in upper case inside a sentence. */
 function capitalisedInsideSentence(text: string): string[] {

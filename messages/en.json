@@ -82,8 +82,8 @@
     "selectHelper": "Select from list"
   },
   "GameActions": {
-    "rateLimitError": "Too many requests –please wait 1 minute before trying again.",
-    "networkError": "Something went wrong –please try again."
+    "rateLimitError": "Too many requests – please wait 1 minute before trying again",
+    "networkError": "Something went wrong – please try again"
   },
   "GameBoard": {
     "magnifique": "Magnifique!",
@@ -188,7 +188,7 @@
     "noteCount": "notes: {count}",
     "noteCountUnknown": "notes: <q>?</q>",
     "linearProfileTooltip": "In the 1st attempt, the total number of masked notes is hidden",
-    "linearMeaning": "Linear profile –there is no classic top, heart, and base division. Individual notes are gradually revealed with each attempt.",
+    "linearMeaning": "Linear profile – there is no classic top, heart, and base division. Individual notes are gradually revealed with each attempt.",
     "pyramid": "Pyramid",
     "top": "Top",
     "heart": "Heart",
@@ -242,10 +242,10 @@
       "perfumerPartial": "Perfumer: Partial match",
       "perfumerIncorrect": "Perfumer: Incorrect",
       "yearCorrect": "Year: Correct",
-      "yearCloseHigher": "Year: Close. Try a newer year (1-3 years)",
-      "yearCloseLower": "Year: Close. Try an older year (1-3 years)",
-      "yearWrongHigher": "Year: Incorrect. Try a newer year",
-      "yearWrongLower": "Year: Incorrect. Try an older year",
+      "yearCloseHigher": "Year: Close. Try a newer year (1-3 years).",
+      "yearCloseLower": "Year: Close. Try an older year (1-3 years).",
+      "yearWrongHigher": "Year: Incorrect. Try a newer year.",
+      "yearWrongLower": "Year: Incorrect. Try an older year.",
       "genderUnknown": "Gender: Unknown",
       "genderCorrect": "Gender: Correct",
       "genderHidden": "Gender: Revealed from the 4th attempt",
@@ -335,7 +335,7 @@
       "submit": "Send Reset Link",
       "backToLogin": "Back to Login",
       "success": "Check your email",
-      "successDescription": "If an account exists for that email, we have sent password reset instructions.",
+      "successDescription": "If an account exists for that email, we have sent password reset instructions",
       "error": "Failed to send reset email",
       "invalidEmail": "Invalid email address",
       "captchaError": "Please complete the captcha verification"
@@ -446,7 +446,7 @@
     "cancel": "Don't add",
     "cancelConfirm": "Games from earlier days played without an account will be lost and cannot be recovered. Continue?",
     "cancelConfirmToday": "Games from earlier days played without an account will be lost and cannot be recovered. Today's puzzle stays on your account with your attempts. Continue?",
-    "success": "Games added to your account.",
+    "success": "Games added to your account",
     "error": "Could not add the games. Please try again.",
     "declineError": "Could not save your choice. Please try again."
   },
