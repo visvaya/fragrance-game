@@ -84,11 +84,13 @@ globalThis.window.HTMLElement.prototype.scrollIntoView = vi.fn();
 // Fixtures
 // ---------------------------------------------------------------------------
 
+const NONE_HIDDEN = { hiddenCount: 0, mayHaveMore: false };
 /** A search result that shows `suggestions` and hides nothing unless told so. */
-const found = (
-  suggestions: unknown[],
-  hidden?: { hiddenCount: number; mayHaveMore: boolean },
-) => ({ hiddenCount: 0, mayHaveMore: false, ...hidden, suggestions });
+const found = (suggestions: unknown[], hidden = NONE_HIDDEN) => ({
+  ok: true,
+  value: { ...hidden, suggestions },
+});
+const RATE_LIMITED = { error: "rate_limited", ok: false };
 
 const DAILY_PERFUME: DailyPerfume = {
   concentration: "EDP",
@@ -537,11 +539,12 @@ describe("GameInput", () => {
 
     // The search ignores punctuation, so "x&q" has two characters.
     it.each([
-      ["xq", "queryTooShort", "noResults"],
-      ["x&q", "queryTooShort", "noResults"],
-      ["xqz", "noResults", "queryTooShort"],
-    ])("explains an empty list for %s with %s", async (query, shown, other) => {
-      mockSearchPerfumes.mockResolvedValue(found([]));
+      ["xq", "queryTooShort", "noResults", found([])],
+      ["x&q", "queryTooShort", "noResults", found([])],
+      ["xqz", "noResults", "queryTooShort", found([])],
+      ["xqz", "searchRateLimited", "searchFailed", RATE_LIMITED],
+    ])("empty list for %s says %s", async (query, shown, other, reply) => {
+      mockSearchPerfumes.mockResolvedValue(reply);
 
       expect(await searchUntil(shown, query)).toBeInTheDocument();
       expect(screen.queryByText(other)).not.toBeInTheDocument();
