@@ -50,13 +50,7 @@ import {
 } from "./use-auth-listener";
 import { whenIdle } from "./when-idle";
 
-import {
-  GameStateProvider,
-  useGameState,
-  GameActionsProvider,
-  useGameActions,
-  useUIPreferences,
-} from "./contexts";
+import { GameStateProvider, GameActionsProvider } from "./contexts";
 
 import type { User } from "@supabase/supabase-js";
 
@@ -82,29 +76,6 @@ const AUTH_IDLE_TIMEOUT_MS = 2000;
 const MAX_SIGN_IN_ATTEMPTS = 2;
 /** Longest the board stays in its loading state while start-up runs. */
 const INIT_SAFETY_TIMEOUT_MS = 15_000;
-
-/**
- * Backward-compatible unified hook
- * Combines all three contexts for components not yet migrated
- */
-export function useGame() {
-  const state = useGameState();
-  const actions = useGameActions();
-  const ui = useUIPreferences();
-
-  // Map new context values to old interface
-  return {
-    ...state,
-    ...actions,
-    ...ui,
-    // Provide getter functions for backward compatibility
-    getBlurLevel: () => state.blurLevel,
-    getPotentialScore: () => state.potentialScore,
-    getRevealedBrand: () => state.revealedBrand,
-    getRevealedPerfumer: () => state.revealedPerfumer,
-    getRevealedYear: () => state.revealedYear,
-  };
-}
 
 /**
  * Fetches the daily challenge and game session when the page came without an SSR challenge.

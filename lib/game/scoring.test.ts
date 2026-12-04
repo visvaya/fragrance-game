@@ -49,11 +49,15 @@ describe("Reveal Logic", () => {
     });
 
     it("should show all letters at 100%", () => {
-      expect(revealLetters("Dior", 100)).toBe("Dior");
+      expect(revealLetters("Dior", 1)).toBe("Dior");
+    });
+
+    it("treats the argument as a fraction, so anything above 1 reveals the whole word", () => {
+      expect(revealLetters("Chanel", 25)).toBe("Chanel");
     });
 
     it("should reveal center letter first (15-25%)", () => {
-      expect(revealLetters("Dior", 25)).toBe("⎵⎵o⎵");
+      expect(revealLetters("Dior", 0.25)).toBe("⎵⎵o⎵");
     });
 
     it("should reveal center outward correctly", () => {
@@ -61,30 +65,30 @@ describe("Reveal Logic", () => {
 
       // 17% (1 char) -> Center 'n'
       // 17% of 6 is 1.02. Math.ceil would be 2. Math.round is 1. Max(1, round) is 1.
-      const res1 = revealLetters("Chanel", 17);
+      const res1 = revealLetters("Chanel", 0.17);
       expect(res1).toBe("⎵⎵⎵n⎵⎵");
 
       // 34% (2.04 -> 2 chars with round)
       // Order: n(3), a(2), e(4)...
-      const res2 = revealLetters("Chanel", 34);
+      const res2 = revealLetters("Chanel", 0.34);
       expect(res2).toBe("⎵⎵an⎵⎵");
 
       // 50% (3 letters)
       // Order: 3, 2, 4.
-      const res3 = revealLetters("Chanel", 50);
+      const res3 = revealLetters("Chanel", 0.5);
       expect(res3).toBe("⎵⎵ane⎵");
 
       // 70% (4.2 -> 4 letters)
       // Order: 3, 2, 4, 1.
-      const res4 = revealLetters("Chanel", 70);
+      const res4 = revealLetters("Chanel", 0.7);
       expect(res4).toBe("⎵hane⎵");
     });
 
     it("reveals the whole longer side before the first letter", () => {
       // "Lancome": the sub-range 1-6 has more letters right of its centre (3) than left, so the
       // last right-hand letter comes before the capital, which is always revealed last.
-      expect(revealLetters("Lancome", 70)).toBe("⎵ancom⎵");
-      expect(revealLetters("Lancome", 85)).toBe("⎵ancome");
+      expect(revealLetters("Lancome", 0.7)).toBe("⎵ancom⎵");
+      expect(revealLetters("Lancome", 0.85)).toBe("⎵ancome");
     });
 
     it("should always show separators", () => {

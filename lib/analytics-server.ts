@@ -11,13 +11,35 @@ import { isPreviewDeployment } from "@/lib/public-env";
 let posthogClient: PostHog | null = null;
 
 const POSTHOG_REQUEST_TIMEOUT_MS = 2000;
+/**
+ * Longest one event keeps the function busy after the response: two 2 s attempts and the
+ * wait between them. A `Retry-After` header can stretch that wait to 30 s; past the budget
+ * the send is abandoned and the event is lost.
+ */
+const POSTHOG_SEND_BUDGET_MS = 4500;
+
+/** Waits for a send at most `POSTHOG_SEND_BUDGET_MS`, so a throttled PostHog cannot hold the function. */
+async function withinSendBudget(
+  send: Promise<unknown> | undefined,
+): Promise<void> {
+  const { promise: deadline, resolve } = Promise.withResolvers<null>();
+  const timer = setTimeout(() => resolve(null), POSTHOG_SEND_BUDGET_MS);
+  try {
+    await Promise.race([send, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** The shared client, or null on a preview deployment, whose test games stay out of analytics. */
 function getPostHogClient(): PostHog | null {
   if (isPreviewDeployment()) return null;
   // eslint-disable-next-line fp/no-mutation -- necessary for singleton pattern
   posthogClient ??= new PostHog(env.NEXT_PUBLIC_POSTHOG_KEY, {
-    // Analytics must not hold a function open: fail fast and do not retry.
+    // Analytics must not hold a function open: fail fast. A lost event is retried once
+    // (after about 100 ms, or what `Retry-After` asks, capped by the send budget), other
+    // requests not at all.
+    captureMaxRetries: 1,
     fetchRetryCount: 0,
     requestTimeout: POSTHOG_REQUEST_TIMEOUT_MS,
     ...(env.NEXT_PUBLIC_POSTHOG_HOST
@@ -41,11 +63,13 @@ export function trackEvent(
 ): void {
   after(async () => {
     try {
-      await getPostHogClient()?.captureImmediate({
-        distinctId,
-        event: eventName,
-        ...(properties ? { properties } : {}),
-      });
+      await withinSendBudget(
+        getPostHogClient()?.captureImmediate({
+          distinctId,
+          event: eventName,
+          ...(properties ? { properties } : {}),
+        }),
+      );
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "Unknown error";
@@ -67,10 +91,12 @@ export function identifyUser(
 ): void {
   after(async () => {
     try {
-      await getPostHogClient()?.identifyImmediate({
-        distinctId,
-        properties: properties ?? {},
-      });
+      await withinSendBudget(
+        getPostHogClient()?.identifyImmediate({
+          distinctId,
+          properties: properties ?? {},
+        }),
+      );
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "Unknown error";
