@@ -56,7 +56,11 @@ import {
   type SessionWriteResult,
   updateGameSession,
 } from "@/lib/game/session-writes";
-import { isRateLimitError } from "@/lib/rate-limit-error";
+import {
+  catchRateLimit,
+  isRateLimitError,
+  type RateLimited,
+} from "@/lib/rate-limit-error";
 import { checkRateLimit } from "@/lib/redis";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getRequestUser } from "@/lib/supabase/request-user";
@@ -629,10 +633,8 @@ export async function startGame(
   return createNewGameSession(challengeId, user.id);
 }
 
-/**
- * Inicjalizuje grę, pobierając wyzwanie i rozpoczynając sesję.
- */
-export async function initializeGame(): Promise<InitializeGameResponse> {
+/** Fetches the daily challenge and starts its session; an exceeded rate limit rejects. */
+async function startDailyGame(): Promise<InitializeGameResponse> {
   // A failed read rejects, so the client can tell it from a day without a puzzle (null).
   const challenge = await getDailyChallenge();
   if (!challenge) return { challenge: null, session: null };
@@ -649,6 +651,15 @@ export async function initializeGame(): Promise<InitializeGameResponse> {
     Sentry.captureException(error);
     return { challenge: null, session: null };
   }
+}
+
+/**
+ * Inicjalizuje grę, pobierając wyzwanie i rozpoczynając sesję.
+ */
+export async function initializeGame(): Promise<
+  RateLimited<InitializeGameResponse>
+> {
+  return catchRateLimit(startDailyGame);
 }
 
 const uuidRegex =
@@ -726,22 +737,15 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
 }
 
 /**
- * Wysyła zgadnięcie użytkownika i aktualizuje stan gry.
+ * Plays a validated guess and updates the game state.
  * The function orchestrates multiple async operations (auth, DB reads/writes, analytics)
  * that form a single atomic business transaction; extraction would scatter this logic.
  */
-export async function submitGuess(
+async function playGuess(
   sessionId: string,
   perfumeId: string,
   clientNonce: string,
 ): Promise<SubmitGuessResult> {
-  if (!uuidSchema.safeParse(sessionId).success) {
-    throw new Error("Invalid session ID");
-  }
-  if (!uuidSchema.safeParse(perfumeId).success) {
-    throw new Error("Invalid perfume ID");
-  }
-
   const { now, session, user } = await beginMove(
     "submitGuess",
     sessionId,
@@ -921,19 +925,32 @@ export async function submitGuess(
 }
 
 /**
- * Pomija aktualną próbę. Zużywa jedną próbę bez podawania perfum.
- * Jeśli to ostatnia próba, kończy grę przegraną.
+ * Wysyła zgadnięcie użytkownika i aktualizuje stan gry.
  */
-export async function skipAttempt(
+export async function submitGuess(
   sessionId: string,
+  perfumeId: string,
   clientNonce: string,
-): Promise<SkipAttemptResult> {
-  // jscpd:ignore-start -- the Server Action lint rule wants a safeParse call inside each exported action, so the check cannot move into a helper
+): Promise<RateLimited<SubmitGuessResult>> {
   if (!uuidSchema.safeParse(sessionId).success) {
     throw new Error("Invalid session ID");
   }
-  // jscpd:ignore-end
+  if (!uuidSchema.safeParse(perfumeId).success) {
+    throw new Error("Invalid perfume ID");
+  }
+  return catchRateLimit(async () =>
+    playGuess(sessionId, perfumeId, clientNonce),
+  );
+}
 
+/**
+ * Plays a skip of a validated session: uses one attempt without naming a perfume, and
+ * ends the game as lost when it was the last attempt.
+ */
+async function playSkip(
+  sessionId: string,
+  clientNonce: string,
+): Promise<SkipAttemptResult> {
   const { now, session, user } = await beginMove(
     "skipAttempt",
     sessionId,
@@ -1029,6 +1046,22 @@ export async function skipAttempt(
     newNonce,
     revealed,
   };
+}
+
+/**
+ * Pomija aktualną próbę. Zużywa jedną próbę bez podawania perfum.
+ * Jeśli to ostatnia próba, kończy grę przegraną.
+ */
+export async function skipAttempt(
+  sessionId: string,
+  clientNonce: string,
+): Promise<RateLimited<SkipAttemptResult>> {
+  // jscpd:ignore-start -- the Server Action lint rule wants a safeParse call inside each exported action, so the check cannot move into a helper
+  if (!uuidSchema.safeParse(sessionId).success) {
+    throw new Error("Invalid session ID");
+  }
+  // jscpd:ignore-end
+  return catchRateLimit(async () => playSkip(sessionId, clientNonce));
 }
 
 /**
@@ -1209,6 +1242,20 @@ export async function getPlayerDailySession(
   }
 }
 
+/** What a first move tells about the session it started, after the move's own image and nonce. */
+function startedSession(
+  session: StartGameResponse,
+  move: Pick<SubmitGuessResult, "imageUrl" | "newNonce">,
+) {
+  return {
+    imageUrl: move.imageUrl ?? session.imageUrl ?? null,
+    nonce: move.newNonce,
+    // An existing session's moves, which a page rendered without it does not show.
+    priorGuesses: session.guesses,
+    sessionId: session.sessionId,
+  };
+}
+
 /**
  * Gate 6 – Lazy init: atomically creates a game session and submits the first guess.
  * Called when the user makes their first guess before a session exists (deferred startGame).
@@ -1217,29 +1264,26 @@ export async function getPlayerDailySession(
 export async function initializeAndGuess(
   challengeId: string,
   perfumeId: string,
-): Promise<{
-  guessResult: SubmitGuessResult;
-  imageUrl: string | null;
-  nonce: string;
-  priorGuesses: StartGameResponse["guesses"];
-  sessionId: string;
-}> {
+): Promise<
+  RateLimited<{
+    guessResult: SubmitGuessResult;
+    imageUrl: string | null;
+    nonce: string;
+    priorGuesses: StartGameResponse["guesses"];
+    sessionId: string;
+  }>
+> {
   const validatedChallengeId = uuidSchema.parse(challengeId);
   const validatedPerfumeId = uuidSchema.parse(perfumeId);
-  const session = await startGame(validatedChallengeId);
-  const guessResult = await submitGuess(
-    session.sessionId,
-    validatedPerfumeId,
-    session.nonce,
-  );
-  return {
-    guessResult,
-    imageUrl: guessResult.imageUrl ?? session.imageUrl ?? null,
-    nonce: guessResult.newNonce,
-    // An existing session's moves, which a page rendered without it does not show.
-    priorGuesses: session.guesses,
-    sessionId: session.sessionId,
-  };
+  return catchRateLimit(async () => {
+    const session = await startGame(validatedChallengeId);
+    const guessResult = await playGuess(
+      session.sessionId,
+      validatedPerfumeId,
+      session.nonce,
+    );
+    return { guessResult, ...startedSession(session, guessResult) };
+  });
 }
 
 /**
@@ -1247,21 +1291,21 @@ export async function initializeAndGuess(
  * Called when the user skips before a session exists (deferred startGame).
  * Combines startGame + skipAttempt into a single server roundtrip.
  */
-export async function initializeAndSkip(challengeId: string): Promise<{
-  imageUrl: string | null;
-  nonce: string;
-  priorGuesses: StartGameResponse["guesses"];
-  sessionId: string;
-  skipResult: SkipAttemptResult;
-}> {
+export async function initializeAndSkip(challengeId: string): Promise<
+  RateLimited<{
+    imageUrl: string | null;
+    nonce: string;
+    priorGuesses: StartGameResponse["guesses"];
+    sessionId: string;
+    skipResult: SkipAttemptResult;
+  }>
+> {
+  // jscpd:ignore-start -- like initializeAndGuess: the Server Action lint rule wants the parse inside each exported action, and the first moves differ in their move and result key
   const validatedChallengeId = uuidSchema.parse(challengeId);
-  const session = await startGame(validatedChallengeId);
-  const skipResult = await skipAttempt(session.sessionId, session.nonce);
-  return {
-    imageUrl: skipResult.imageUrl ?? session.imageUrl ?? null,
-    nonce: skipResult.newNonce,
-    priorGuesses: session.guesses,
-    sessionId: session.sessionId,
-    skipResult,
-  };
+  return catchRateLimit(async () => {
+    const session = await startGame(validatedChallengeId);
+    const skipResult = await playSkip(session.sessionId, session.nonce);
+    return { ...startedSession(session, skipResult), skipResult };
+  });
+  // jscpd:ignore-end
 }

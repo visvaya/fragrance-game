@@ -39,6 +39,7 @@ import {
   startGame,
   submitGuess,
 } from "../game-actions";
+import { played } from "./helpers/played";
 
 /** Cache keys registered at import time, captured before mocks are cleared. */
 const cacheKeys = vi.mocked(unstable_cache).mock.calls.map(([, key]) => key);
@@ -285,7 +286,7 @@ describe("game responses never contain the unrevealed answer", () => {
 
   it("submitGuess with a wrong guess on attempt 1", async () => {
     useClients(ACTIVE_SESSION);
-    const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+    const result = await played(submitGuess(SESSION_ID, GUESS_ID, NONCE));
     expect(result.gameStatus).toBe("active");
     expect(result.revealed.brand).toBe(BRAND_LEVEL_2);
     expect(JSON.stringify(result)).not.toMatch(LEAK_PATTERN);
@@ -293,7 +294,7 @@ describe("game responses never contain the unrevealed answer", () => {
 
   it("skipAttempt on attempt 1", async () => {
     useClients(ACTIVE_SESSION);
-    const result = await skipAttempt(SESSION_ID, NONCE);
+    const result = await played(skipAttempt(SESSION_ID, NONCE));
     expect(result.gameStatus).toBe("active");
     expect(result.revealed.brand).toBe(BRAND_LEVEL_2);
     expect(JSON.stringify(result)).not.toMatch(LEAK_PATTERN);
@@ -313,8 +314,8 @@ describe("the difficulty level is sent only when the game is over", () => {
   it("is absent from an active game", async () => {
     useClients(ACTIVE_SESSION);
     const started = await startGame(CHALLENGE_ID);
-    const guessed = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
-    const skipped = await skipAttempt(SESSION_ID, NONCE);
+    const guessed = await played(submitGuess(SESSION_ID, GUESS_ID, NONCE));
+    const skipped = await played(skipAttempt(SESSION_ID, NONCE));
     expect(guessed.gameStatus).toBe("active");
     expect(skipped.gameStatus).toBe("active");
     expect(started.answerDifficulty).toBeUndefined();
@@ -324,14 +325,14 @@ describe("the difficulty level is sent only when the game is over", () => {
 
   it("comes with the final guess", async () => {
     useClients(LAST_ATTEMPT_SESSION, LOST_SESSION);
-    const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+    const result = await played(submitGuess(SESSION_ID, GUESS_ID, NONCE));
     expect(result.gameStatus).toBe("lost");
     expect(result.answerDifficulty).toBe(EXPERT);
   });
 
   it("comes with the skip that ends the game", async () => {
     useClients(LAST_ATTEMPT_SESSION, LOST_SESSION);
-    const result = await skipAttempt(SESSION_ID, NONCE);
+    const result = await played(skipAttempt(SESSION_ID, NONCE));
     expect(result.gameStatus).toBe("lost");
     expect(result.answerDifficulty).toBe(EXPERT);
   });

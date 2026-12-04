@@ -9,6 +9,7 @@ import { ensureGuestTicket } from "@/lib/auth/guest-ticket-cookie";
 import { checkRateLimit } from "@/lib/redis";
 
 import { initializeAndGuess, skipAttempt, submitGuess } from "../game-actions";
+import { played } from "./helpers/played";
 
 import {
   CHALLENGE_ID,
@@ -63,7 +64,7 @@ describe("guest ticket on moves", () => {
   it("issues a ticket when a guest submits a guess", async () => {
     useClients({ session: makeSession(0), user: GUEST });
 
-    await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+    await played(submitGuess(SESSION_ID, GUESS_ID, NONCE));
 
     expect(ensureGuestTicket).toHaveBeenCalledTimes(1);
     expect(ensureGuestTicket).toHaveBeenCalledWith(USER_ID);
@@ -72,7 +73,7 @@ describe("guest ticket on moves", () => {
   it("issues no ticket when an account submits a guess", async () => {
     useClients({ session: makeSession(0), user: ACCOUNT });
 
-    await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+    await played(submitGuess(SESSION_ID, GUESS_ID, NONCE));
 
     expect(ensureGuestTicket).not.toHaveBeenCalled();
   });
@@ -80,7 +81,7 @@ describe("guest ticket on moves", () => {
   it("issues a ticket when a guest skips", async () => {
     useClients({ session: makeSession(0), user: GUEST });
 
-    await skipAttempt(SESSION_ID, NONCE);
+    await played(skipAttempt(SESSION_ID, NONCE));
 
     expect(ensureGuestTicket).toHaveBeenCalledTimes(1);
     expect(ensureGuestTicket).toHaveBeenCalledWith(USER_ID);
@@ -89,7 +90,7 @@ describe("guest ticket on moves", () => {
   it("issues no ticket when an account skips", async () => {
     useClients({ session: makeSession(0), user: ACCOUNT });
 
-    await skipAttempt(SESSION_ID, NONCE);
+    await played(skipAttempt(SESSION_ID, NONCE));
 
     expect(ensureGuestTicket).not.toHaveBeenCalled();
   });
@@ -135,9 +136,10 @@ describe("guest ticket on moves", () => {
       new Error("Rate limit exceeded"),
     );
 
-    await expect(submitGuess(SESSION_ID, GUESS_ID, NONCE)).rejects.toThrow(
-      "Rate limit exceeded",
-    );
+    await expect(submitGuess(SESSION_ID, GUESS_ID, NONCE)).resolves.toEqual({
+      error: "rate_limited",
+      ok: false,
+    });
     expect(ensureGuestTicket).not.toHaveBeenCalled();
   });
 

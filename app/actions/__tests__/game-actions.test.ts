@@ -29,6 +29,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 
 import { createMockChallenge, createMockPerfume } from "../../../vitest.setup";
 import { initializeGame, startGame, submitGuess } from "../game-actions";
+import { played } from "./helpers/played";
 import { createPublicViewChain, withPublicView } from "./helpers/public-view";
 
 /**
@@ -601,7 +602,7 @@ describe("game-actions", () => {
         }) as never,
       );
 
-      const result = await initializeGame();
+      const result = await played(initializeGame());
 
       expect(result.challenge).not.toBeNull();
       expect(result.session).not.toBeNull();
@@ -684,7 +685,7 @@ describe("game-actions", () => {
 
       vi.mocked(createAdminClient).mockReturnValue(mockAdminClient as never);
 
-      const result = await initializeGame();
+      const result = await played(initializeGame());
 
       expect(result.challenge).not.toBeNull();
       expect(result.session).toBeNull();
@@ -710,7 +711,7 @@ describe("game-actions", () => {
       vi.mocked(createClient).mockResolvedValue(mockSupabaseClient as never);
       vi.mocked(createAdminClient).mockReturnValue(mockAdminClient as never);
 
-      const result = await initializeGame();
+      const result = await played(initializeGame());
 
       expect(result.challenge).toBeNull();
       expect(result.session).toBeNull();
@@ -819,10 +820,8 @@ describe("game-actions", () => {
           ) as never,
         );
 
-        const result = await submitGuess(
-          mockSessionId,
-          mockPerfumeId,
-          mockClientNonce,
+        const result = await played(
+          submitGuess(mockSessionId, mockPerfumeId, mockClientNonce),
         );
 
         expect(result.result).toBe("correct");
@@ -943,10 +942,8 @@ describe("game-actions", () => {
           ) as never,
         );
 
-        const result = await submitGuess(
-          mockSessionId,
-          wrongPerfumeId,
-          mockClientNonce,
+        const result = await played(
+          submitGuess(mockSessionId, wrongPerfumeId, mockClientNonce),
         );
 
         expect(result.result).toBe("incorrect");
@@ -1052,10 +1049,8 @@ describe("game-actions", () => {
           ) as never,
         );
 
-        const result = await submitGuess(
-          mockSessionId,
-          mockPerfumeId,
-          mockClientNonce,
+        const result = await played(
+          submitGuess(mockSessionId, mockPerfumeId, mockClientNonce),
         );
 
         expect(result.gameStatus).toBe("won");
@@ -1234,7 +1229,7 @@ describe("game-actions", () => {
         authOnlyClient(USER_ID) as never,
       );
 
-      const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+      const result = await played(submitGuess(SESSION_ID, GUESS_ID, NONCE));
 
       expect(result.feedback).not.toHaveProperty("genderMatch");
       expect(result.revealed.year).toBe(`2${MASK_CHAR.repeat(3)}`);
@@ -1249,7 +1244,7 @@ describe("game-actions", () => {
         authOnlyClient(USER_ID) as never,
       );
 
-      const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+      const result = await played(submitGuess(SESSION_ID, GUESS_ID, NONCE));
 
       expect(result.revealed.gender).toBeNull();
     });
@@ -1260,7 +1255,7 @@ describe("game-actions", () => {
         authOnlyClient(USER_ID) as never,
       );
 
-      const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+      const result = await played(submitGuess(SESSION_ID, GUESS_ID, NONCE));
 
       expect(result.revealed.gender).toBe("Feminine");
     });
@@ -1290,7 +1285,7 @@ describe("game-actions", () => {
         authOnlyClient(USER_ID) as never,
       );
 
-      const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+      const result = await played(submitGuess(SESSION_ID, GUESS_ID, NONCE));
 
       expect(result.gameStatus).toBe("lost");
       expect(result.revealed).toMatchObject({
@@ -1307,7 +1302,7 @@ describe("game-actions", () => {
         authOnlyClient(USER_ID) as never,
       );
 
-      const result = await submitGuess(SESSION_ID, TWIN_ID, NONCE);
+      const result = await played(submitGuess(SESSION_ID, TWIN_ID, NONCE));
 
       expect(result).toMatchObject({
         answerConcentration: "EDP",
@@ -1340,7 +1335,7 @@ describe("game-actions", () => {
         authOnlyClient(USER_ID) as never,
       );
 
-      const result = await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
+      const result = await played(submitGuess(SESSION_ID, ANSWER_ID, NONCE));
 
       expect(result.result).toBe("correct");
       expect(result.sameScentHit).toBe(false);

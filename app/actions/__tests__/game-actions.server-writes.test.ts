@@ -14,6 +14,7 @@ import {
   startGame,
   submitGuess,
 } from "../game-actions";
+import { played } from "./helpers/played";
 
 import {
   ANSWER_ID,
@@ -101,7 +102,7 @@ describe("game state writes go through the service role", () => {
     const reads: Query[] = [];
     useClients({ reads, session: makeSession(2) });
 
-    await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
+    await played(submitGuess(SESSION_ID, ANSWER_ID, NONCE));
 
     expect(reads).toContainEqual(
       expect.objectContaining({
@@ -129,7 +130,7 @@ describe("game state writes go through the service role", () => {
   it("applies a winning guess and records the result in one write", async () => {
     const writes = useClients({ session: makeSession(2) });
 
-    const result = await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
+    const result = await played(submitGuess(SESSION_ID, ANSWER_ID, NONCE));
 
     expect(result.gameStatus).toBe("won");
     expect(writes).toEqual([
@@ -143,7 +144,7 @@ describe("game state writes go through the service role", () => {
       session: makeSession(2),
     });
 
-    await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
+    await played(submitGuess(SESSION_ID, ANSWER_ID, NONCE));
 
     // 490 points for the third attempt, +30% at the stored score 1; the live 0.5 would give 564.
     expect(writes).toEqual([finishCall({ score: 637, score_raw: 490 })]);
@@ -182,7 +183,7 @@ describe("game state writes go through the service role", () => {
   it("records the loss after the final skip", async () => {
     const writes = useClients({ session: makeSession(5) });
 
-    const result = await skipAttempt(SESSION_ID, NONCE);
+    const result = await played(skipAttempt(SESSION_ID, NONCE));
 
     expect(result.gameStatus).toBe("lost");
     expect(writes).toEqual([
@@ -195,7 +196,7 @@ describe("game state writes go through the service role", () => {
       session: { ...makeSession(2), metadata: { started_as_guest: true } },
     });
 
-    await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
+    await played(submitGuess(SESSION_ID, ANSWER_ID, NONCE));
 
     expect(writes).toEqual([
       finishCall({
@@ -211,7 +212,7 @@ describe("game state writes go through the service role", () => {
       session: { ...makeSession(5), metadata: { started_as_guest: true } },
     });
 
-    await skipAttempt(SESSION_ID, NONCE);
+    await played(skipAttempt(SESSION_ID, NONCE));
 
     expect(writes).toEqual([
       finishCall({
@@ -324,7 +325,7 @@ describe("game state writes go through the service role", () => {
       await Promise.resolve();
     });
 
-    await submitGuess(SESSION_ID, ANSWER_ID, NONCE);
+    await played(submitGuess(SESSION_ID, ANSWER_ID, NONCE));
 
     expect(writtenBeforeTracking).toEqual([
       ["finish_game_session"],
@@ -339,7 +340,7 @@ describe("game state writes go through the service role", () => {
   it("creates the session and applies the first guess without client writes", async () => {
     const writes = useClients({ session: makeSession(0) });
 
-    await initializeAndGuess(CHALLENGE_ID, GUESS_ID);
+    await played(initializeAndGuess(CHALLENGE_ID, GUESS_ID));
 
     expect(writes.map(({ op, table }) => `${op} ${table}`)).toEqual([
       "insert game_sessions",
@@ -433,7 +434,7 @@ describe("game state writes go through the service role", () => {
     useClients({ existing, session: existing });
     const { guesses } = await startGame(CHALLENGE_ID);
 
-    const result = await initializeAndGuess(CHALLENGE_ID, GUESS_ID);
+    const result = await played(initializeAndGuess(CHALLENGE_ID, GUESS_ID));
 
     expect(result.priorGuesses).toEqual(guesses);
   });
