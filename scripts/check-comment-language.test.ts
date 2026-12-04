@@ -6,7 +6,7 @@ const words = ["jest", "dla", "pobiera", "gracza", "zwraca"];
 describe("commentsOf", () => {
   it("finds line and block comments with their line numbers", () => {
     const source = ["const a = 1; // first", "/**", " * second", " */", "const b = 2;"].join("\n");
-    expect(commentsOf("a.ts", source)).toEqual([
+    expect(commentsOf("a.ts", source).comments).toEqual([
       { line: 1, text: " first" },
       { line: 2, text: "*\n * second\n " },
     ]);
@@ -18,17 +18,17 @@ describe("commentsOf", () => {
       "const t = `/* not a comment ${'//'} */`;",
       "const s = '// not either';",
     ].join("\n");
-    expect(commentsOf("a.ts", source)).toEqual([{ line: 1, text: " real" }]);
+    expect(commentsOf("a.ts", source).comments).toEqual([{ line: 1, text: " real" }]);
   });
 
   it("keeps finding comments after a regular expression with a backtick and quotes", () => {
     const source = ["const CHARS = /[`'<>]/g;", "const a = `x`; // after"].join("\n");
-    expect(commentsOf("a.ts", source)).toEqual([{ line: 2, text: " after" }]);
+    expect(commentsOf("a.ts", source).comments).toEqual([{ line: 2, text: " after" }]);
   });
 
   it("counts lines after non-ASCII text", () => {
     const source = `const t = "${String.fromCodePoint(0x1_42)}${String.fromCodePoint(0x1_05)}";\n// next`;
-    expect(commentsOf("a.ts", source)).toEqual([{ line: 2, text: " next" }]);
+    expect(commentsOf("a.ts", source).comments).toEqual([{ line: 2, text: " next" }]);
   });
 });
 
@@ -58,6 +58,11 @@ describe("polishWordsIn", () => {
 
 describe("languageProblems", () => {
   const config = { minWords: 2, words };
+
+  it("reports a file the parser cannot read to the end", () => {
+    const problems = languageProblems("lib/a.ts", "const x = ;\n// Pobiera dane gracza", config);
+    expect(problems[0]).toMatch(/^lib\/a\.ts: the parser stopped at .*fix the syntax\.$/);
+  });
 
   it("reports a comment with enough Polish words and names the fix", () => {
     const problems = languageProblems("lib/a.ts", "// Pobiera dane gracza\nconst x = 1;", config);
