@@ -2,6 +2,8 @@
  * Shared types for the fragrance game.
  */
 
+import type { RateLimited } from "@/lib/rate-limit-error";
+
 /** What the perfume search shows, and how much it leaves out. */
 export type SearchResult = {
   /** Matches found but not shown. */
@@ -11,13 +13,8 @@ export type SearchResult = {
   suggestions: PerfumeSuggestion[];
 };
 
-/**
- * What the search action returns. A refusal is a value, not a throw: production builds replace
- * the message of an error thrown by a server action, so the client could not tell it apart.
- */
-export type SearchResponse =
-  | { ok: true; value: SearchResult }
-  | { error: "rate_limited"; ok: false };
+/** What the search action returns: its result, or its refusal when the caller searches too often. */
+export type SearchResponse = RateLimited<SearchResult>;
 
 export type PerfumeSuggestion = {
   brand_masked: string;
