@@ -18,6 +18,8 @@ concurrency:
 jobs:
   analysis:
     name: Scorecard analysis
+    # Results are published only from the default branch; a manual run elsewhere would be rejected.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
