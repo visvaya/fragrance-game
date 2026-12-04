@@ -26,6 +26,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { authErrorKey } from "@/lib/auth/auth-error-key";
 import type { TurnstileErrorKind } from "@/lib/auth/turnstile-error";
 import { publicEnv } from "@/lib/public-env";
 import { cn } from "@/lib/utils";
@@ -289,18 +290,21 @@ export function useAuthSubmit() {
   return { isLoading, submit };
 }
 
+type ProviderError = { readonly code?: string | undefined } | null;
+
 /**
- * Shows an error returned by the auth provider as a toast.
- * @param title - Toast title.
- * @param error - Error from the provider call, or null when it succeeded.
- * @returns Whether there was an error to show.
+ * Returns a function that shows an error returned by the auth provider as a toast. The
+ * description is the message of the error's code in the player's language, never the
+ * provider's own English text.
+ * @returns A function taking the toast title and the error from the provider call (null when it
+ * succeeded); it returns whether there was an error to show.
  */
-export function showProviderError(
-  title: string,
-  error: { message: string } | null,
-): error is { message: string } {
-  if (error) toast.error(title, { description: error.message });
-  return error !== null;
+export function useShowProviderError() {
+  const t = useTranslations("Auth.errors");
+  return (title: string, error: ProviderError) => {
+    if (error) toast.error(title, { description: t(authErrorKey(error.code)) });
+    return error !== null;
+  };
 }
 
 type EmailLinkTexts = {
@@ -331,11 +335,12 @@ export function useEmailLinkForm({
   readonly send: (
     email: string,
     captcha: { captchaToken?: string },
-  ) => Promise<{ error: { message: string } | null }>;
+  ) => Promise<{ error: ProviderError }>;
   readonly texts: EmailLinkTexts;
 }) {
   const { isLoading, submit } = useAuthSubmit();
   const captcha = useCaptcha();
+  const showProviderError = useShowProviderError();
   const form = useForm<{ email: string }>({
     defaultValues: { email: "" },
     resolver: zodResolver(

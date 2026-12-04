@@ -368,9 +368,27 @@
       "manageSessions": "Active Sessions",
       "signOutGlobal": "Sign Out (All Devices)"
     },
+    "errors": {
+      "captcha_failed": "The captcha check failed. Reload the page and try again.",
+      "email_address_invalid": "This email address is not accepted",
+      "email_exists": "An account with this email already exists",
+      "email_not_confirmed": "Your email address is not confirmed yet. Open the link we sent you, then sign in.",
+      "invalid_credentials": "Wrong email or password",
+      "otp_expired": "This link has expired or was already used. Request a new one.",
+      "over_email_send_rate_limit": "We sent too many emails to this address. Wait a few minutes and try again.",
+      "over_request_rate_limit": "Too many attempts. Wait a few minutes and try again.",
+      "reauthentication_needed": "For security, sign in again and then change your password",
+      "reauthentication_not_valid": "The confirmation code is not valid. Request a new one.",
+      "same_password": "The new password must differ from the current one",
+      "session_expired": "Your session has expired. Sign in again.",
+      "signup_disabled": "Signing up is turned off right now",
+      "unknown": "Something went wrong. Try again in a moment.",
+      "user_already_exists": "An account with this email already exists",
+      "user_banned": "This account is blocked",
+      "weak_password": "This password is too weak"
+    },
     "errorWatcher": {
       "authError": "Authentication Error",
-      "unknownError": "An unknown error occurred during login.",
       "linkNotExchanged": "Sign-in was cancelled, or the link expired or was opened in a different browser. Request a new link and open it in the same browser."
     },
     "passwordStrength": {
