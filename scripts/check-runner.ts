@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 
 /**
- * Paths of the files git tracks, relative to the repository root. NUL-separated output keeps paths
+ * Paths of the files git tracks under `cwd`, relative to it. NUL-separated output keeps paths
  * with non-ASCII letters unquoted, so they can be opened as listed.
  * @param cwd - Directory inside the repository; the current one by default.
  */
