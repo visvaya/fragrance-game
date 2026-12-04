@@ -184,7 +184,9 @@ export const config = {
      * 4. all files ending in static extensions
      * 5. the Sentry tunnel (/api/monitoring and its handler /sentry-tunnel): Next.js buffers the
      *    request body for the proxy, so a browser that stops mid-upload would hold it too
+     * 6. /.well-known/ files (security.txt): outside clients fetch them at that exact path, so
+     *    locale routing must not redirect them
      */
-    "/((?!api/auth/callback|api/monitoring|sentry-tunnel|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt).*)",
+    String.raw`/((?!api/auth/callback|api/monitoring|sentry-tunnel|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|\.well-known/).*)`,
   ],
 };

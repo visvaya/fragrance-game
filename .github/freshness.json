@@ -90,6 +90,11 @@
       "name": "Python version",
       "mechanism": "manual",
       "where": "requires-python in pyproject.toml and python-version in the workflows; move when 3.12 nears its end of support (2028-10)"
+    },
+    {
+      "name": "security.txt Expires",
+      "mechanism": "manual",
+      "where": "public/.well-known/security.txt; scripts/security-txt.test.ts fails 30 days before the date"
     }
   ]
 }

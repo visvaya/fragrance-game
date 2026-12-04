@@ -14,6 +14,12 @@ describe("unreferencedPublicFiles", () => {
     expect(unreferencedPublicFiles(["c.svg"], referrers)).toEqual(["c.svg"]);
   });
 
+  it("exempts files that outside clients fetch from /.well-known/", () => {
+    expect(unreferencedPublicFiles([".well-known/security.txt", "c.svg"], [page("nothing here")])).toEqual([
+      "c.svg",
+    ]);
+  });
+
   it("does not count a longer name that merely ends with the file name", () => {
     expect(unreferencedPublicFiles(["logo.png"], [page(`"placeholder-logo.png"`)])).toEqual(["logo.png"]);
   });
