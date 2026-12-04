@@ -57,7 +57,7 @@ type GameInputAction =
   | { payload: string; type: "SET_QUERY" }
   | { type: "SEARCH_START" }
   | { payload: SearchResult; type: "SEARCH_SUCCESS" }
-  | { payload: SearchFailure; type: "SEARCH_ERROR" }
+  | { payload?: SearchFailure; type: "SEARCH_ERROR" }
   | { type: "CLEAR_SUGGESTIONS" }
   | { payload: boolean; type: "SET_SHOW_SUGGESTIONS" }
   | {
@@ -107,7 +107,7 @@ function gameInputReducer(
     case "SEARCH_ERROR": {
       return {
         ...state,
-        failure: action.payload,
+        failure: action.payload ?? "searchFailed",
         hasSearched: true,
         isLoading: false,
         suggestions: [],
@@ -338,7 +338,7 @@ export function GameInput() {
         } catch (error) {
           if (ignore) return;
           console.error("Autocomplete failed:", error);
-          dispatch({ payload: "searchFailed", type: "SEARCH_ERROR" });
+          dispatch({ type: "SEARCH_ERROR" });
         }
       })();
     }, 300);
