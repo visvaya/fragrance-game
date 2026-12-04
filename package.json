@@ -1,6 +1,6 @@
 {
   "name": "eauxle",
-  "version": "0.19.24",
+  "version": "0.19.25",
   "private": true,
   "description": "A daily puzzle for perfume lovers inspired by Wordle. Guess the mystery perfume from evolving clues like bottle, notes, brand, and year.",
   "keywords": [
@@ -136,6 +136,7 @@
     "eslint-plugin-regexp": "3.3.3",
     "eslint-plugin-security": "4.2.1",
     "eslint-plugin-testing-library": "7.16.3",
+    "fast-check": "4.11.0",
     "husky": "9.1.7",
     "jscpd": "5.4.3",
     "jsdom": "31.0.1",
