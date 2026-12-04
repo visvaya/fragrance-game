@@ -87,6 +87,25 @@ describe("analytics-server", () => {
     );
   });
 
+  it("stops waiting for a send after 4.5 s, so a throttled PostHog cannot hold the function", async () => {
+    vi.useFakeTimers();
+    try {
+      mockCaptureImmediate.mockReturnValue(new Promise(vi.fn()));
+      mockIdentifyImmediate.mockReturnValue(new Promise(vi.fn()));
+      trackEvent("game_started");
+      identifyUser("user-1");
+      const settled = vi.fn();
+      void runAfterCallbacks().then(settled);
+
+      await vi.advanceTimersByTimeAsync(4499);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(settled).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe("trackEvent", () => {
     it("returns before the event is sent and sends it once the response is done", () => {
       mockCaptureImmediate.mockReturnValue(new Promise(vi.fn()));
