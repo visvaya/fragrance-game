@@ -12,44 +12,30 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 
+import {
+  type FreshnessItem,
+  type FreshnessList,
+  type Source,
+  isRecord,
+  parseList,
+} from "./freshness-list.ts";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 30_000;
 const DEFAULT_LIST = ".github/freshness.json";
-const MECHANISMS = ["dependabot", "check-latest", "job", "manual"] as const;
-const SOURCES = ["github", "npm", "pypi"] as const;
-
 type Version = readonly [number, number, number];
-type Source = (typeof SOURCES)[number];
-type Mechanism = (typeof MECHANISMS)[number];
-
-/** A job check: the Node floor, or a pin read from a file and compared with one release source. */
-export type JobCheck =
-  | { readonly kind: "nodeFloor" }
-  | { readonly file: string; readonly kind: "pin"; readonly packageName: string; readonly pattern: string; readonly source: Source };
-
-/** One versioned item of the list after parsing. */
-export type FreshnessItem =
-  | { readonly check: JobCheck; readonly howToBump: string; readonly mechanism: "job"; readonly name: string }
-  | { readonly mechanism: Exclude<Mechanism, "job">; readonly name: string; readonly where: string };
-
-/** The parsed freshness list. */
-export type FreshnessList = {
-  readonly items: readonly FreshnessItem[];
-  readonly minimumReleaseAgeDays: number;
-}
-
 /** A release as every source reports it. */
 export type Release = {
   readonly publishedAt: string | undefined;
   readonly version: string | undefined;
-}
+};
 
 /** Outcome of one checked item. */
 export type ItemResult = {
   readonly name: string;
   readonly status: "ok" | "outdated" | "unreadable";
   readonly text: string;
-}
+};
 
 type Outcome = Omit<ItemResult, "name">;
 
@@ -61,7 +47,10 @@ export type FetchJson = <T>(url: string, schema: z.ZodType<T>) => Promise<T>;
  * @param text - Version or tag text.
  */
 export function parseVersion(text: string | undefined): Version | undefined {
-  const match = /(?:^|[^0-9.])v?(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?(?![0-9A-Za-z.])/.exec(` ${text ?? ""}`);
+  const match =
+    /(?:^|[^0-9.])v?(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?(?![0-9A-Za-z.])/.exec(
+      ` ${text ?? ""}`,
+    );
   if (match === null || match[4] !== undefined) return undefined;
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
@@ -78,7 +67,8 @@ export function compareVersions(a: Version, b: Version): number {
 
 const show = (version: Version): string => version.join(".");
 
-const newest = (versions: readonly Version[]): Version | undefined => versions.toSorted(compareVersions).at(-1);
+const newest = (versions: readonly Version[]): Version | undefined =>
+  versions.toSorted(compareVersions).at(-1);
 
 /**
  * The newest stable release published at least minAgeDays before now, or undefined.
@@ -95,90 +85,12 @@ export function newestEligible(
     releases.flatMap((release) => {
       const version = parseVersion(release.version);
       const publishedMs = Date.parse(release.publishedAt ?? "");
-      return version !== undefined && window.nowMs - publishedMs >= window.minAgeDays * DAY_MS ? [version] : [];
+      return version !== undefined &&
+        window.nowMs - publishedMs >= window.minAgeDays * DAY_MS
+        ? [version]
+        : [];
     }),
   );
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const textField = (record: Record<string, unknown>, key: string): string | undefined => {
-  const value = record[key];
-  return typeof value === "string" ? value : undefined;
-};
-
-const isMechanism = (value: unknown): value is Mechanism => MECHANISMS.some((mechanism) => mechanism === value);
-
-const jobCheck = (check: Record<string, unknown>): JobCheck | undefined => {
-  if (check["nodeFloor"] === true) return { kind: "nodeFloor" };
-  const file = textField(check, "file");
-  const pattern = textField(check, "pattern");
-  const sources = SOURCES.filter((key) => typeof check[key] === "string");
-  const [source] = sources;
-  if (file === undefined || pattern === undefined || source === undefined || sources.length !== 1) return undefined;
-  return { file, kind: "pin", packageName: textField(check, source) ?? "", pattern, source };
-};
-
-type ParsedItem = {
-  readonly errors: readonly string[];
-  readonly item?: FreshnessItem;
-}
-
-const parseJobItem = (record: Record<string, unknown>, label: string): ParsedItem => {
-  const rawCheck = isRecord(record["check"]) ? record["check"] : {};
-  const check = jobCheck(rawCheck);
-  const howToBump = textField(record, "howToBump");
-  const isPin = typeof rawCheck["file"] === "string" && typeof rawCheck["pattern"] === "string";
-  const errors = [
-    ...(check === undefined ? [`${label}: a job check needs nodeFloor: true, or file, pattern and one of github, npm or pypi`] : []),
-    ...(isPin && howToBump === undefined ? [`${label}: howToBump is missing`] : []),
-  ];
-  const name = textField(record, "name");
-  return errors.length > 0 || check === undefined || name === undefined
-    ? { errors }
-    : { errors, item: { check, howToBump: howToBump ?? "", mechanism: "job", name } };
-};
-
-const parseItem = (raw: unknown, index: number): ParsedItem => {
-  const record = isRecord(raw) ? raw : {};
-  const name = textField(record, "name");
-  const label = name ?? `item ${index + 1}`;
-  const mechanism = record["mechanism"];
-  const where = textField(record, "where");
-  const errors = [
-    ...(name === undefined ? [`${label}: name is missing`] : []),
-    ...(isMechanism(mechanism) ? [] : [`${label}: mechanism must be one of ${MECHANISMS.join(", ")}`]),
-    ...(mechanism !== "job" && where === undefined ? [`${label}: where must say which configuration keeps it current`] : []),
-  ];
-  if (mechanism === "job") {
-    const job = parseJobItem(record, label);
-    return { ...job, errors: [...errors, ...job.errors] };
-  }
-  return errors.length > 0 || !isMechanism(mechanism) || mechanism === "job" || name === undefined || where === undefined
-    ? { errors }
-    : { errors, item: { mechanism, name, where } };
-};
-
-/**
- * Parses the list at the boundary.
- * @param raw - The parsed JSON of the freshness list.
- */
-export function parseList(raw: unknown): { error: readonly string[]; ok: false } | { ok: true; value: FreshnessList } {
-  const record = isRecord(raw) ? raw : {};
-  const minimumReleaseAgeDays = record["minimumReleaseAgeDays"] ?? 7;
-  const validAge = typeof minimumReleaseAgeDays === "number" && Number.isInteger(minimumReleaseAgeDays) && minimumReleaseAgeDays >= 0;
-  const rawItems: readonly unknown[] = Array.isArray(record["items"]) ? (record["items"] as unknown[]) : [];
-  const parsed = rawItems.map((item, index) => parseItem(item, index));
-  const errors = [
-    ...(validAge ? [] : ["minimumReleaseAgeDays must be a whole number of days"]),
-    ...(rawItems.length === 0 ? ["items must list every versioned item of the project"] : []),
-    ...parsed.flatMap((result) => result.errors),
-  ];
-  const items = parsed.flatMap((result) => (result.item === undefined ? [] : [result.item]));
-  return errors.length > 0 || typeof minimumReleaseAgeDays !== "number"
-    ? { error: errors, ok: false }
-    : { ok: true, value: { items, minimumReleaseAgeDays } };
 }
 
 /**
@@ -213,10 +125,14 @@ export function engineFloor(range: string | undefined): Version | undefined {
     ),
   );
   const known = floors.filter((floor) => floor !== undefined);
-  return known.length === floors.length ? known.toSorted(compareVersions)[0] : undefined;
+  return known.length === floors.length
+    ? known.toSorted(compareVersions)[0]
+    : undefined;
 }
 
-const NodeIndexSchema = z.array(z.object({ security: z.boolean().optional(), version: z.string() }));
+const NodeIndexSchema = z.array(
+  z.object({ security: z.boolean().optional(), version: z.string() }),
+);
 
 /**
  * Outcome of the Node floor check.
@@ -233,16 +149,28 @@ export function nodeFloorResult(input: {
   const { engines } = input;
   const major = Number(/^ *v?(\d+)/.exec(input.nvmrc ?? "")?.[1]);
   const floor = engineFloor(engines);
-  if (!Number.isInteger(major) || floor === undefined || engines === undefined) {
-    return { status: "unreadable", text: "needs a major line in .nvmrc and a full version in package.json engines.node" };
+  if (
+    !Number.isInteger(major) ||
+    floor === undefined ||
+    engines === undefined
+  ) {
+    return {
+      status: "unreadable",
+      text: "needs a major line in .nvmrc and a full version in package.json engines.node",
+    };
   }
   const newestSecurity = newest(
     input.index.flatMap((entry) => {
-      const version = entry.security === true ? parseVersion(entry.version) : undefined;
+      const version =
+        entry.security === true ? parseVersion(entry.version) : undefined;
       return version?.[0] === major ? [version] : [];
     }),
   );
-  if (newestSecurity === undefined) return { status: "ok", text: `floor ${show(floor)}, no security release of Node ${major} yet` };
+  if (newestSecurity === undefined)
+    return {
+      status: "ok",
+      text: `floor ${show(floor)}, no security release of Node ${major} yet`,
+    };
   // The suggestion keeps the project's operator: a preinstall check may accept only one form.
   const operator = /^ *(\^|~|>=)/.exec(engines)?.[1] ?? ">=";
   return compareVersions(floor, newestSecurity) < 0
@@ -252,7 +180,10 @@ export function nodeFloorResult(input: {
           `floor ${show(floor)} is below the security release ${show(newestSecurity)}: set engines.node to ` +
           `${operator}${show(newestSecurity)} (the preinstall check refuses older Node), install it locally, then run the gate`,
       }
-    : { status: "ok", text: `floor ${show(floor)}, newest security release ${show(newestSecurity)}` };
+    : {
+        status: "ok",
+        text: `floor ${show(floor)}, newest security release ${show(newestSecurity)}`,
+      };
 }
 
 /**
@@ -270,10 +201,21 @@ export function pinResult(input: {
   readonly pinned: Version | undefined;
 }): Outcome {
   const { newest: latest, pinned } = input;
-  if (pinned === undefined) return { status: "unreadable", text: "pin not found: fix file or pattern in the freshness list" };
-  if (latest === undefined) return { status: "ok", text: `pinned ${show(pinned)}, no release older than ${input.minAgeDays} days` };
+  if (pinned === undefined)
+    return {
+      status: "unreadable",
+      text: "pin not found: fix file or pattern in the freshness list",
+    };
+  if (latest === undefined)
+    return {
+      status: "ok",
+      text: `pinned ${show(pinned)}, no release older than ${input.minAgeDays} days`,
+    };
   return compareVersions(latest, pinned) > 0
-    ? { status: "outdated", text: `pinned ${show(pinned)}, latest ${show(latest)}: ${input.howToBump}` }
+    ? {
+        status: "outdated",
+        text: `pinned ${show(pinned)}, latest ${show(latest)}: ${input.howToBump}`,
+      }
     : { status: "ok", text: `pinned ${show(pinned)}, latest ${show(latest)}` };
 }
 
@@ -281,11 +223,18 @@ export function pinResult(input: {
  * The printed report and the exit code for all items.
  * @param results - Outcomes of the checked items.
  */
-export function formatReport(results: readonly ItemResult[]): { exitCode: number; text: string } {
+export function formatReport(results: readonly ItemResult[]): {
+  exitCode: number;
+  text: string;
+} {
   const lines = results.map(
-    (result) => `${result.name}: ${result.status === "ok" ? "" : `${result.status.toUpperCase()}, `}${result.text}`,
+    (result) =>
+      `${result.name}: ${result.status === "ok" ? "" : `${result.status.toUpperCase()}, `}${result.text}`,
   );
-  return { exitCode: results.some((result) => result.status !== "ok") ? 1 : 0, text: `${lines.join("\n")}\n` };
+  return {
+    exitCode: results.some((result) => result.status !== "ok") ? 1 : 0,
+    text: `${lines.join("\n")}\n`,
+  };
 }
 
 const GithubReleasesSchema = z.array(
@@ -297,33 +246,69 @@ const GithubReleasesSchema = z.array(
   }),
 );
 const PypiSchema = z.object({
-  releases: z.record(z.string(), z.array(z.object({ upload_time_iso_8601: z.string(), yanked: z.boolean().optional() }))).optional(),
+  releases: z
+    .record(
+      z.string(),
+      z.array(
+        z.object({
+          upload_time_iso_8601: z.string(),
+          yanked: z.boolean().optional(),
+        }),
+      ),
+    )
+    .optional(),
 });
 const NpmSchema = z.object({
   time: z.record(z.string(), z.string()).optional(),
   versions: z.record(z.string(), z.unknown()).optional(),
 });
 
-const RELEASE_SOURCES: Readonly<Record<Source, (fetchJson: FetchJson, name: string) => Promise<Release[]>>> = {
+const RELEASE_SOURCES: Readonly<
+  Record<Source, (fetchJson: FetchJson, name: string) => Promise<Release[]>>
+> = {
   github: async (fetchJson, repo) => {
-    const releases = await fetchJson(`https://api.github.com/repos/${repo}/releases?per_page=100`, GithubReleasesSchema);
+    const releases = await fetchJson(
+      `https://api.github.com/repos/${repo}/releases?per_page=100`,
+      GithubReleasesSchema,
+    );
     return releases
-      .filter((release) => release.draft !== true && release.prerelease !== true)
-      .map((release) => ({ publishedAt: release.published_at ?? undefined, version: release.tag_name }));
+      .filter(
+        (release) => release.draft !== true && release.prerelease !== true,
+      )
+      .map((release) => ({
+        publishedAt: release.published_at ?? undefined,
+        version: release.tag_name,
+      }));
   },
   npm: async (fetchJson, name) => {
-    const doc = await fetchJson(`https://registry.npmjs.org/${name.replaceAll("/", "%2F")}`, NpmSchema);
-    return Object.keys(doc.versions ?? {}).map((version) => ({ publishedAt: doc.time?.[version], version }));
+    const doc = await fetchJson(
+      `https://registry.npmjs.org/${name.replaceAll("/", "%2F")}`,
+      NpmSchema,
+    );
+    return Object.keys(doc.versions ?? {}).map((version) => ({
+      publishedAt: doc.time?.[version],
+      version,
+    }));
   },
   pypi: async (fetchJson, name) => {
-    const doc = await fetchJson(`https://pypi.org/pypi/${name}/json`, PypiSchema);
+    const doc = await fetchJson(
+      `https://pypi.org/pypi/${name}/json`,
+      PypiSchema,
+    );
     return Object.entries(doc.releases ?? {})
-      .filter(([, files]) => files.length > 0 && files.every((file) => file.yanked !== true))
-      .map(([version, files]) => ({ publishedAt: files[0]?.upload_time_iso_8601, version }));
+      .filter(
+        ([, files]) =>
+          files.length > 0 && files.every((file) => file.yanked !== true),
+      )
+      .map(([version, files]) => ({
+        publishedAt: files[0]?.upload_time_iso_8601,
+        version,
+      }));
   },
 };
 
-const isMissingFile = (error: unknown): boolean => isRecord(error) && error["code"] === "ENOENT";
+const isMissingFile = (error: unknown): boolean =>
+  isRecord(error) && error["code"] === "ENOENT";
 
 // The Node line from .nvmrc, or from .node-version where a project keeps it there.
 const runtimeLine = (readText: (file: string) => string): string => {
@@ -335,22 +320,51 @@ const runtimeLine = (readText: (file: string) => string): string => {
   }
 };
 
-const PackageJsonSchema = z.object({ engines: z.object({ node: z.string().optional() }).optional() });
+const PackageJsonSchema = z.object({
+  engines: z.object({ node: z.string().optional() }).optional(),
+});
 
 const checkItem = async (
   item: Extract<FreshnessItem, { mechanism: "job" }>,
-  io: { readonly fetchJson: FetchJson; readonly minAgeDays: number; readonly nowMs: number; readonly readText: (file: string) => string },
+  io: {
+    readonly fetchJson: FetchJson;
+    readonly minAgeDays: number;
+    readonly nowMs: number;
+    readonly readText: (file: string) => string;
+  },
 ): Promise<ItemResult> => {
   const { check } = item;
   if (check.kind === "nodeFloor") {
-    const engines = PackageJsonSchema.parse(JSON.parse(io.readText("package.json"))).engines?.node;
-    const index = await io.fetchJson("https://nodejs.org/dist/index.json", NodeIndexSchema);
-    return { name: item.name, ...nodeFloorResult({ engines, index, nvmrc: runtimeLine(io.readText) }) };
+    const engines = PackageJsonSchema.parse(
+      JSON.parse(io.readText("package.json")),
+    ).engines?.node;
+    const index = await io.fetchJson(
+      "https://nodejs.org/dist/index.json",
+      NodeIndexSchema,
+    );
+    return {
+      name: item.name,
+      ...nodeFloorResult({ engines, index, nvmrc: runtimeLine(io.readText) }),
+    };
   }
   const pinned = readPin(io.readText(check.file), check.pattern);
-  const releases = await RELEASE_SOURCES[check.source](io.fetchJson, check.packageName);
-  const latest = newestEligible(releases, { minAgeDays: io.minAgeDays, nowMs: io.nowMs });
-  return { name: item.name, ...pinResult({ howToBump: item.howToBump, minAgeDays: io.minAgeDays, newest: latest, pinned }) };
+  const releases = await RELEASE_SOURCES[check.source](
+    io.fetchJson,
+    check.packageName,
+  );
+  const latest = newestEligible(releases, {
+    minAgeDays: io.minAgeDays,
+    nowMs: io.nowMs,
+  });
+  return {
+    name: item.name,
+    ...pinResult({
+      howToBump: item.howToBump,
+      minAgeDays: io.minAgeDays,
+      newest: latest,
+      pinned,
+    }),
+  };
 };
 
 /**
@@ -368,7 +382,11 @@ export async function checkItems(input: {
   readonly readText: (file: string) => string;
 }): Promise<ItemResult[]> {
   const io = { ...input, minAgeDays: input.list.minimumReleaseAgeDays };
-  return Promise.all(input.list.items.flatMap((item) => (item.mechanism === "job" ? [checkItem(item, io)] : [])));
+  return Promise.all(
+    input.list.items.flatMap((item) =>
+      item.mechanism === "job" ? [checkItem(item, io)] : [],
+    ),
+  );
 }
 
 const fetchJsonWith =
@@ -380,7 +398,9 @@ const fetchJsonWith =
       headers: {
         accept: github ? "application/vnd.github+json" : "application/json",
         "user-agent": "freshness-check",
-        ...(github && token !== undefined && token !== "" ? { authorization: `Bearer ${token}` } : {}),
+        ...(github && token !== undefined && token !== ""
+          ? { authorization: `Bearer ${token}` }
+          : {}),
       },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
@@ -388,11 +408,17 @@ const fetchJsonWith =
     return schema.parse(await response.json());
   };
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
-const readList = (root: string, listPath: string): ReturnType<typeof parseList> => {
+const readList = (
+  root: string,
+  listPath: string,
+): ReturnType<typeof parseList> => {
   try {
-    return parseList(JSON.parse(readFileSync(path.resolve(root, listPath), "utf8")));
+    return parseList(
+      JSON.parse(readFileSync(path.resolve(root, listPath), "utf8")),
+    );
   } catch (error) {
     return { error: [`${listPath}: ${messageOf(error)}`], ok: false };
   }
@@ -418,14 +444,21 @@ async function main(): Promise<number> {
     return report.exitCode;
   } catch (error) {
     process.stderr.write(`${messageOf(error)}\n`);
-    return error instanceof SyntaxError || error instanceof z.ZodError || isMissingFile(error) ? 1 : 2;
+    return error instanceof SyntaxError ||
+      error instanceof z.ZodError ||
+      isMissingFile(error)
+      ? 1
+      : 2;
   }
 }
 
 // Compared through realpath: Node reports a symlinked or junctioned script by its real path.
 const isEntry = (): boolean => {
   try {
-    return import.meta.url === pathToFileURL(realpathSync(process.argv[1] ?? "")).href;
+    return (
+      import.meta.url ===
+      pathToFileURL(realpathSync(process.argv[1] ?? "")).href
+    );
   } catch {
     return false;
   }
