@@ -1,6 +1,7 @@
-// Points on offer per attempt (the same table as the scoring module, which this file avoids
-// importing: it would pull the whole scoring module into the start-up JS).
-const ATTEMPT_POINTS = [1000, 700, 490, 343, 240, 168];
+// Points per attempt (1st attempt = 1000, 6th = 168): 1000 * 0.7 ^ (attempt - 1), rounded.
+// Kept in this small module, not in the scoring module, so that the game state provider does not
+// pull the whole scoring module into the start-up JS.
+export const ATTEMPT_POINTS = [1000, 700, 490, 343, 240, 168];
 
 // Image blur per reveal level (1 = first clue); the last level is sharp.
 const BLUR_LEVELS = [10, 9.5, 8.5, 7.5, 6, 0];

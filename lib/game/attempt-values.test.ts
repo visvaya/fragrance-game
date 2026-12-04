@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { blurLevelAt, potentialScoreAt } from "@/lib/game/attempt-values";
-import { calculateBaseScore } from "@/lib/game/scoring";
 
 describe("potentialScoreAt", () => {
-  it("returns the points of each attempt, as the scoring module awards them", () => {
-    const attempts = [1, 2, 3, 4, 5, 6];
-
-    expect(attempts.map((attempt) => potentialScoreAt(attempt))).toEqual(
-      attempts.map((attempt) => calculateBaseScore(attempt)),
-    );
+  it("returns the points of each attempt", () => {
+    expect(
+      [1, 2, 3, 4, 5, 6].map((attempt) => potentialScoreAt(attempt)),
+    ).toEqual([1000, 700, 490, 343, 240, 168]);
   });
 
   it("stays at the last attempt's points past the last attempt", () => {
