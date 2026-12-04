@@ -11,6 +11,7 @@ import { scrubEvent } from "@/lib/sentry-scrub";
  * production build reports.
  * @param nodeEnv - NODE_ENV of the build.
  * @param deploymentEnv - The host's deployment environment, if it sets one.
+ * @internal
  */
 export function isClientSentryEnabled(
   nodeEnv: string | undefined,

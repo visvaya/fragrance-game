@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 const LOCAL_SITE_URL = "http://localhost:3000";
 
 /** Inputs that can name the public site address, in priority order. */
-export type SiteUrlSources = {
+type SiteUrlSources = {
   /** Whether this is a production build or server, where a localhost fallback would leak into published links. */
   readonly isProduction: boolean;
   /** Production hostname without a scheme, as provided by the hosting platform. */
@@ -20,6 +20,7 @@ export type SiteUrlSources = {
  * arrives as `""`.
  * @throws {Error} In production when no public origin is configured, so
  * canonical links and the sitemap never point at localhost.
+ * @internal
  */
 export function resolveSiteUrl({
   isProduction,

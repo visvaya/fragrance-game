@@ -13,6 +13,7 @@ export type AttemptFeedback = {
 /**
  * Normalizes a note name for comparison: drops trademark signs, material qualifiers
  * (absolute, CO2, resinoid and similar), parenthesised remarks and case.
+ * @internal
  */
 export function cleanNote(note: string | null | undefined): string {
   if (typeof note !== "string") return "";
@@ -110,6 +111,7 @@ export function compareNotes(
 /**
  * Compares perfumer lists case-insensitively: "full" when both name the same perfumers,
  * "partial" when at least one is shared, otherwise "none" (also when either list is empty).
+ * @internal
  */
 export function calculatePerfumerMatch(
   guessPerfumers: (string | null | undefined)[] | null,

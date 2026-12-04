@@ -29,6 +29,7 @@ function baseOptions() {
  * Stores proof that this browser played as the given guest. Call only from a server
  * action, with the id of an anonymous user from `auth.getUser()`.
  * @param guestId - Anonymous user id.
+ * @internal
  */
 export async function issueGuestTicket(guestId: string): Promise<void> {
   const store = await cookies();

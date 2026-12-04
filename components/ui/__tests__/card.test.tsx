@@ -1,29 +1,13 @@
 import { render } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
 
-import {
-  Card,
-  CardHeader,
-  CardFooter,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "../card";
+import { Card } from "../card";
 
 describe("Card", () => {
-  it("matches snapshot with all subcomponents", () => {
+  it("matches snapshot", () => {
     const { asFragment } = render(
-      <Card>
-        <CardHeader>
-          <CardTitle>Card Title</CardTitle>
-          <CardDescription>Card Description</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p>Card Content</p>
-        </CardContent>
-        <CardFooter>
-          <p>Card Footer</p>
-        </CardFooter>
+      <Card className="mt-4">
+        <p>Card Content</p>
       </Card>,
     );
     expect(asFragment()).toMatchSnapshot();

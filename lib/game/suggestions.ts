@@ -123,6 +123,7 @@ function isExactName(
  * "ford" embedded in "Oxford" (score 2).
  * @param suggestion - Suggestion with normalized brand and name.
  * @param normalizedQuery - Query after `searchKey`.
+ * @internal
  */
 export function relevanceScore(
   suggestion: PerfumeSuggestion,

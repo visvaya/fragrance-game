@@ -95,7 +95,7 @@ import type {
   Attempt,
   DailyPerfume,
   GameState,
-} from "../contexts/game-state-context";
+} from "@/lib/game/game-session-state";
 
 // ---------------------------------------------------------------------------
 // Messages and fixtures

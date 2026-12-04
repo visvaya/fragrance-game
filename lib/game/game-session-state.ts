@@ -66,7 +66,10 @@ const PLACEHOLDER_IMAGE_URL = "/placeholder.svg?height=400&width=400";
 /** Image shown while a session has none (before it loads, after a reset). */
 const EMPTY_IMAGE_URL = "/placeholder.svg";
 
-/** Placeholder daily perfume shown while the real challenge loads (avoids null checks). */
+/**
+ * Placeholder daily perfume shown while the real challenge loads (avoids null checks).
+ * @internal
+ */
 export const SKELETON_PERFUME: DailyPerfume = {
   concentration: undefined,
   difficulty: undefined,
@@ -75,7 +78,10 @@ export const SKELETON_PERFUME: DailyPerfume = {
   name: GENERIC_PLACEHOLDER.repeat(5),
 };
 
-/** Row appended to the log when the player skips; nothing matched. */
+/**
+ * Row appended to the log when the player skips; nothing matched.
+ * @internal
+ */
 export const SKIPPED_ATTEMPT: Attempt = {
   brand: "",
   feedback: SKIP_FEEDBACK,

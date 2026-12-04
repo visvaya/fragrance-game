@@ -7,7 +7,9 @@ import { GENERIC_PLACEHOLDER } from "@/lib/constants";
 import { buildRevealedClues } from "@/lib/game/clue-reveal";
 import { noop } from "@/lib/utils";
 
-import { GameStateProvider, type GameState } from "../../contexts";
+import { GameStateProvider } from "../../contexts";
+
+import type { GameState } from "@/lib/game/game-session-state";
 import { PyramidClues } from "../pyramid-clues";
 
 // Mock next-intl

@@ -17,6 +17,7 @@ const withoutFragment = (url: string): string => url.split("#", 1)[0] ?? url;
 /**
  * Replaces the values of sensitive keys with "[REDACTED]", at any depth of objects and arrays.
  * @param data - Breadcrumb data or any nested value.
+ * @internal
  */
 export function redactSensitive(data: unknown): unknown {
   if (Array.isArray(data)) return data.map((item) => redactSensitive(item));

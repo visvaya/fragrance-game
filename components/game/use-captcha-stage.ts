@@ -82,6 +82,7 @@ function moveTo(
  * Next state of the dialog.
  * @param state - Current state.
  * @param event - What happened.
+ * @internal
  */
 export function captchaReducer(
   state: CaptchaState,
