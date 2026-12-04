@@ -89,7 +89,11 @@ describe("Game Actions Integration (Mocked)", () => {
       mockSupabase.maybeSingle.mockImplementation(() =>
         (mockSupabase as any)._lastTable === "daily_challenges"
           ? {
-              data: { challenge_date: "2000-01-01" },
+              data: {
+                challenge_date: "2000-01-01",
+                grace_deadline_at_utc: "2000-01-02T00:00:00Z",
+                mode: "daily",
+              },
               error: null,
             }
           : { data: null, error: null },

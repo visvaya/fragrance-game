@@ -354,6 +354,25 @@ describe("game state writes go through the service role", () => {
     });
   });
 
+  it("reads each row a first guess needs without re-reading what it already has", async () => {
+    const reads: Query[] = [];
+    useClients({ reads, session: makeSession(0) });
+
+    await played(initializeAndGuess(CHALLENGE_ID, GUESS_ID));
+
+    // No start picture or start clues (the move's own response replaces them), and the
+    // picture after the move comes from the known answer and progress, not a session re-read.
+    expect(reads.map(({ table }) => table)).toEqual([
+      "game_sessions", // the player has no session yet
+      "daily_challenges", // the challenge is startable
+      "game_sessions", // the move loads the session it plays in
+      "daily_challenges", // answer, grace deadline and snapshot
+      "perfumes", // the guessed perfume
+      "perfumes", // the answer
+      "perfume_assets", // the picture for the next step
+    ]);
+  });
+
   it.each([
     ["the daily game", async () => initializeGame(), 1],
     ["the first skip", async () => initializeAndSkip(CHALLENGE_ID), 0],
@@ -544,6 +563,32 @@ describe("game state writes go through the service role", () => {
 
       expect(result.sessionId).toBe(SESSION_ID);
       expect(result.answerName).toBe("Coco");
+    });
+
+    it("plays a first guess in the session a parallel start created", async () => {
+      const writes = useClients({
+        admin: {
+          insertError: UNIQUE_VIOLATION,
+          storedByParallelStart: parallelSession("active"),
+        },
+        session: { ...makeSession(1), last_nonce: "n1" },
+      });
+
+      const result = await played(initializeAndGuess(CHALLENGE_ID, GUESS_ID));
+
+      expect(result.sessionId).toBe(SESSION_ID);
+      const update = writes.find(({ op }) => op === "update");
+      expect(update?.eqs["last_nonce"]).toBe("n1");
+    });
+
+    it("shows the last picture when the first move finds the game already finished", async () => {
+      const finished = { ...makeSession(3), status: "won" };
+      useClients({ existing: finished, session: finished });
+
+      const result = await played(initializeAndGuess(CHALLENGE_ID, GUESS_ID));
+
+      expect(result.guessResult.gameStatus).toBe("won");
+      expect(result.imageUrl).toBe("https://assets.test.com/a/6.avif");
     });
 
     it("fails when the conflicting session cannot be read back", async () => {

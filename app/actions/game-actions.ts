@@ -444,34 +444,42 @@ export async function getDailyChallenge(): Promise<DailyChallenge | null> {
   };
 }
 
+/** What a new session needs from its challenge row; the base table allows a null mode. */
+const startableChallengeSchema = publicChallengeSchema
+  .pick({ challenge_date: true, grace_deadline_at_utc: true })
+  .extend({ mode: z.string().nullable() })
+  .nullable();
+
+type StartableChallenge = NonNullable<z.infer<typeof startableChallengeSchema>>;
+
 /**
- * Refuses to start a challenge that does not exist or whose UTC day has not begun.
+ * Refuses to start a challenge that does not exist or whose UTC day has not begun;
+ * returns the challenge row a new session needs.
  */
 async function assertChallengeStartable(
   challengeId: string,
   now: Date,
-): Promise<void> {
+): Promise<StartableChallenge> {
   // The base table, not daily_challenges_public: the view may be limited to a window
   // of recent days, which would hide tomorrow's challenge and report it as missing.
-  const { data: challenge, error } = (await createAdminClient()
+  const { data, error } = await createAdminClient()
     .from("daily_challenges")
-    .select("challenge_date")
+    .select("challenge_date, grace_deadline_at_utc, mode")
     .eq("id", challengeId)
-    .maybeSingle()) as {
-    data: { challenge_date: string } | null;
-    error: unknown;
-  };
+    .maybeSingle();
 
   if (error) {
     console.error("Error loading challenge before start:", error);
     throw new Error("Failed to load challenge");
   }
+  const challenge = startableChallengeSchema.parse(data);
   if (!challenge) {
     throw new Error("Challenge not found");
   }
   if (!isChallengeAvailable(challenge.challenge_date, now)) {
     throw new Error("Challenge not available yet");
   }
+  return challenge;
 }
 
 type ExistingSession = {
@@ -520,9 +528,9 @@ async function resumeGameSession(
     .eq("id", challengeId)
     .single()) as { data: { grace_deadline_at_utc: string } | null };
 
-  const imageUrl = await getImageUrlForStep(session.id);
-  const rawGuesses = session.guesses ?? [];
   const answer = await requireChallengeAnswer(challengeId);
+  const imageUrl = await imageUrlForStep(answer.perfumeId, session);
+  const rawGuesses = session.guesses ?? [];
   const enrichedGuesses = await enrichGuessHistory(rawGuesses, answer.clue);
 
   const { answerConcentration, answerDifficulty, answerName } =
@@ -549,13 +557,24 @@ async function resumeGameSession(
   };
 }
 
-async function createNewGameSession(
+/** A session just opened for a new game: its id, its first nonce and its challenge row. */
+type OpenedSession = {
+  challenge: StartableChallenge;
+  nonce: string;
+  session: { attempts_count: number; id: string; status: string };
+};
+
+/**
+ * Opens a new session for the player, or resumes the one a concurrent request created first.
+ * Rate limited, and only for a challenge whose day has begun.
+ */
+async function openGameSession(
   challengeId: string,
   userId: string,
-): Promise<StartGameResponse> {
+): Promise<OpenedSession | { resumed: StartGameResponse }> {
   await checkRateLimit("startGame", userId);
   const now = new Date();
-  await assertChallengeStartable(challengeId, now);
+  const challenge = await assertChallengeStartable(challengeId, now);
 
   const nonce = generateNonce();
   const { data: session, error: insertError } = await insertGameSession(
@@ -574,7 +593,7 @@ async function createNewGameSession(
   if (isUniqueViolation(insertError)) {
     const stored = await loadPlayerSession(userId, challengeId);
     if (stored) {
-      return resumeGameSession(challengeId, stored);
+      return { resumed: await resumeGameSession(challengeId, stored) };
     }
   }
 
@@ -583,30 +602,35 @@ async function createNewGameSession(
     throw new Error("Failed to create session");
   }
 
-  const imageUrl = await getImageUrlForStep(session.id);
-  const answer = await requireChallengeAnswer(challengeId);
-  const { data: challengeData } = (await createAdminClient()
-    .from("daily_challenges_public")
-    .select("mode, grace_deadline_at_utc")
-    .eq("id", challengeId)
-    .single()) as {
-    data: { grace_deadline_at_utc: string; mode: string } | null;
-  };
-
   Sentry.setUser({ id: userId });
   identifyUser(userId);
   trackEvent(
     "game_started",
     {
       challenge_id: challengeId,
-      mode: challengeData?.mode ?? "daily",
+      mode: challenge.mode ?? "daily",
       session_id: session.id,
     },
     userId,
   );
 
+  return { challenge, nonce, session };
+}
+
+/** Opens a new session and builds its start response: the first picture and the hidden clues. */
+async function createNewGameSession(
+  challengeId: string,
+  userId: string,
+): Promise<StartGameResponse> {
+  const opened = await openGameSession(challengeId, userId);
+  if ("resumed" in opened) return opened.resumed;
+  const { challenge, nonce, session } = opened;
+
+  const answer = await requireChallengeAnswer(challengeId);
+  const imageUrl = await imageUrlForStep(answer.perfumeId, session);
+
   return {
-    graceDeadline: challengeData?.grace_deadline_at_utc ?? "",
+    graceDeadline: challenge.grace_deadline_at_utc,
     guesses: [],
     imageUrl: imageUrl,
     nonce: nonce,
@@ -675,37 +699,16 @@ const uuidSchema = z.string().regex(uuidRegex, "Invalid UUID");
 const MISSING_IMAGE_URL = "/placeholder.svg";
 
 /**
- * URL of the bottle image for the current step of the game.
+ * URL of the bottle image for the step a game is at.
+ * @param perfumeId - The answer perfume of the game's challenge.
+ * @param progress - Attempts used and status of the game, as just read or written.
+ * @param progress.attempts_count - Attempts used so far.
+ * @param progress.status - Game status; a finished game shows the last picture.
  */
-async function getImageUrlForStep(sessionId: string): Promise<string | null> {
-  if (!uuidSchema.safeParse(sessionId).success) {
-    throw new Error("Invalid session ID");
-  }
-
-  const user = await requireUser("getImageUrlForStep: Unauthorized access", {
-    sessionId,
-  });
-
-  const { data: session, error: sessionError } = (await createAdminClient()
-    .from("game_sessions")
-    .select("challenge_id, attempts_count, status")
-    .eq("id", sessionId)
-    .eq("player_id", user.id)
-    .single()) as {
-    data: {
-      attempts_count: number;
-      challenge_id: string;
-      status: string;
-    } | null;
-    error: Error | null;
-  };
-
-  if (sessionError || !session) throw new Error("Session not found");
-
-  const perfumeId = await fetchChallengePerfumeId(session.challenge_id);
-
-  if (perfumeId === undefined) throw new Error("Challenge not found");
-
+async function imageUrlForStep(
+  perfumeId: string,
+  progress: { attempts_count: number; status: string },
+): Promise<string | null> {
   const { data: assets, error: assetsError } = await createAdminClient()
     .from("perfume_assets")
     .select(
@@ -724,10 +727,10 @@ async function getImageUrlForStep(sessionId: string): Promise<string | null> {
     return MISSING_IMAGE_URL;
   }
 
-  const isRevealed = session.status === "won" || session.status === "lost";
+  const isRevealed = progress.status === "won" || progress.status === "lost";
   const step = isRevealed
     ? 6
-    : Math.min(session.attempts_count + 1, MAX_GUESSES);
+    : Math.min(progress.attempts_count + 1, MAX_GUESSES);
   const key = (assets as Record<string, string | undefined>)[
     `image_key_step_${step}`
   ];
@@ -907,7 +910,10 @@ async function playGuess(
     );
   }
 
-  const nextImageUrl = await getImageUrlForStep(sessionId);
+  const nextImageUrl = await imageUrlForStep(
+    challenge.perfume_id,
+    updatedSession,
+  );
 
   return {
     answerConcentration: isGameOver
@@ -1040,7 +1046,10 @@ async function playSkip(
       )
     : {};
 
-  const imageUrl = await getImageUrlForStep(sessionId);
+  const imageUrl = await imageUrlForStep(answer.perfumeId, {
+    attempts_count: nextAttempts,
+    status: newStatus,
+  });
 
   return {
     answerConcentration,
@@ -1247,12 +1256,42 @@ export async function getPlayerDailySession(
   }
 }
 
+/** The session a first move is played in, with the moves it already had. */
+type FirstMoveSession = Pick<
+  StartGameResponse,
+  "guesses" | "imageUrl" | "nonce" | "sessionId"
+>;
+
+/**
+ * The session for a first move: the player's existing one, or a new one opened without the
+ * start response (picture, clues), which the move's own response replaces.
+ */
+async function sessionForFirstMove(
+  challengeId: string,
+): Promise<FirstMoveSession> {
+  const user = await requireUser("startGame: Unauthorized access", {
+    challengeId,
+  });
+  const existing = await loadPlayerSession(user.id, challengeId);
+  if (existing) return resumeGameSession(challengeId, existing);
+
+  const opened = await openGameSession(challengeId, user.id);
+  if ("resumed" in opened) return opened.resumed;
+  return {
+    guesses: [],
+    imageUrl: null,
+    nonce: opened.nonce,
+    sessionId: opened.session.id,
+  };
+}
+
 /** What a first move tells about the session it started, after the move's own image and nonce. */
 function startedSession(
-  session: StartGameResponse,
+  session: FirstMoveSession,
   move: Pick<SubmitGuessResult, "imageUrl" | "newNonce">,
 ) {
   return {
+    // A game already finished elsewhere returns no move picture: the resumed one is its last.
     imageUrl: move.imageUrl ?? session.imageUrl ?? null,
     nonce: move.newNonce,
     // An existing session's moves, which a page rendered without it does not show.
@@ -1281,7 +1320,7 @@ export async function initializeAndGuess(
   const validatedChallengeId = uuidSchema.parse(challengeId);
   const validatedPerfumeId = uuidSchema.parse(perfumeId);
   return catchMoveRefusal(async () => {
-    const session = await startGame(validatedChallengeId);
+    const session = await sessionForFirstMove(validatedChallengeId);
     const guessResult = await playGuess(
       session.sessionId,
       validatedPerfumeId,
@@ -1308,7 +1347,7 @@ export async function initializeAndSkip(challengeId: string): Promise<
   // jscpd:ignore-start -- like initializeAndGuess: the Server Action lint rule wants the parse inside each exported action, and the first moves differ in their move and result key
   const validatedChallengeId = uuidSchema.parse(challengeId);
   return catchMoveRefusal(async () => {
-    const session = await startGame(validatedChallengeId);
+    const session = await sessionForFirstMove(validatedChallengeId);
     const skipResult = await playSkip(session.sessionId, session.nonce);
     return { ...startedSession(session, skipResult), skipResult };
   });

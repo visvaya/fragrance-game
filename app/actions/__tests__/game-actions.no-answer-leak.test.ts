@@ -132,6 +132,7 @@ function resolveQuery(
         data: {
           challenge_date: PUBLIC_CHALLENGE.challenge_date,
           grace_deadline_at_utc: PUBLIC_CHALLENGE.grace_deadline_at_utc,
+          mode: "daily",
           perfume_id: ANSWER_ID,
           snapshot_metadata: PUBLIC_CHALLENGE.snapshot_metadata,
         },

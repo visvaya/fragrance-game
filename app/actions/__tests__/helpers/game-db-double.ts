@@ -230,10 +230,13 @@ function readSession(
     : { data: null, error: null };
 }
 
+/** Columns the availability check of a new session reads from the base table. */
+const STARTABLE_COLUMNS = "challenge_date, grace_deadline_at_utc, mode";
+
 /**
- * The availability check reads `challenge_date` from the base table (today unless
- * overridden). The public view never answers that read, so a check that went back
- * to the view would see no challenge.
+ * The availability check reads the challenge date (today unless overridden), grace deadline
+ * and mode from the base table. The public view never answers that read, so a check that
+ * went back to the view would see no challenge.
  */
 function readChallengeDate(options: AdminOptions): Result {
   if (options.challengeReadFails === true) {
@@ -242,14 +245,21 @@ function readChallengeDate(options: AdminOptions): Result {
   const challengeDate =
     options.challengeDate === undefined ? TODAY : options.challengeDate;
   return {
-    data: challengeDate === null ? null : { challenge_date: challengeDate },
+    data:
+      challengeDate === null
+        ? null
+        : {
+            challenge_date: challengeDate,
+            grace_deadline_at_utc: FAR_DEADLINE,
+            mode: "daily",
+          },
     error: null,
   };
 }
 
 /** The public view: no row for a `challenge_date` read, else today's challenge. */
 function readPublicChallenge(columns: string): Result {
-  if (columns === "challenge_date") return { data: null, error: null };
+  if (columns === STARTABLE_COLUMNS) return { data: null, error: null };
   return {
     data: {
       challenge_date: TODAY,
@@ -292,7 +302,7 @@ function adminResolver(db: SharedRows, options: AdminOptions) {
   return ({ columns, eqs, op, table, values }: Query): Result => {
     switch (table) {
       case "daily_challenges": {
-        if (columns === "challenge_date") return readChallengeDate(options);
+        if (columns === STARTABLE_COLUMNS) return readChallengeDate(options);
         if (columns !== "perfume_id" && options.timingMissing === true) {
           return { data: null, error: null };
         }
