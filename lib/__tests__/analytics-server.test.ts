@@ -19,6 +19,16 @@ const { mockCaptureImmediate, mockIdentifyImmediate, MockPostHog } = vi.hoisted(
 
 vi.mock("posthog-node", () => ({ PostHog: MockPostHog }));
 
+// after() only runs inside a request, so the test keeps its callbacks and runs them on demand.
+const afterCallbacks = vi.hoisted(() => [] as (() => Promise<void>)[]);
+
+vi.mock("next/server", () => ({
+  after: (callback: () => Promise<void>) => afterCallbacks.push(callback),
+}));
+
+const runAfterCallbacks = async () =>
+  Promise.all(afterCallbacks.splice(0).map(async (callback) => callback()));
+
 vi.mock("@/lib/env", () => ({
   env: {
     NEXT_PUBLIC_POSTHOG_HOST: "https://app.posthog.com",
@@ -38,6 +48,7 @@ import { identifyUser, trackEvent } from "../analytics-server";
 describe("analytics-server", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    afterCallbacks.length = 0;
     // Restore default successful implementations
     mockCaptureImmediate.mockResolvedValue(undefined);
     mockIdentifyImmediate.mockResolvedValue(undefined);
@@ -47,8 +58,9 @@ describe("analytics-server", () => {
   it("sends nothing from a preview deployment, so test games stay out of the analytics", async () => {
     deployment.preview = true;
 
-    await trackEvent("game_started", { mode: "daily" }, "user-1");
-    await identifyUser("user-1");
+    trackEvent("game_started", { mode: "daily" }, "user-1");
+    identifyUser("user-1");
+    await runAfterCallbacks();
 
     expect(mockCaptureImmediate).not.toHaveBeenCalled();
     expect(mockIdentifyImmediate).not.toHaveBeenCalled();
@@ -59,10 +71,28 @@ describe("analytics-server", () => {
   });
 
   describe("trackEvent", () => {
+    it("returns before the event is sent and sends it once the response is done", () => {
+      mockCaptureImmediate.mockReturnValue(new Promise(vi.fn()));
+
+      trackEvent("game_started", { mode: "daily" }, "user-1");
+
+      expect(afterCallbacks).toHaveLength(1);
+      expect(mockCaptureImmediate).not.toHaveBeenCalled();
+
+      void runAfterCallbacks();
+
+      expect(mockCaptureImmediate).toHaveBeenCalledWith({
+        distinctId: "user-1",
+        event: "game_started",
+        properties: { mode: "daily" },
+      });
+    });
+
     it("calls captureImmediate with event name and properties", async () => {
       const props = { attempt: 2, perfumeId: "abc-123" };
 
-      await trackEvent("game_guess", props, "user-xyz");
+      trackEvent("game_guess", props, "user-xyz");
+      await runAfterCallbacks();
 
       expect(mockCaptureImmediate).toHaveBeenCalledWith({
         distinctId: "user-xyz",
@@ -72,7 +102,8 @@ describe("analytics-server", () => {
     });
 
     it("uses anon_user as default distinctId", async () => {
-      await trackEvent("page_view");
+      trackEvent("page_view");
+      await runAfterCallbacks();
 
       expect(mockCaptureImmediate).toHaveBeenCalledWith(
         expect.objectContaining({ distinctId: "anon_user" }),
@@ -80,7 +111,8 @@ describe("analytics-server", () => {
     });
 
     it("passes custom distinctId when provided", async () => {
-      await trackEvent("game_won", {}, "custom-user-id");
+      trackEvent("game_won", {}, "custom-user-id");
+      await runAfterCallbacks();
 
       expect(mockCaptureImmediate).toHaveBeenCalledWith(
         expect.objectContaining({ distinctId: "custom-user-id" }),
@@ -95,7 +127,8 @@ describe("analytics-server", () => {
         /* no-op */
       });
 
-      await expect(trackEvent("game_lost")).resolves.toBeUndefined();
+      trackEvent("game_lost");
+      await expect(runAfterCallbacks()).resolves.toEqual([undefined]);
 
       expect(consoleSpy).toHaveBeenCalledWith(
         "Failed to track event (sanitized):",
@@ -109,7 +142,8 @@ describe("analytics-server", () => {
         /* no-op */
       });
 
-      await expect(trackEvent("game_start")).resolves.toBeUndefined();
+      trackEvent("game_start");
+      await expect(runAfterCallbacks()).resolves.toEqual([undefined]);
 
       expect(consoleSpy).toHaveBeenCalledWith(
         "Failed to track event (sanitized):",
@@ -122,7 +156,8 @@ describe("analytics-server", () => {
     it("calls identifyImmediate with distinctId and properties", async () => {
       const props = { email: "test@example.com", plan: "free" };
 
-      await identifyUser("user-abc", props);
+      identifyUser("user-abc", props);
+      await runAfterCallbacks();
 
       expect(mockIdentifyImmediate).toHaveBeenCalledWith({
         distinctId: "user-abc",
@@ -131,7 +166,8 @@ describe("analytics-server", () => {
     });
 
     it("passes empty object as properties when none provided", async () => {
-      await identifyUser("user-abc");
+      identifyUser("user-abc");
+      await runAfterCallbacks();
 
       expect(mockIdentifyImmediate).toHaveBeenCalledWith({
         distinctId: "user-abc",
@@ -147,7 +183,8 @@ describe("analytics-server", () => {
         /* no-op */
       });
 
-      await expect(identifyUser("user-xyz")).resolves.toBeUndefined();
+      identifyUser("user-xyz");
+      await expect(runAfterCallbacks()).resolves.toEqual([undefined]);
 
       expect(consoleSpy).toHaveBeenCalledWith(
         "Failed to identify user (sanitized):",
@@ -161,7 +198,8 @@ describe("analytics-server", () => {
         /* no-op */
       });
 
-      await expect(identifyUser("user-xyz")).resolves.toBeUndefined();
+      identifyUser("user-xyz");
+      await expect(runAfterCallbacks()).resolves.toEqual([undefined]);
 
       expect(consoleSpy).toHaveBeenCalledWith(
         "Failed to identify user (sanitized):",
@@ -176,9 +214,10 @@ describe("analytics-server", () => {
       // Each subsequent call must NOT construct a new instance.
       const callsBefore = MockPostHog.mock.calls.length;
 
-      await trackEvent("event-a");
-      await trackEvent("event-b");
-      await identifyUser("user-1");
+      trackEvent("event-a");
+      trackEvent("event-b");
+      identifyUser("user-1");
+      await runAfterCallbacks();
 
       // No additional constructor calls after the singleton was created
       expect(MockPostHog.mock.calls).toHaveLength(callsBefore);

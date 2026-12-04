@@ -103,8 +103,7 @@ export async function searchPerfumes(
       search,
     );
 
-    // Fire-and-forget analytics
-    void trackEvent(
+    trackEvent(
       "autocomplete_performance_v2",
       {
         attempt: currentAttempt,
@@ -146,7 +145,7 @@ export async function searchPerfumes(
 
   if (dbError) {
     console.error("Autocomplete DB Error:", dbError);
-    void trackEvent(
+    trackEvent(
       "autocomplete_error",
       {
         attempt: currentAttempt,
@@ -167,7 +166,7 @@ export async function searchPerfumes(
     void setCachedAutocomplete(validatedQuery, dbLimit, ranked);
   const found = selectSuggestions(ranked, nq, search);
 
-  void trackEvent(
+  trackEvent(
     "autocomplete_performance_v2",
     {
       attempt: currentAttempt,

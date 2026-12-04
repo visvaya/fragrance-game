@@ -591,8 +591,8 @@ async function createNewGameSession(
   };
 
   Sentry.setUser({ id: userId });
-  await identifyUser(userId);
-  await trackEvent(
+  identifyUser(userId);
+  trackEvent(
     "game_started",
     {
       challenge_id: challengeId,
@@ -650,7 +650,8 @@ async function startDailyGame(): Promise<InitializeGameResponse> {
     }
     console.error("Error in initializeGame:", error);
     Sentry.captureException(error);
-    return { challenge: null, session: null };
+    // Not a day without a puzzle: the client shows a failed start with a retry.
+    throw error;
   }
 }
 
@@ -878,7 +879,7 @@ async function playGuess(
     await ensureGuestTicket(user.id);
   }
 
-  await trackEvent(
+  trackEvent(
     "guess_submitted",
     {
       attempt_number: nextAttempts,
@@ -891,7 +892,7 @@ async function playGuess(
   );
 
   if (ending) {
-    await trackEvent(
+    trackEvent(
       "game_completed",
       {
         attempts: nextAttempts,
@@ -1019,7 +1020,7 @@ async function playSkip(
     await ensureGuestTicket(user.id);
   }
 
-  await trackEvent(
+  trackEvent(
     "attempt_skipped",
     {
       attempt_number: nextAttempts,
