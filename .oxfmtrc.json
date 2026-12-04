@@ -23,7 +23,6 @@
     "test-results",
     "coverage",
     "data",
-    "scripts",
     "*.csv",
     "*.md",
     "*.py",
