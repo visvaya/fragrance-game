@@ -244,6 +244,58 @@ describe("proxy middleware", () => {
       consoleError.mockRestore();
     });
 
+    it("tells the caller to wait a whole window when only the in-memory limit knows", async () => {
+      const consoleError = vi.spyOn(console, "error").mockReturnValue();
+      mockRatelimitLimit.mockRejectedValue(new Error("Redis is down"));
+      const request = async () =>
+        proxy(
+          makeRequest("/api/game/guess", {
+            headers: { "x-forwarded-for": "203.0.113.10" },
+          }),
+        );
+      const sendInTurn = async (times: number): Promise<Response> => {
+        const response = await request();
+        return times === 1 ? response : sendInTurn(times - 1);
+      };
+
+      const response = await sendInTurn(101);
+
+      expect(response.status).toBe(429);
+      expect(response.headers.get("Retry-After")).toBe("60");
+      consoleError.mockRestore();
+    });
+
+    it("sends Retry-After in seconds until the limiter's reset time", async () => {
+      const now = vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
+      mockRatelimitLimit.mockResolvedValueOnce({
+        limit: 100,
+        remaining: 0,
+        reset: 1_700_000_000_000 + 30_500,
+        success: false,
+      });
+
+      const response = await proxy(makeRequest("/api/game/guess"));
+      now.mockRestore();
+
+      expect(response.status).toBe(429);
+      expect(response.headers.get("Retry-After")).toBe("31");
+    });
+
+    it("sends at least one second when the reset time has passed", async () => {
+      const now = vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
+      mockRatelimitLimit.mockResolvedValueOnce({
+        limit: 100,
+        remaining: 0,
+        reset: 1_700_000_000_000 - 5000,
+        success: false,
+      });
+
+      const response = await proxy(makeRequest("/api/game/guess"));
+      now.mockRestore();
+
+      expect(response.headers.get("Retry-After")).toBe("1");
+    });
+
     it("returns 429 when rate limit is exceeded", async () => {
       mockRatelimitLimit.mockResolvedValueOnce({
         limit: 100,

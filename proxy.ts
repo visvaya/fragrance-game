@@ -96,17 +96,24 @@ export async function proxy(request: NextRequest) {
       result === null ? allowedWhileDown("api", ip, API_LIMIT) : result.success;
 
     if (!isAllowed) {
+      // Without Redis the memory limiter does not report its window's end: wait a whole window.
+      const retryAfterSeconds =
+        result === null
+          ? API_LIMIT.windowMs / 1000
+          : Math.max(1, Math.ceil((result.reset - Date.now()) / 1000));
       return NextResponse.json(
         { error: "Rate limit exceeded. Please try again later." },
         {
-          headers:
-            result === null
+          headers: {
+            "Retry-After": retryAfterSeconds.toString(),
+            ...(result === null
               ? {}
               : {
                   "X-RateLimit-Limit": result.limit.toString(),
                   "X-RateLimit-Remaining": result.remaining.toString(),
                   "X-RateLimit-Reset": result.reset.toString(),
-                },
+                }),
+          },
           status: 429,
         },
       );
