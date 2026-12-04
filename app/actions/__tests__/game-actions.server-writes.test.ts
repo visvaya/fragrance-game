@@ -322,9 +322,8 @@ describe("game state writes go through the service role", () => {
   it("tracks the finished game only after it is written", async () => {
     const writes = useClients({ session: makeSession(2) });
     const writtenBeforeTracking: string[][] = [];
-    vi.mocked(trackEvent).mockImplementation(async () => {
+    vi.mocked(trackEvent).mockImplementation(() => {
       writtenBeforeTracking.push(writes.map(({ table }) => table));
-      await Promise.resolve();
     });
 
     await played(submitGuess(SESSION_ID, ANSWER_ID, NONCE));
@@ -376,6 +375,17 @@ describe("game state writes go through the service role", () => {
       expect(writes).toEqual([]);
     },
   );
+
+  it("rejects the daily game when the session cannot be created, so the client shows a failed start", async () => {
+    vi.spyOn(console, "error").mockReturnValue(undefined);
+    useClients({
+      admin: { insertError: { code: "XX000", message: "internal error" } },
+      session: makeSession(0),
+    });
+
+    await expect(initializeGame()).rejects.toThrow("Failed to create session");
+    expect(Sentry.captureException).toHaveBeenCalledOnce();
+  });
 
   it("refuses to start tomorrow's challenge and writes nothing", async () => {
     const writes = useClients({
