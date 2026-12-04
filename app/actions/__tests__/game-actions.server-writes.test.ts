@@ -354,6 +354,25 @@ describe("game state writes go through the service role", () => {
     });
   });
 
+  it("reads each row a first guess needs without re-reading what it already has", async () => {
+    const reads: Query[] = [];
+    useClients({ reads, session: makeSession(0) });
+
+    await played(initializeAndGuess(CHALLENGE_ID, GUESS_ID));
+
+    // No start picture or start clues (the move's own response replaces them), and the
+    // picture after the move comes from the known answer and progress, not a session re-read.
+    expect(reads.map(({ table }) => table)).toEqual([
+      "game_sessions", // the player has no session yet
+      "daily_challenges", // the challenge is startable
+      "game_sessions", // the move loads the session it plays in
+      "daily_challenges", // answer, grace deadline and snapshot
+      "perfumes", // the guessed perfume
+      "perfumes", // the answer
+      "perfume_assets", // the picture for the next step
+    ]);
+  });
+
   it.each([
     ["the daily game", async () => initializeGame(), 1],
     ["the first skip", async () => initializeAndSkip(CHALLENGE_ID), 0],
