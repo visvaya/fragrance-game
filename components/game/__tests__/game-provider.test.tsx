@@ -1,17 +1,15 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+import { allowed } from "@/app/actions/__tests__/helpers/played";
 import * as gameActions from "@/app/actions/game-actions";
 import { HIDDEN_CLUES } from "@/lib/game/clue-reveal";
 import * as getClientModule from "@/lib/supabase/get-client";
 
 import { UIPreferencesProvider } from "../contexts/ui-preferences-context";
 import { GameProvider, useGame } from "../game-provider";
-
-/** An action result that was not rate limited. */
-const allowed = <T,>(value: T) => ({ ok: true as const, value });
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/en",
@@ -198,6 +196,29 @@ describe("GameProvider", () => {
     });
 
     expect(gameActions.initializeGame).toHaveBeenCalled();
+  });
+
+  it("does not start again when a server refresh brings new messages", async () => {
+    const page = (catalog: typeof messages) => (
+      <NextIntlClientProvider locale="en" messages={catalog}>
+        <UIPreferencesProvider>
+          <GameProvider>
+            <TestComponent />
+          </GameProvider>
+        </UIPreferencesProvider>
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(page(messages));
+    await waitFor(() => {
+      expect(screen.getByTestId("daily-brand")).toHaveTextContent("Ch___l");
+    });
+
+    rerender(page({ ...messages }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(gameActions.initializeGame).toHaveBeenCalledTimes(1);
   });
 
   it("handles making a correct guess", async () => {

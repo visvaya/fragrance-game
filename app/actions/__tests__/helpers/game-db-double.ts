@@ -247,11 +247,17 @@ function readChallengeDate(options: AdminOptions): Result {
   };
 }
 
-/** The public view: no row for a `challenge_date` read, else deadline and mode. */
+/** The public view: no row for a `challenge_date` read, else today's challenge. */
 function readPublicChallenge(columns: string): Result {
   if (columns === "challenge_date") return { data: null, error: null };
   return {
-    data: { grace_deadline_at_utc: FAR_DEADLINE, mode: "daily" },
+    data: {
+      challenge_date: TODAY,
+      grace_deadline_at_utc: FAR_DEADLINE,
+      id: CHALLENGE_ID,
+      mode: "daily",
+      snapshot_metadata: {},
+    },
     error: null,
   };
 }

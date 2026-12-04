@@ -4,6 +4,7 @@ import {
   useState,
   // eslint-disable-next-line no-restricted-imports -- subscription: onAuthStateChange listener; orchestration: async auth+challenge+session init
   useEffect,
+  useEffectEvent,
   useReducer,
   useRef,
   type Dispatch,
@@ -105,20 +106,18 @@ export function useGame() {
   };
 }
 
-type ActionMessages = ReturnType<typeof useTranslations<"GameActions">>;
-
 /**
  * Fetches the daily challenge and game session when the page came without an SSR challenge.
  * Includes one automatic retry when the challenge arrives but the session fails.
- * @param tActions - Messages of game actions, for the warning when the fetch was rate limited.
+ * @param onRateLimited - Tells the player to wait when the fetch was rate limited.
  */
-async function fetchChallengeAndSession(tActions: ActionMessages): Promise<{
+async function fetchChallengeAndSession(onRateLimited: () => void): Promise<{
   challenge: DailyChallenge | null;
   session: StartGameResponse | null;
 } | null> {
   const started = await initializeGame();
   if (!started.ok) {
-    toast.warning(tActions("rateLimitError"));
+    onRateLimited();
     return null;
   }
   const { challenge, session } = started.value;
@@ -148,14 +147,14 @@ async function fetchChallengeAndSession(tActions: ActionMessages): Promise<{
  * @param initialChallenge - Challenge rendered on the server, if any.
  * @param dispatch - Game session reducer dispatch.
  * @param setAuthReady - Marks the sign-in as done for the lazy session start.
- * @param tActions - Messages of game actions, for the warning when the fetch was rate limited.
+ * @param onRateLimited - Tells the player to wait when the fetch was rate limited.
  * @returns True when the fetch failed, as opposed to a day without a puzzle.
  */
 async function finishInit(
   initialChallenge: DailyChallenge | null | undefined,
   dispatch: Dispatch<GameSessionAction>,
   setAuthReady: (ready: boolean) => void,
-  tActions: ActionMessages,
+  onRateLimited: () => void,
 ): Promise<boolean> {
   if (initialChallenge) {
     captureAnalyticsEvent("daily_challenge_viewed", {
@@ -167,7 +166,7 @@ async function finishInit(
   }
 
   performance.mark("eauxle:game_fetch_start");
-  const fetched = await fetchChallengeAndSession(tActions).catch(
+  const fetched = await fetchChallengeAndSession(onRateLimited).catch(
     (error: unknown) => {
       console.error(
         "[GameProvider] Fetching the daily challenge failed:",
@@ -233,6 +232,9 @@ export function GameProvider({
   const [authFailed, setAuthFailed] = useState(false);
   const [startFailed, setStartFailed] = useState(false);
   const tActions = useTranslations("GameActions");
+  const warnRateLimited = () => toast.warning(tActions("rateLimitError"));
+  // The start-up effect runs once; the current messages need not restart it.
+  const warnStartRateLimited = useEffectEvent(warnRateLimited);
   const [captcha, captchaDispatch] = useCaptchaStage();
   // Dialogs open over the game; the guest check waits until the last one closes.
   const [openDialogs, setOpenDialogs] = useState(0);
@@ -283,7 +285,12 @@ export function GameProvider({
       : setTimeout(() => setLoading(false), INIT_SAFETY_TIMEOUT_MS);
     try {
       setStartFailed(
-        await finishInit(initialChallenge, dispatch, setAuthReady, tActions),
+        await finishInit(
+          initialChallenge,
+          dispatch,
+          setAuthReady,
+          warnRateLimited,
+        ),
       );
     } catch (error) {
       console.error("Failed to init game after the sign-in", error);
@@ -298,7 +305,9 @@ export function GameProvider({
   const retryStart = async () => {
     setLoading(true);
     try {
-      setStartFailed(await finishInit(null, dispatch, setAuthReady, tActions));
+      setStartFailed(
+        await finishInit(null, dispatch, setAuthReady, warnRateLimited),
+      );
     } finally {
       setLoading(false);
     }
@@ -388,7 +397,12 @@ export function GameProvider({
         }
 
         setStartFailed(
-          await finishInit(initialChallenge, dispatch, setAuthReady, tActions),
+          await finishInit(
+            initialChallenge,
+            dispatch,
+            setAuthReady,
+            warnStartRateLimited,
+          ),
         );
       } catch (error) {
         console.error("Failed to init game", error);
@@ -402,9 +416,9 @@ export function GameProvider({
       }
     };
     return whenIdle(() => void initGame(), AUTH_IDLE_TIMEOUT_MS);
-    // initGame is defined inside this effect and only needs to run once on mount; the dispatch and
-    // tActions (next-intl keeps it per locale) are stable
-  }, [captchaDispatch, initialChallenge, tActions]);
+    // initGame is defined inside this effect and only needs to run once on mount; the dispatch is
+    // stable
+  }, [captchaDispatch, initialChallenge]);
 
   // The daily perfume with the session's current image; React Compiler keeps it stable.
   const activePerfume = { ...game.dailyPerfume, imageUrl: game.imageUrl };

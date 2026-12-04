@@ -8,3 +8,9 @@ export const played = async <T>(
   if (!result.ok) throw new Error(`Action refused: ${result.error}`);
   return result.value;
 };
+
+/** An action result that was not rate limited. */
+export const allowed = <T>(value: T): RateLimited<T> & { ok: true } => ({
+  ok: true,
+  value,
+});

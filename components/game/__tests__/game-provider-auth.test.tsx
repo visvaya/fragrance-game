@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { allowed } from "@/app/actions/__tests__/helpers/played";
 import * as gameActions from "@/app/actions/game-actions";
 import { HIDDEN_CLUES } from "@/lib/game/clue-reveal";
 import { captureAnalyticsEvent } from "@/components/providers/posthog-provider";
@@ -12,9 +13,6 @@ import { UIPreferencesProvider } from "../contexts/ui-preferences-context";
 import { useReportDialogOpen } from "@/components/ui/dialog-open-context";
 
 import { GameProvider, useGame } from "../game-provider";
-
-/** An action result that was not rate limited. */
-const allowed = <T,>(value: T) => ({ ok: true as const, value });
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/en",
