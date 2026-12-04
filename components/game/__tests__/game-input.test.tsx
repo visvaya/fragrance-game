@@ -66,7 +66,7 @@ vi.mock("@/lib/toast", () => ({
 
 import { GameInput } from "../game-input";
 
-import type { DailyPerfume } from "../contexts/game-state-context";
+import type { DailyPerfume } from "@/lib/game/game-session-state";
 
 // ResizeObserver and scrollIntoView are not available in jsdom – provide stubs
 vi.stubGlobal(

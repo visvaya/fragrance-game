@@ -24,6 +24,7 @@ const VERIFY_BASE_DELAY_MS = 50;
  * @param supabase - Browser Supabase client.
  * @param attempt - Zero-based attempt number; callers leave it out.
  * @returns The signed-in user, or null when the session never became readable.
+ * @internal
  */
 export async function verifyAuthSession(
   supabase: SupabaseClient,

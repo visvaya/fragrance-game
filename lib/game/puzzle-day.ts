@@ -66,6 +66,7 @@ export function puzzleEndsAt(challengeDate: string): Date {
  * Returns the UTC day before a given one.
  * @param day - A UTC day, `YYYY-MM-DD`.
  * @returns The day before, `YYYY-MM-DD`.
+ * @internal
  */
 export function previousUtcDay(day: string): string {
   const date = new Date(`${day}T00:00:00Z`);
@@ -80,6 +81,7 @@ export function previousUtcDay(day: string): string {
  * @param requested - The `day` search parameter as the router gives it.
  * @param today - Today's UTC day, `YYYY-MM-DD`.
  * @returns Yesterday when it was requested, otherwise null.
+ * @internal
  */
 export function resumableDay(
   requested: string | string[] | undefined,

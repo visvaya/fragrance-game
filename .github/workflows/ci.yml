@@ -78,8 +78,10 @@ jobs:
         env:
           TITLE: ${{ steps.title.outputs.title }}
         run: pnpm version:check --base HEAD^1 --title="$TITLE"
-      # Unused files, exports and dependencies (knip.json).
+      # Unused files, exports and dependencies (knip.json). The production run leaves tests out,
+      # so an export only its own test calls is reported (tag test-only exports @internal).
       - run: pnpm exec knip
+      - run: pnpm exec knip --production
       # Markdown rules in .markdownlint-cli2.jsonc; the formatter ignores *.md.
       - run: pnpm lint:markdown
       # Relative links and anchors in Markdown, offline (lychee: external links stay unchecked, so

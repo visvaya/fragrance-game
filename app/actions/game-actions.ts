@@ -349,6 +349,7 @@ async function scoreFinishedGame(
 
 /**
  * Pobiera dane codziennego wyzwania (widok publiczny + detale od admina).
+ * @internal
  */
 export async function getDailyChallenge(): Promise<DailyChallenge | null> {
   // daily_challenges_public is a security_invoker view and anon/authenticated have no

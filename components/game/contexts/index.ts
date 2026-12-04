@@ -7,7 +7,6 @@
 
 export {
   type Attempt,
-  type GameState,
   GameStateProvider,
   useGameState,
 } from "./game-state-context";

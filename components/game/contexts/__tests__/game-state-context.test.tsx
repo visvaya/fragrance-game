@@ -9,8 +9,9 @@ import {
   GameStateProvider,
   useGameState,
   type Attempt,
-  type DailyPerfume,
 } from "../game-state-context";
+
+import type { DailyPerfume } from "@/lib/game/game-session-state";
 
 const MOCK_PERFUME: DailyPerfume = {
   concentration: "EDP",

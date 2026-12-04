@@ -13,11 +13,7 @@ import type {
 } from "@/lib/game/game-session-state";
 import type { User } from "@supabase/supabase-js";
 
-export type {
-  Attempt,
-  DailyPerfume,
-  GameState,
-} from "@/lib/game/game-session-state";
+export type { Attempt } from "@/lib/game/game-session-state";
 
 /** Maps server clues to the reveal values exposed by useGameState(). */
 function toRevealValues(clues: RevealedClues) {

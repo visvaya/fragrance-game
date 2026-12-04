@@ -98,6 +98,10 @@ const limitOf = (action: string, requests: number, windowMs: number) => {
   return { limiter: slidingLimiter(`ratelimit:${action}`, rule), rule };
 };
 
+/**
+ * Rate limits per action; exported only for tests.
+ * @internal
+ */
 export const limits = {
   // once per typed query of a signed-in player
   autocomplete: limitOf("autocomplete", 60, MINUTE_MS),
