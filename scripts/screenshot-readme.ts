@@ -16,7 +16,10 @@ const SETTLE_TIMEOUT_MS = 30_000;
 const SETTLE_DELAY_MS = 2000;
 
 /** Loads the page in a fixed window and light scheme, then writes the PNG to `outputPath`. */
-async function captureStartScreen(url: string, outputPath: string): Promise<void> {
+async function captureStartScreen(
+  url: string,
+  outputPath: string,
+): Promise<void> {
   const browser = await chromium.launch();
   try {
     const context = await browser.newContext({

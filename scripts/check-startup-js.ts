@@ -14,16 +14,30 @@ import { isMainModule } from "./is-main";
  */
 const MAX_STARTUP_JS_BYTES = 340_000;
 /** Packages that must load after start-up, through a dynamic `import()`. */
-const FORBIDDEN_AT_STARTUP = ["zod", "@sentry/", "posthog-js", "@supabase/", "sonner/"];
+const FORBIDDEN_AT_STARTUP = [
+  "zod",
+  "@sentry/",
+  "posthog-js",
+  "@supabase/",
+  "sonner/",
+];
 const ANALYZE_PATH = ".next/diagnostics/analyze/data/[locale]/analyze.data";
 
 const analyzeDataSchema = z.object({
-  chunk_groups: z.array(z.object({ kind: z.string(), output_file_indices: z.array(z.number()) })),
+  chunk_groups: z.array(
+    z.object({ kind: z.string(), output_file_indices: z.array(z.number()) }),
+  ),
   chunk_parts: z.array(
-    z.object({ compressed_size: z.number(), output_file_index: z.number(), source_index: z.number() }),
+    z.object({
+      compressed_size: z.number(),
+      output_file_index: z.number(),
+      source_index: z.number(),
+    }),
   ),
   output_files: z.array(z.object({ filename: z.string() })),
-  sources: z.array(z.object({ parent_source_index: z.number().nullish(), path: z.string() })),
+  sources: z.array(
+    z.object({ parent_source_index: z.number().nullish(), path: z.string() }),
+  ),
 });
 
 /** The parts of the `analyze.data` JSON this check reads. */
@@ -33,10 +47,13 @@ export type AnalyzeData = z.infer<typeof analyzeDataSchema>;
 function startupParts(data: AnalyzeData) {
   const files = new Set<number>();
   for (const group of data.chunk_groups) {
-    if (group.kind !== "async") for (const index of group.output_file_indices) files.add(index);
+    if (group.kind !== "async")
+      for (const index of group.output_file_indices) files.add(index);
   }
   return data.chunk_parts.filter(
-    (part) => files.has(part.output_file_index) && data.output_files[part.output_file_index]?.filename.includes("static"),
+    (part) =>
+      files.has(part.output_file_index) &&
+      data.output_files[part.output_file_index]?.filename.includes("static"),
   );
 }
 
@@ -47,7 +64,9 @@ function sourcePath(data: AnalyzeData, index: number): string {
   if (parent == null) return source.path;
   // Directory sources end with a slash ("node_modules/"), so join without doubling it.
   const parentPath = sourcePath(data, parent);
-  return parentPath.endsWith("/") ? `${parentPath}${source.path}` : `${parentPath}/${source.path}`;
+  return parentPath.endsWith("/")
+    ? `${parentPath}${source.path}`
+    : `${parentPath}/${source.path}`;
 }
 
 /**
@@ -55,14 +74,21 @@ function sourcePath(data: AnalyzeData, index: number): string {
  * @param data - Parsed `analyze.data` of one route.
  * @param forbidden - Path fragments of `node_modules` packages that must stay out of start-up.
  */
-export function measureStartup(data: AnalyzeData, forbidden: readonly string[]) {
+export function measureStartup(
+  data: AnalyzeData,
+  forbidden: readonly string[],
+) {
   const parts = startupParts(data);
   const forbiddenPaths = new Set<string>();
   for (const part of parts) {
     const full = sourcePath(data, part.source_index);
-    if (forbidden.some((name) => full.includes(`node_modules/${name}`))) forbiddenPaths.add(full);
+    if (forbidden.some((name) => full.includes(`node_modules/${name}`)))
+      forbiddenPaths.add(full);
   }
-  return { bytes: parts.reduce((sum, part) => sum + part.compressed_size, 0), forbiddenPaths: [...forbiddenPaths] };
+  return {
+    bytes: parts.reduce((sum, part) => sum + part.compressed_size, 0),
+    forbiddenPaths: [...forbiddenPaths],
+  };
 }
 
 /**
@@ -70,7 +96,10 @@ export function measureStartup(data: AnalyzeData, forbidden: readonly string[]) 
  * @param measured - Result of `measureStartup`.
  * @param limit - Highest accepted compressed size in bytes.
  */
-export function startupProblem(measured: ReturnType<typeof measureStartup>, limit: number): string | undefined {
+export function startupProblem(
+  measured: ReturnType<typeof measureStartup>,
+  limit: number,
+): string | undefined {
   if (measured.bytes === 0) {
     return "No start-up JS found in the analyze output: the next analyze data format may have changed; update scripts/check-startup-js.ts.";
   }
@@ -85,9 +114,13 @@ export function startupProblem(measured: ReturnType<typeof measureStartup>, limi
 
 function main(): number {
   const buffer = readFileSync(ANALYZE_PATH);
-  const data = analyzeDataSchema.parse(JSON.parse(buffer.subarray(4, 4 + buffer.readUInt32BE(0)).toString("utf8")));
+  const data = analyzeDataSchema.parse(
+    JSON.parse(buffer.subarray(4, 4 + buffer.readUInt32BE(0)).toString("utf8")),
+  );
   const measured = measureStartup(data, FORBIDDEN_AT_STARTUP);
-  console.log(`Start-up JS: ${measured.bytes} bytes compressed (limit ${MAX_STARTUP_JS_BYTES}).`);
+  console.log(
+    `Start-up JS: ${measured.bytes} bytes compressed (limit ${MAX_STARTUP_JS_BYTES}).`,
+  );
   const problem = startupProblem(measured, MAX_STARTUP_JS_BYTES);
   if (problem !== undefined) console.error(problem);
   return problem === undefined ? 0 : 1;

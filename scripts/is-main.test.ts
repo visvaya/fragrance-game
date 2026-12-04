@@ -17,7 +17,9 @@ describe("isMainModule", () => {
   });
 
   it("is false for another module", () => {
-    expect(isMainModule(scriptUrl, path.resolve("scripts/other.ts"))).toBe(false);
+    expect(isMainModule(scriptUrl, path.resolve("scripts/other.ts"))).toBe(
+      false,
+    );
   });
 
   it("is false without an entry path", () => {

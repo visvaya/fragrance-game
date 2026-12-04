@@ -17,18 +17,26 @@ const HEALTH = z.looseObject({ status: z.unknown(), version: z.unknown() });
  * @param served - Headers of the response.
  * @param expected - Header name to exact value.
  */
-export function headerProblems(served: Headers, expected: Readonly<Record<string, string>>): string[] {
+export function headerProblems(
+  served: Headers,
+  expected: Readonly<Record<string, string>>,
+): string[] {
   return Object.entries(expected).flatMap(([name, value]) => {
     const actual = served.get(name);
-    return actual === value ? [] : [`${name}: ${actual ?? "missing"}, expected ${value}`];
+    return actual === value
+      ? []
+      : [`${name}: ${actual ?? "missing"}, expected ${value}`];
   });
 }
 
 /** Whether the sources hold a nonce with a value (base64 or base64url). */
-const hasNonce = (sources: string[]): boolean => sources.some((source) => /^'nonce-[\w+/-]+={0,2}'$/.test(source));
+const hasNonce = (sources: string[]): boolean =>
+  sources.some((source) => /^'nonce-[\w+/-]+={0,2}'$/.test(source));
 
 const inlineProblem = (name: string, sources: string[] | undefined): string[] =>
-  sources?.includes("'unsafe-inline'") ? [`${name} allows 'unsafe-inline'`] : [];
+  sources?.includes("'unsafe-inline'")
+    ? [`${name} allows 'unsafe-inline'`]
+    : [];
 
 /**
  * Problems of a Content-Security-Policy: scripts must need this response's nonce, inline scripts
@@ -38,7 +46,8 @@ const inlineProblem = (name: string, sources: string[] | undefined): string[] =>
 export function cspProblems(policy: string | null): string[] {
   if (policy === null) return ["Content-Security-Policy: missing"];
   const directives = policy.split(";").map((part) => part.trim().split(/\s+/));
-  const directive = (name: string) => directives.find(([directiveName]) => directiveName === name)?.slice(1);
+  const directive = (name: string) =>
+    directives.find(([directiveName]) => directiveName === name)?.slice(1);
   const scripts = directive("script-src") ?? [];
   // script-src-elem (script elements) and script-src-attr (inline handlers) replace script-src
   // when present, so each one is held to the same rules.
@@ -46,11 +55,17 @@ export function cspProblems(policy: string | null): string[] {
   return [
     ...(hasNonce(scripts) ? [] : ["script-src has no nonce"]),
     ...inlineProblem("script-src", scripts),
-    ...(elements === undefined || hasNonce(elements) ? [] : ["script-src-elem has no nonce"]),
+    ...(elements === undefined || hasNonce(elements)
+      ? []
+      : ["script-src-elem has no nonce"]),
     ...inlineProblem("script-src-elem", elements),
     ...inlineProblem("script-src-attr", directive("script-src-attr")),
-    ...(directive("frame-ancestors")?.join(" ") === "'none'" ? [] : ["frame-ancestors is not 'none'"]),
-    ...(directive("object-src")?.join(" ") === "'none'" ? [] : ["object-src is not 'none'"]),
+    ...(directive("frame-ancestors")?.join(" ") === "'none'"
+      ? []
+      : ["frame-ancestors is not 'none'"]),
+    ...(directive("object-src")?.join(" ") === "'none'"
+      ? []
+      : ["object-src is not 'none'"]),
   ];
 }
 
@@ -59,12 +74,22 @@ export function cspProblems(policy: string | null): string[] {
  * @param status - HTTP status.
  * @param body - The JSON body parsed with HEALTH, or null when it is not such an object.
  */
-export function healthProblems(status: number, body: z.infer<typeof HEALTH> | null): string[] {
+export function healthProblems(
+  status: number,
+  body: z.infer<typeof HEALTH> | null,
+): string[] {
   const fields = body ?? { status: undefined, version: undefined };
   return [
     ...(status === 200 ? [] : [`healthcheck: HTTP ${status}`]),
-    ...(fields.status === "ok" ? [] : [`healthcheck: status ${JSON.stringify(fields.status)}, expected "ok"`]),
-    ...(typeof fields.version === "string" && /^\d+\.\d+\.\d+$/.test(fields.version) ? [] : ["healthcheck: no version"]),
+    ...(fields.status === "ok"
+      ? []
+      : [
+          `healthcheck: status ${JSON.stringify(fields.status)}, expected "ok"`,
+        ]),
+    ...(typeof fields.version === "string" &&
+    /^\d+\.\d+\.\d+$/.test(fields.version)
+      ? []
+      : ["healthcheck: no version"]),
   ];
 }
 
@@ -73,7 +98,10 @@ async function main(siteUrl: string | undefined): Promise<number> {
     console.error("usage: check-live-headers.ts <site-url>");
     return 2;
   }
-  const init = { headers: { "Cache-Control": "no-cache" }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) };
+  const init = {
+    headers: { "Cache-Control": "no-cache" },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  };
   try {
     const page = await fetch(new URL("/en", siteUrl), init);
     // A static file comes from next.config.ts headers, not from the proxy.
@@ -83,16 +111,22 @@ async function main(siteUrl: string | undefined): Promise<number> {
     const problems = [
       ...(page.ok ? [] : [`/en: HTTP ${page.status}`]),
       ...headerProblems(page.headers, SECURITY_HEADERS),
-      ...headerProblems(robots.headers, SECURITY_HEADERS).map((problem) => `/robots.txt ${problem}`),
+      ...headerProblems(robots.headers, SECURITY_HEADERS).map(
+        (problem) => `/robots.txt ${problem}`,
+      ),
       ...cspProblems(page.headers.get("Content-Security-Policy")),
       ...healthProblems(health.status, body.success ? body.data : null),
     ];
-    if (problems.length > 0) console.error(`${siteUrl}:\n${problems.join("\n")}`);
+    if (problems.length > 0)
+      console.error(`${siteUrl}:\n${problems.join("\n")}`);
     return problems.length > 0 ? 1 : 0;
   } catch (error) {
-    console.error(`${siteUrl}: no answer (${error instanceof Error ? error.message : String(error)})`);
+    console.error(
+      `${siteUrl}: no answer (${error instanceof Error ? error.message : String(error)})`,
+    );
     return 2;
   }
 }
 
-if (isMainModule(import.meta.url, process.argv[1])) process.exitCode = await main(process.argv[2]);
+if (isMainModule(import.meta.url, process.argv[1]))
+  process.exitCode = await main(process.argv[2]);

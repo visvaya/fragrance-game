@@ -5,9 +5,12 @@ import { reportProblems, trackedFiles } from "./check-runner";
 
 /** Tracked JavaScript files that stay JavaScript, each with the reason. They are checked by tsc (checkJs). */
 const ALLOWED_JS: Readonly<Record<string, string>> = {
-  "lint/eauxle-plugin.mjs": "oxlint JS plugin format; the plugin API has no usable types for TypeScript",
-  "scripts/check-node-version.mjs": "preinstall guard: must run on a Node release too old for TypeScript",
-  "stryker.config.mjs": "Stryker config: its loader takes JavaScript or JSON config files",
+  "lint/eauxle-plugin.mjs":
+    "oxlint JS plugin format; the plugin API has no usable types for TypeScript",
+  "scripts/check-node-version.mjs":
+    "preinstall guard: must run on a Node release too old for TypeScript",
+  "stryker.config.mjs":
+    "Stryker config: its loader takes JavaScript or JSON config files",
 };
 
 const JS_FILE = /\.(?:js|mjs|cjs|jsx)$/;
@@ -17,10 +20,21 @@ const JS_FILE = /\.(?:js|mjs|cjs|jsx)$/;
  * @param files - Paths from `git ls-files`.
  * @param allowed - Allowed paths mapped to their reasons.
  */
-export function untypedFileProblems(files: readonly string[], allowed: Readonly<Record<string, string>>): string[] {
+export function untypedFileProblems(
+  files: readonly string[],
+  allowed: Readonly<Record<string, string>>,
+): string[] {
   return files
-    .filter((file) => JS_FILE.test(file) && !file.startsWith("public/") && !Object.hasOwn(allowed, file))
-    .map((file) => `${file} is JavaScript: rewrite it in TypeScript, or add it to ALLOWED_JS in scripts/check-typed-files.ts with the reason.`);
+    .filter(
+      (file) =>
+        JS_FILE.test(file) &&
+        !file.startsWith("public/") &&
+        !Object.hasOwn(allowed, file),
+    )
+    .map(
+      (file) =>
+        `${file} is JavaScript: rewrite it in TypeScript, or add it to ALLOWED_JS in scripts/check-typed-files.ts with the reason.`,
+    );
 }
 
 function main(): number {

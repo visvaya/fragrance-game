@@ -7,6 +7,12 @@ import { pathToFileURL } from "node:url";
  * @param moduleUrl - `import.meta.url` of the calling module.
  * @param entryPath - `process.argv[1]`, the path of the started script.
  */
-export function isMainModule(moduleUrl: string, entryPath: string | undefined): boolean {
-  return entryPath !== undefined && moduleUrl === pathToFileURL(path.resolve(entryPath)).href;
+export function isMainModule(
+  moduleUrl: string,
+  entryPath: string | undefined,
+): boolean {
+  return (
+    entryPath !== undefined &&
+    moduleUrl === pathToFileURL(path.resolve(entryPath)).href
+  );
 }

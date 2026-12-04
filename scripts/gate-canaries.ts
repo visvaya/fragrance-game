@@ -56,12 +56,18 @@ export const CANARIES: readonly Canary[] = [
     command: ["pnpm", "typecheck"],
     env: SKIP_ENV,
     expect: ["lib/gate-canary-type.ts"],
-    files: { "lib/gate-canary-type.ts": 'export const gateCanary: number = "x";\n' },
+    files: {
+      "lib/gate-canary-type.ts": 'export const gateCanary: number = "x";\n',
+    },
     gate: "type check",
   },
   {
     command: ["pnpm", "lint:strict"],
-    expect: ["lib/gate-canary-lint.ts", "no-floating-promises", "no-explicit-any"],
+    expect: [
+      "lib/gate-canary-lint.ts",
+      "no-floating-promises",
+      "no-explicit-any",
+    ],
     files: {
       "lib/gate-canary-lint.ts": [
         "/** Canary. */",
@@ -80,7 +86,11 @@ export const CANARIES: readonly Canary[] = [
   },
   {
     command: ["pnpm", "lint:strict"],
-    expect: ["lib/game/gate-canary-layer.ts", "no-restricted-imports", "no-restricted-properties"],
+    expect: [
+      "lib/game/gate-canary-layer.ts",
+      "no-restricted-imports",
+      "no-restricted-properties",
+    ],
     files: {
       "lib/game/gate-canary-layer.ts": [
         'import { gameHeader } from "@/components/game/game-header";',
@@ -108,7 +118,8 @@ export const CANARIES: readonly Canary[] = [
         "});",
         "",
       ].join("\n"),
-      "lib/gate-canary-dead.ts": "/** Canary. */\nexport function gateCanaryDead(): number {\n  return 1;\n}\n",
+      "lib/gate-canary-dead.ts":
+        "/** Canary. */\nexport function gateCanaryDead(): number {\n  return 1;\n}\n",
     },
     gate: "dead code (production)",
   },
@@ -133,13 +144,19 @@ export const CANARIES: readonly Canary[] = [
   {
     command: ["pnpm", "exec", "tsx", "scripts/check-text.ts", "staged"],
     expect: ["lib/gate-canary-text.ts"],
-    files: { "lib/gate-canary-text.ts": `/** Canary ${EM_DASH} planted dash. */\nexport const gateCanaryText = 1;\n` },
+    files: {
+      "lib/gate-canary-text.ts": `/** Canary ${EM_DASH} planted dash. */\nexport const gateCanaryText = 1;\n`,
+    },
     gate: "em dash and emoji scan",
   },
   {
     command: ["pnpm", "format:check"],
-    expect: ["lib/gate-canary-format.ts"],
-    files: { "lib/gate-canary-format.ts": "export const   gateCanaryFormat = {a:1}\n" },
+    expect: ["lib/gate-canary-format.ts", "scripts/gate-canary-format.ts"],
+    files: {
+      "lib/gate-canary-format.ts": "export const   gateCanaryFormat = {a:1}\n",
+      "scripts/gate-canary-format.ts":
+        "export const   gateCanaryFormat = {a:1}\n",
+    },
     gate: "format",
   },
   {
@@ -172,29 +189,43 @@ export const CANARIES: readonly Canary[] = [
   {
     command: ["uv", "run", "ruff", "check", "."],
     expect: ["scripts/gate_canary_ruff.py", "S101"],
-    files: { "scripts/gate_canary_ruff.py": '"""Canary."""\n\n\ndef gate_canary_ruff(value: int) -> int:\n    assert value\n    return value\n' },
+    files: {
+      "scripts/gate_canary_ruff.py":
+        '"""Canary."""\n\n\ndef gate_canary_ruff(value: int) -> int:\n    assert value\n    return value\n',
+    },
     gate: "ruff lint",
   },
   {
     command: ["uv", "run", "ruff", "format", "--check", "."],
     expect: ["scripts/gate_canary_format.py"],
-    files: { "scripts/gate_canary_format.py": '"""Canary."""\nGATE_CANARY = {"a":1}\n' },
+    files: {
+      "scripts/gate_canary_format.py": '"""Canary."""\nGATE_CANARY = {"a":1}\n',
+    },
     gate: "ruff format",
   },
   {
     command: ["uv", "run", "mypy"],
     expect: ["scripts/gate_canary_mypy.py"],
-    files: { "scripts/gate_canary_mypy.py": '"""Canary."""\n\n\ndef gate_canary_mypy(value):\n    return value\n' },
+    files: {
+      "scripts/gate_canary_mypy.py":
+        '"""Canary."""\n\n\ndef gate_canary_mypy(value):\n    return value\n',
+    },
     gate: "mypy strict",
   },
   {
     command: ["uv", "run", "vulture"],
     expect: ["scripts/gate_canary_vulture.py"],
-    files: { "scripts/gate_canary_vulture.py": '"""Canary."""\n\n\ndef gate_canary_unused() -> int:\n    return 1\n' },
+    files: {
+      "scripts/gate_canary_vulture.py":
+        '"""Canary."""\n\n\ndef gate_canary_unused() -> int:\n    return 1\n',
+    },
     gate: "vulture",
   },
   {
-    append: { path: "scripts/catalogue/xsolve.py", text: "\nimport requests  # gate canary\n" },
+    append: {
+      path: "scripts/catalogue/xsolve.py",
+      text: "\nimport requests  # gate canary\n",
+    },
     command: ["uv", "run", "lint-imports"],
     env: { PYTHONPATH: "scripts" },
     expect: ["catalogue.xsolve", "requests"],
@@ -203,9 +234,12 @@ export const CANARIES: readonly Canary[] = [
   },
 ];
 
-type Run = { output: string; status: number; };
+type Run = { output: string; status: number };
 
-function run(command: readonly string[], env: Readonly<Record<string, string>> = {}): Run {
+function run(
+  command: readonly string[],
+  env: Readonly<Record<string, string>> = {},
+): Run {
   const [program = "", ...args] = command;
   const result = spawnSync(program, args, {
     encoding: "utf8",
@@ -213,7 +247,11 @@ function run(command: readonly string[], env: Readonly<Record<string, string>> =
     // pnpm and uv are .cmd shims on Windows, which spawn finds only through a shell.
     shell: process.platform === "win32",
   });
-  const output = `${result.stdout}${result.stderr}${result.error?.message ?? ""}`.replaceAll(String.fromCodePoint(92), "/");
+  const output =
+    `${result.stdout}${result.stderr}${result.error?.message ?? ""}`.replaceAll(
+      String.fromCodePoint(92),
+      "/",
+    );
   return { output, status: result.status ?? 1 };
 }
 
@@ -227,33 +265,45 @@ function git(...args: string[]): string {
  * @param result - Exit status and output of its gate.
  */
 export function canaryProblems(canary: Canary, result: Run): string[] {
-  if (result.status === 0) return [`${canary.gate}: passed on its canary, so the gate is blind (fix the gate)`];
+  if (result.status === 0)
+    return [
+      `${canary.gate}: passed on its canary, so the gate is blind (fix the gate)`,
+    ];
   return canary.expect
     .filter((text) => !result.output.includes(text))
-    .map((text) => `${canary.gate}: failed, but its output does not name "${text}" (a failure caused by something else does not count)`);
+    .map(
+      (text) =>
+        `${canary.gate}: failed, but its output does not name "${text}" (a failure caused by something else does not count)`,
+    );
 }
 
 function plantAndRun(canary: Canary): string[] {
   const paths = Object.keys(canary.files);
-  const original = canary.append ? readFileSync(canary.append.path, "utf8") : undefined;
+  const original = canary.append
+    ? readFileSync(canary.append.path, "utf8")
+    : undefined;
   try {
     for (const [file, text] of Object.entries(canary.files)) {
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, text);
     }
-    if (canary.append && original !== undefined) writeFileSync(canary.append.path, original + canary.append.text);
+    if (canary.append && original !== undefined)
+      writeFileSync(canary.append.path, original + canary.append.text);
     if (paths.length > 0) git("add", "--", ...paths);
     return canaryProblems(canary, run(canary.command, canary.env));
   } finally {
     if (paths.length > 0) git("reset", "-q", "--", ...paths);
     for (const file of paths) rmSync(file, { force: true });
-    if (canary.append && original !== undefined) writeFileSync(canary.append.path, original);
+    if (canary.append && original !== undefined)
+      writeFileSync(canary.append.path, original);
   }
 }
 
 function main(): number {
   if (git("status", "--porcelain") !== "") {
-    console.error("gate-canaries: the working tree is not clean; commit or move your changes first. After an interrupted run: git reset -q, delete the *gate-canary* and *gate_canary* files, and restore scripts/catalogue/xsolve.py.");
+    console.error(
+      "gate-canaries: the working tree is not clean; commit or move your changes first. After an interrupted run: git reset -q, delete the *gate-canary* and *gate_canary* files, and restore scripts/catalogue/xsolve.py.",
+    );
     return 1;
   }
   const gateProblems = CANARIES.flatMap((canary) => {
@@ -262,12 +312,18 @@ function main(): number {
     const found =
       clean.status === 0
         ? plantAndRun(canary)
-        : [`${canary.gate}: fails on the clean checkout, so its canary proves nothing:\n${clean.output.slice(-2000)}`];
+        : [
+            `${canary.gate}: fails on the clean checkout, so its canary proves nothing:\n${clean.output.slice(-2000)}`,
+          ];
     console.log(`${found.length === 0 ? "ok  " : "FAIL"} ${canary.gate}`);
     return found;
   });
   const leftovers =
-    git("status", "--porcelain") === "" ? [] : ["the working tree is not clean after the run: a planted file was left behind"];
+    git("status", "--porcelain") === ""
+      ? []
+      : [
+          "the working tree is not clean after the run: a planted file was left behind",
+        ];
   const problems = [...gateProblems, ...leftovers];
   for (const problem of problems) console.error(problem);
   return problems.length === 0 ? 0 : 1;
