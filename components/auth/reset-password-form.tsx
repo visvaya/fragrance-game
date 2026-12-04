@@ -94,6 +94,7 @@ export function ResetPasswordForm({
     <AuthCard description={t("description")} title={t("title")}>
       <AuthForm form={form} onSubmit={onSubmit}>
         <TextField
+          autoComplete="new-password"
           control={form.control}
           label={t("newPasswordLabel")}
           name="password"
@@ -103,6 +104,7 @@ export function ResetPasswordForm({
         <PasswordStrength password={form.watch("password")} />
 
         <TextField
+          autoComplete="new-password"
           control={form.control}
           label={t("confirmPasswordLabel")}
           name="confirmPassword"

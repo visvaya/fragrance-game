@@ -46,6 +46,7 @@ export function ForgotPasswordForm({
     <AuthCard description={t("description")} title={t("title")}>
       <AuthForm form={form} onSubmit={onSubmit}>
         <TextField
+          autoComplete="email"
           control={form.control}
           label={t("emailLabel")}
           name="email"

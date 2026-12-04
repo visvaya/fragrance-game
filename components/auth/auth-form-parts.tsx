@@ -176,6 +176,8 @@ export function AuthForm<TValues extends FieldValues>({
 }
 
 type TextFieldProperties<TValues extends FieldValues> = {
+  /** Hint for password managers and browser autofill. */
+  readonly autoComplete: "current-password" | "email" | "new-password";
   readonly control: Control<TValues>;
   readonly label: string;
   /** Rendered next to the label, such as a "forgot password" link. */
@@ -187,6 +189,7 @@ type TextFieldProperties<TValues extends FieldValues> = {
 
 /** Labelled input bound to a react-hook-form field, with its validation message. */
 export function TextField<TValues extends FieldValues>({
+  autoComplete,
   control,
   label,
   labelAction,
@@ -209,7 +212,12 @@ export function TextField<TValues extends FieldValues>({
             </div>
           )}
           <FormControl>
-            <Input placeholder={placeholder} type={type} {...field} />
+            <Input
+              autoComplete={autoComplete}
+              placeholder={placeholder}
+              type={type}
+              {...field}
+            />
           </FormControl>
           <FormMessage />
         </FormItem>

@@ -674,3 +674,47 @@ describe("ForgotPasswordForm", () => {
     expect(onLoginClick).toHaveBeenCalled();
   });
 });
+
+describe("autofill hints for password managers", () => {
+  it("marks the sign-in fields as an existing account", () => {
+    render(<LoginForm />);
+    expect(screen.getByLabelText("Auth.login.emailLabel")).toHaveAttribute(
+      "autocomplete",
+      "email",
+    );
+    expect(screen.getByLabelText("Auth.login.passwordLabel")).toHaveAttribute(
+      "autocomplete",
+      "current-password",
+    );
+  });
+
+  it("marks the e-mail field of the sign-up form", () => {
+    render(<RegisterForm />);
+    expect(screen.getByLabelText("Auth.register.emailLabel")).toHaveAttribute(
+      "autocomplete",
+      "email",
+    );
+  });
+
+  it("marks the e-mail field of the password reset request", () => {
+    render(<ForgotPasswordForm />);
+    expect(
+      screen.getByLabelText("Auth.forgotPassword.emailLabel"),
+    ).toHaveAttribute("autocomplete", "email");
+  });
+
+  it.each(["reset", "set"] as const)(
+    "marks both new password fields when the purpose is %s",
+    (purpose) => {
+      render(<ResetPasswordForm purpose={purpose} />);
+      const namespace =
+        purpose === "set" ? "Auth.setPassword" : "Auth.resetPassword";
+      for (const label of ["newPasswordLabel", "confirmPasswordLabel"]) {
+        expect(screen.getByLabelText(`${namespace}.${label}`)).toHaveAttribute(
+          "autocomplete",
+          "new-password",
+        );
+      }
+    },
+  );
+});
