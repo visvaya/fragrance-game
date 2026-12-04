@@ -5,8 +5,8 @@ import { RATE_LIMIT_MESSAGE_PREFIX } from "@/lib/rate-limit-error";
 /** Keys whose values never leave the app: any key containing one of these, in any case. */
 const SENSITIVE_KEY_PARTS = ["email", "password", "token", "secret", "key"];
 
-/** Errors the game throws on purpose (anti-replay nonce mismatch, rate limit); not bugs. */
-const EXPECTED_ERROR_PREFIXES = ["CONFLICT:", RATE_LIMIT_MESSAGE_PREFIX];
+/** Errors the game throws on purpose (rate limit); not bugs. */
+const EXPECTED_ERROR_PREFIXES = [RATE_LIMIT_MESSAGE_PREFIX];
 
 /** Breadcrumb data keys that hold an address. */
 const URL_KEYS = new Set(["from", "to", "url"]);

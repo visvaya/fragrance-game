@@ -24,18 +24,20 @@ import {
   initializeGame,
   resetGame,
   skipAttempt,
+  startGame,
   submitGuess,
 } from "@/app/actions/game-actions";
 import type {
   Attempt,
   GameSessionAction,
   GameState,
+  PuzzleOnScreen,
 } from "@/lib/game/game-session-state";
 import type {
   SkipAttemptResult,
   SubmitGuessResult,
 } from "@/lib/game/move-results";
-import type { RateLimited } from "@/lib/rate-limit-error";
+import type { MoveOutcome } from "@/lib/move-refusal";
 
 type GameActionsContextType = {
   isRateLimited: boolean;
@@ -67,6 +69,8 @@ type GameActionsProviderProperties = {
   gameState: GameState;
   maxAttempts: number;
   nonce: string;
+  /** The puzzle on screen; a move conflict reloads its session, not today's. */
+  puzzle: PuzzleOnScreen | null;
   /** Fetches the daily challenge again after the start-up could not load it. */
   retryStart: () => Promise<void>;
   sessionId: string | null;
@@ -101,7 +105,7 @@ async function resolveGuess(
   perfumeId: string,
   nonce: string,
 ): Promise<
-  RateLimited<{ result: SubmitGuessResult; startedSession?: StartedSession }>
+  MoveOutcome<{ result: SubmitGuessResult; startedSession?: StartedSession }>
 > {
   if (sessionId) {
     const moved = await submitGuess(sessionId, perfumeId, nonce);
@@ -127,7 +131,7 @@ async function resolveSkip(
   challengeId: string | null,
   nonce: string,
 ): Promise<
-  RateLimited<{ result: SkipAttemptResult; startedSession?: StartedSession }>
+  MoveOutcome<{ result: SkipAttemptResult; startedSession?: StartedSession }>
 > {
   if (sessionId) {
     const moved = await skipAttempt(sessionId, nonce);
@@ -163,6 +167,7 @@ export function GameActionsProvider({
   gameState,
   maxAttempts,
   nonce,
+  puzzle,
   retryStart,
   sessionId,
   setLoading,
@@ -195,6 +200,46 @@ export function GameActionsProvider({
     );
   }, [t]);
 
+  /**
+   * A move the session had moved past (another window or device, or a lost response): the
+   * board here is stale, so the session of the puzzle on screen is reloaded from the server,
+   * whose nonce the next move needs. Resuming a session neither creates one nor is rate limited.
+   */
+  const handleMoveConflict = useCallback(async () => {
+    if (!puzzle) {
+      toast.error(t("networkError"));
+      return;
+    }
+    const session = await startGame(puzzle.id);
+    dispatch({
+      challenge: { challenge_date: puzzle.date, id: puzzle.id },
+      session,
+      type: "sessionHydrated",
+    });
+    toast.info(t("moveConflict"));
+  }, [dispatch, puzzle, t]);
+
+  /**
+   * The value of a move the server played, with its lazily started session stored;
+   * undefined after a refusal, which is handled here.
+   */
+  const acceptMove = useCallback(
+    async <T extends { startedSession?: StartedSession }>(
+      resolved: MoveOutcome<T>,
+    ): Promise<T | undefined> => {
+      if (!resolved.ok) {
+        if (resolved.error === "conflict") await handleMoveConflict();
+        else handleRateLimit();
+        return undefined;
+      }
+      const { startedSession } = resolved.value;
+      if (startedSession)
+        dispatch({ session: startedSession, type: "lazySessionStarted" });
+      return resolved.value;
+    },
+    [dispatch, handleMoveConflict, handleRateLimit],
+  );
+
   /** A failed move is logged and shown as a network error. */
   const reportActionError = useCallback(
     (error: unknown, logMessage: string) => {
@@ -222,19 +267,11 @@ export function GameActionsProvider({
     async (perfumeName: string, brand: string, perfumeId: string) => {
       if (!beginAction()) return;
       try {
-        const resolved = await resolveGuess(
-          sessionId,
-          challengeId,
-          perfumeId,
-          nonce,
+        const moved = await acceptMove(
+          await resolveGuess(sessionId, challengeId, perfumeId, nonce),
         );
-        if (!resolved.ok) {
-          handleRateLimit();
-          return;
-        }
-        const { result, startedSession } = resolved.value;
-        if (startedSession)
-          dispatch({ session: startedSession, type: "lazySessionStarted" });
+        if (!moved) return;
+        const { result } = moved;
         dispatch({
           guess: { brand, perfumeId, perfumeName },
           result,
@@ -256,10 +293,10 @@ export function GameActionsProvider({
       }
     },
     [
+      acceptMove,
       beginAction,
       challengeId,
       dispatch,
-      handleRateLimit,
       haptic,
       sessionId,
       nonce,
@@ -271,14 +308,11 @@ export function GameActionsProvider({
   const handleSkip = useCallback(async () => {
     if (!beginAction()) return;
     try {
-      const resolved = await resolveSkip(sessionId, challengeId, nonce);
-      if (!resolved.ok) {
-        handleRateLimit();
-        return;
-      }
-      const { result, startedSession } = resolved.value;
-      if (startedSession)
-        dispatch({ session: startedSession, type: "lazySessionStarted" });
+      const moved = await acceptMove(
+        await resolveSkip(sessionId, challengeId, nonce),
+      );
+      if (!moved) return;
+      const { result } = moved;
       dispatch({ result, type: "skipResolved" });
 
       // Same haptic as a wrong guess, synced with the row highlight
@@ -290,10 +324,10 @@ export function GameActionsProvider({
       setLoading(false);
     }
   }, [
+    acceptMove,
     beginAction,
     challengeId,
     dispatch,
-    handleRateLimit,
     haptic,
     nonce,
     sessionId,

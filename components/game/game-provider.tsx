@@ -447,6 +447,7 @@ export function GameProvider({
         gameState={game.gameState}
         maxAttempts={MAX_GUESSES}
         nonce={game.nonce}
+        puzzle={game.puzzle}
         retryStart={retryStart}
         sessionId={game.sessionId}
         setLoading={setLoading}

@@ -98,9 +98,10 @@ describe("guest ticket on moves", () => {
   it("issues no ticket when the guess hits a nonce conflict", async () => {
     useClients({ session: makeSession(0), user: GUEST });
 
-    await expect(submitGuess(SESSION_ID, GUESS_ID, "99999")).rejects.toThrow(
-      "CONFLICT",
-    );
+    await expect(submitGuess(SESSION_ID, GUESS_ID, "99999")).resolves.toEqual({
+      error: "conflict",
+      ok: false,
+    });
     expect(ensureGuestTicket).not.toHaveBeenCalled();
   });
 
@@ -111,9 +112,10 @@ describe("guest ticket on moves", () => {
       user: GUEST,
     });
 
-    await expect(submitGuess(SESSION_ID, GUESS_ID, NONCE)).rejects.toThrow(
-      "CONFLICT:",
-    );
+    await expect(submitGuess(SESSION_ID, GUESS_ID, NONCE)).resolves.toEqual({
+      error: "conflict",
+      ok: false,
+    });
     expect(ensureGuestTicket).not.toHaveBeenCalled();
   });
 

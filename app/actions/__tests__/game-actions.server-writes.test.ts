@@ -231,9 +231,10 @@ describe("game state writes go through the service role", () => {
       session: makeSession(1),
     });
 
-    await expect(skipAttempt(SESSION_ID, NONCE)).rejects.toThrow(
-      `CONFLICT:${NONCE}`,
-    );
+    await expect(skipAttempt(SESSION_ID, NONCE)).resolves.toEqual({
+      error: "conflict",
+      ok: false,
+    });
   });
 
   it("reports a conflict when the nonce changed before the guess was written", async () => {
@@ -242,9 +243,10 @@ describe("game state writes go through the service role", () => {
       session: makeSession(1),
     });
 
-    await expect(submitGuess(SESSION_ID, GUESS_ID, NONCE)).rejects.toThrow(
-      `CONFLICT:${NONCE}`,
-    );
+    await expect(submitGuess(SESSION_ID, GUESS_ID, NONCE)).resolves.toEqual({
+      error: "conflict",
+      ok: false,
+    });
     expect(Sentry.captureException).not.toHaveBeenCalled();
   });
 
@@ -254,7 +256,6 @@ describe("game state writes go through the service role", () => {
     const move = submitGuess(SESSION_ID, GUESS_ID, NONCE);
 
     await expect(move).rejects.toThrow("Game session update failed");
-    await expect(move).rejects.not.toThrow("CONFLICT:");
     expect(Sentry.captureException).toHaveBeenCalledTimes(1);
     expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error), {
       extra: expect.objectContaining({ dbCode: "57014" }),
@@ -267,7 +268,6 @@ describe("game state writes go through the service role", () => {
     const move = skipAttempt(SESSION_ID, NONCE);
 
     await expect(move).rejects.toThrow("Game session update failed");
-    await expect(move).rejects.not.toThrow("CONFLICT:");
     expect(Sentry.captureException).toHaveBeenCalledTimes(1);
     expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error), {
       extra: expect.objectContaining({ dbCode: "57014" }),
@@ -303,7 +303,7 @@ describe("game state writes go through the service role", () => {
         session: makeSession(5),
       });
 
-      await expect(move()).rejects.toThrow(`CONFLICT:${NONCE}`);
+      await expect(move()).resolves.toEqual({ error: "conflict", ok: false });
     },
   );
 

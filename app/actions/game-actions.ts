@@ -61,6 +61,11 @@ import {
   isRateLimitError,
   type RateLimited,
 } from "@/lib/rate-limit-error";
+import {
+  catchMoveRefusal,
+  MOVE_CONFLICT_MESSAGE,
+  type MoveOutcome,
+} from "@/lib/move-refusal";
 import { checkRateLimit } from "@/lib/redis";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getRequestUser } from "@/lib/supabase/request-user";
@@ -78,20 +83,17 @@ type InitializeGameResponse = {
 
 /**
  * Turns the error of a move write into the error the action throws. No row matched
- * means another move changed the session first: a `CONFLICT:` error carrying the
- * current nonce. Any other database error is reported to Sentry and thrown without
- * that prefix, so error filters do not drop it.
+ * means another move changed the session first: the conflict error, which the action
+ * returns as a refusal. Any other database error is reported to Sentry and thrown.
  * @param error - Database error from the session update, or null when it succeeded.
  * @param sessionId - Session the move was written to.
- * @param currentNonce - Nonce of the session as the action read it.
  */
 function throwIfMoveNotWritten(
   error: SessionWriteResult["error"],
   sessionId: string,
-  currentNonce: number | string,
 ): void {
   if (!error) return;
-  if (isNoRowMatched(error)) throw new Error(`CONFLICT:${currentNonce}`);
+  if (isNoRowMatched(error)) throw new Error(MOVE_CONFLICT_MESSAGE);
   const failure = new Error("Game session update failed");
   Sentry.captureException(failure, {
     extra: { dbCode: error.code, dbError: error.message, sessionId },
@@ -184,7 +186,7 @@ async function loadMoveSession(
 
 /**
  * Common start of a move: authenticates the caller, rate limits the action, loads the
- * session and rejects a stale nonce with `CONFLICT:<current nonce>`.
+ * session and rejects a stale nonce with the conflict error.
  */
 async function beginMove(
   action: "skipAttempt" | "submitGuess",
@@ -201,7 +203,7 @@ async function beginMove(
 
   const session = await loadMoveSession(sessionId, user.id);
   if (String(session.last_nonce) !== clientNonce) {
-    throw new Error(`CONFLICT:${session.last_nonce}`);
+    throw new Error(MOVE_CONFLICT_MESSAGE);
   }
   return { now, session, user };
 }
@@ -874,8 +876,8 @@ async function playGuess(
     },
   );
 
-  throwIfMoveNotWritten(updateError, sessionId, session.last_nonce);
-  if (!updatedSession) throw new Error(`CONFLICT:${session.last_nonce}`);
+  throwIfMoveNotWritten(updateError, sessionId);
+  if (!updatedSession) throw new Error(MOVE_CONFLICT_MESSAGE);
   if (user.is_anonymous === true) {
     await ensureGuestTicket(user.id);
   }
@@ -934,14 +936,14 @@ export async function submitGuess(
   sessionId: string,
   perfumeId: string,
   clientNonce: string,
-): Promise<RateLimited<SubmitGuessResult>> {
+): Promise<MoveOutcome<SubmitGuessResult>> {
   if (!uuidSchema.safeParse(sessionId).success) {
     throw new Error("Invalid session ID");
   }
   if (!uuidSchema.safeParse(perfumeId).success) {
     throw new Error("Invalid perfume ID");
   }
-  return catchRateLimit(async () =>
+  return catchMoveRefusal(async () =>
     playGuess(sessionId, perfumeId, clientNonce),
   );
 }
@@ -1016,7 +1018,7 @@ async function playSkip(
     },
   );
 
-  throwIfMoveNotWritten(updateError, sessionId, session.last_nonce);
+  throwIfMoveNotWritten(updateError, sessionId);
   if (user.is_anonymous === true) {
     await ensureGuestTicket(user.id);
   }
@@ -1058,13 +1060,13 @@ async function playSkip(
 export async function skipAttempt(
   sessionId: string,
   clientNonce: string,
-): Promise<RateLimited<SkipAttemptResult>> {
+): Promise<MoveOutcome<SkipAttemptResult>> {
   // jscpd:ignore-start -- the Server Action lint rule wants a safeParse call inside each exported action, so the check cannot move into a helper
   if (!uuidSchema.safeParse(sessionId).success) {
     throw new Error("Invalid session ID");
   }
   // jscpd:ignore-end
-  return catchRateLimit(async () => playSkip(sessionId, clientNonce));
+  return catchMoveRefusal(async () => playSkip(sessionId, clientNonce));
 }
 
 /**
@@ -1268,7 +1270,7 @@ export async function initializeAndGuess(
   challengeId: string,
   perfumeId: string,
 ): Promise<
-  RateLimited<{
+  MoveOutcome<{
     guessResult: SubmitGuessResult;
     imageUrl: string | null;
     nonce: string;
@@ -1278,7 +1280,7 @@ export async function initializeAndGuess(
 > {
   const validatedChallengeId = uuidSchema.parse(challengeId);
   const validatedPerfumeId = uuidSchema.parse(perfumeId);
-  return catchRateLimit(async () => {
+  return catchMoveRefusal(async () => {
     const session = await startGame(validatedChallengeId);
     const guessResult = await playGuess(
       session.sessionId,
@@ -1295,7 +1297,7 @@ export async function initializeAndGuess(
  * Combines startGame + skipAttempt into a single server roundtrip.
  */
 export async function initializeAndSkip(challengeId: string): Promise<
-  RateLimited<{
+  MoveOutcome<{
     imageUrl: string | null;
     nonce: string;
     priorGuesses: StartGameResponse["guesses"];
@@ -1305,7 +1307,7 @@ export async function initializeAndSkip(challengeId: string): Promise<
 > {
   // jscpd:ignore-start -- like initializeAndGuess: the Server Action lint rule wants the parse inside each exported action, and the first moves differ in their move and result key
   const validatedChallengeId = uuidSchema.parse(challengeId);
-  return catchRateLimit(async () => {
+  return catchMoveRefusal(async () => {
     const session = await startGame(validatedChallengeId);
     const skipResult = await playSkip(session.sessionId, session.nonce);
     return { ...startedSession(session, skipResult), skipResult };

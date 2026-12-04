@@ -38,7 +38,6 @@ describe("redactSensitive", () => {
 
 describe("scrubEvent", () => {
   it("drops the errors the game throws on purpose", () => {
-    expect(scrubEvent(withMessage("CONFLICT: nonce changed"))).toBeNull();
     expect(scrubEvent(withMessage("Rate limit exceeded for guess"))).toBeNull();
   });
 
