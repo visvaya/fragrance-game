@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import createMiddleware from "next-intl/middleware";
 
+import { clientIpFromHeaders } from "@/lib/client-ip";
 import { env } from "@/lib/env";
 import { resolveAssetsHost } from "@/lib/game/asset-url";
 import { createMemoryLimiter } from "@/lib/memory-rate-limit";
@@ -89,7 +90,7 @@ export async function proxy(request: NextRequest) {
   // 1. Rate Limiting
   // Only rate limit API routes
   if (pathname.startsWith("/api")) {
-    const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+    const ip = clientIpFromHeaders(request.headers);
     const result = await limitUnlessDown(ratelimit, ip);
     const isAllowed =
       result === null ? allowedWhileDown("api", ip, API_LIMIT) : result.success;
