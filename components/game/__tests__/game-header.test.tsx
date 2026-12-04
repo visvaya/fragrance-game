@@ -1,6 +1,6 @@
 /**
  * Tests for GameHeader component.
- * Mocks useGame, useUIPreferences, routing, and dynamic modal imports.
+ * Mocks useGameState, useUIPreferences, routing, and dynamic modal imports.
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,16 +10,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // Hoisted mock refs
 // ---------------------------------------------------------------------------
 
-const { mockUseGame, mockUseUIPreferences } = vi.hoisted(() => ({
-  mockUseGame: vi.fn(),
+const { mockUseGameState, mockUseUIPreferences } = vi.hoisted(() => ({
+  mockUseGameState: vi.fn(),
   mockUseUIPreferences: vi.fn(),
 }));
 
-vi.mock("@/components/game/game-provider", () => ({
-  useGame: mockUseGame,
-}));
-
 vi.mock("@/components/game/contexts", () => ({
+  useGameState: mockUseGameState,
   useUIPreferences: mockUseUIPreferences,
 }));
 
@@ -72,54 +69,6 @@ import type { User } from "@supabase/supabase-js";
 // Fixtures
 // ---------------------------------------------------------------------------
 
-const makeDefaultGame = (overrides: Record<string, unknown> = {}) => ({
-  attempts: [],
-  authReady: true,
-  blurLevel: 1,
-  currentAttempt: 1,
-  dailyPerfume: {
-    concentration: "EDP",
-    difficulty: undefined,
-    id: "test-id",
-    imageUrl: "/test.jpg",
-    name: "Sauvage",
-  },
-  gameState: "playing",
-  getBlurLevel: vi.fn().mockReturnValue(1),
-  getPotentialScore: vi.fn().mockReturnValue(1000),
-  getRevealedBrand: vi.fn().mockReturnValue("?????"),
-  getRevealedPerfumer: vi.fn().mockReturnValue("?????"),
-  getRevealedYear: vi.fn().mockReturnValue("????"),
-  isInputFocused: false,
-  isRateLimited: false,
-  loading: false,
-  makeGuess: vi.fn(),
-  maxAttempts: 6,
-  potentialScore: 1000,
-  resetGame: vi.fn(),
-  revealedBrand: "?????",
-  revealedNotes: { base: null, heart: null, top: null },
-  revealedPerfumer: "?????",
-  revealedYear: "????",
-  revealLevel: 1,
-  sessionId: "session-123",
-  sessionReady: true,
-  setIsInputFocused: vi.fn(),
-  skipAttempt: vi.fn(),
-  toggleAutoScroll: vi.fn(),
-  toggleFontScale: vi.fn(),
-  toggleLayoutMode: vi.fn(),
-  toggleTheme: vi.fn(),
-  uiPreferences: {
-    autoScroll: true,
-    fontScale: "default" as const,
-    layoutMode: "default" as const,
-    theme: "light" as const,
-  },
-  user: null as User | null,
-  ...overrides,
-});
-
 const makeDefaultUI = () => ({
   isInputFocused: false,
   setIsInputFocused: vi.fn(),
@@ -136,10 +85,10 @@ const makeDefaultUI = () => ({
 });
 
 function renderHeader(
-  gameOverrides: Record<string, unknown> = {},
+  user: User | null = null,
   uiOverrides: Record<string, unknown> = {},
 ) {
-  mockUseGame.mockReturnValue(makeDefaultGame(gameOverrides));
+  mockUseGameState.mockReturnValue({ user });
   mockUseUIPreferences.mockReturnValue({ ...makeDefaultUI(), ...uiOverrides });
   return render(<GameHeader />);
 }
@@ -276,7 +225,7 @@ describe("GameHeader", () => {
 
   describe("menu content – user state", () => {
     it("shows signIn and createAccount when user is null", () => {
-      renderHeader({ user: null });
+      renderHeader(null);
 
       expect(screen.getByText("signIn")).toBeInTheDocument();
       expect(screen.getByText("createAccount")).toBeInTheDocument();
@@ -284,7 +233,7 @@ describe("GameHeader", () => {
 
     it("shows signIn and createAccount when user is anonymous", () => {
       const anonymousUser = { id: "anon-id", is_anonymous: true } as User;
-      renderHeader({ user: anonymousUser });
+      renderHeader(anonymousUser);
 
       // Anonymous user sees sign-in and create account (profile + signIn + createAccount)
       expect(screen.getByText("signIn")).toBeInTheDocument();
@@ -293,21 +242,21 @@ describe("GameHeader", () => {
 
     it("shows profile button when user is registered", () => {
       const registeredUser = { id: "user-id", is_anonymous: false } as User;
-      renderHeader({ user: registeredUser });
+      renderHeader(registeredUser);
 
       expect(screen.getByText("profile")).toBeInTheDocument();
     });
 
     it("shows signOut when user is registered", () => {
       const registeredUser = { id: "user-id", is_anonymous: false } as User;
-      renderHeader({ user: registeredUser });
+      renderHeader(registeredUser);
 
       expect(screen.getByText("signOut")).toBeInTheDocument();
     });
 
     it("puts signOut below every other menu item", () => {
       const registeredUser = { id: "user-id", is_anonymous: false } as User;
-      renderHeader({ user: registeredUser });
+      renderHeader(registeredUser);
 
       const signOut = screen.getByRole("button", { name: "signOut" });
       const support = screen.getByRole("button", { name: "support" });
@@ -319,7 +268,7 @@ describe("GameHeader", () => {
 
     it("hides signOut for an anonymous player", () => {
       const anonymousUser = { id: "anon-id", is_anonymous: true } as User;
-      renderHeader({ user: anonymousUser });
+      renderHeader(anonymousUser);
 
       expect(
         screen.queryByRole("button", { name: "signOut" }),
@@ -337,7 +286,7 @@ describe("GameHeader", () => {
 
     it("clicking dark mode toggle calls toggleTheme", async () => {
       const toggleTheme = vi.fn();
-      renderHeader({ toggleTheme });
+      renderHeader(null, { toggleTheme });
 
       const darkModeButton = screen
         .getAllByRole("button")
@@ -351,7 +300,7 @@ describe("GameHeader", () => {
 
     it("clicking large text toggle calls toggleFontScale", async () => {
       const toggleFontScale = vi.fn();
-      renderHeader({ toggleFontScale });
+      renderHeader(null, { toggleFontScale });
 
       const fontButton = screen
         .getAllByRole("button")
@@ -364,7 +313,7 @@ describe("GameHeader", () => {
 
     it("clicking auto scroll toggle calls toggleAutoScroll", async () => {
       const toggleAutoScroll = vi.fn();
-      renderHeader({ toggleAutoScroll });
+      renderHeader(null, { toggleAutoScroll });
 
       const autoScrollButton = screen
         .getAllByRole("button")

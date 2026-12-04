@@ -12,7 +12,11 @@ import * as getClientModule from "@/lib/supabase/get-client";
 import { UIPreferencesProvider } from "../contexts/ui-preferences-context";
 import { useReportDialogOpen } from "@/components/ui/dialog-open-context";
 
-import { GameProvider, useGame } from "../game-provider";
+import { useGameActions, useGameState } from "../contexts";
+import { GameProvider } from "../game-provider";
+
+/** State and actions of the game, read the way the board components read them. */
+const useGame = () => ({ ...useGameState(), ...useGameActions() });
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/en",

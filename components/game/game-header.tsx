@@ -26,8 +26,7 @@ import { useScrollDirection } from "@/hooks/use-scroll-direction";
 import { usePathname, useRouter, routing, localeNames } from "@/i18n/routing";
 import { cn } from "@/lib/utils";
 
-import { useUIPreferences } from "./contexts";
-import { useGame } from "./game-provider";
+import { useGameState, useUIPreferences } from "./contexts";
 import { GameTooltip } from "./game-tooltip";
 import { AppearanceToggle, MenuItem } from "./header-menu-parts";
 import { MobileResetItem, ResetButton } from "./reset-controls";
@@ -77,15 +76,15 @@ const AuthModal = dynamic(
  * Game header bar, containing logo, settings menu, help, and statistics.
  */
 export function GameHeader() {
+  const { user } = useGameState();
   const {
+    isInputFocused,
     toggleAutoScroll,
     toggleFontScale,
     toggleLayoutMode,
     toggleTheme,
     uiPreferences,
-    user,
-  } = useGame();
-  const { isInputFocused } = useUIPreferences();
+  } = useUIPreferences();
   const isScrollHidden = useScrollDirection();
   const [showHelpHint, setShowHelpHint] = useState(false);
   const [modals, setModals] = useState({

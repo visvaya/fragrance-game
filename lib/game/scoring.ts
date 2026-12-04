@@ -32,23 +32,12 @@ export function calculateFinalScore(baseScore: number, xSolve: number): number {
 /**
  * Progressively reveals letters in a string from center outward PER WORD
  * @param text - Text to reveal
- * @param percentage - 0-1 matches 0-100%
+ * @param fraction - Share of letters to reveal in each word, from 0 (none) to 1 (all)
  * @returns Masked string preserving separators (spaces only)
  */
-export function revealLetters(text: string, percentage: number): string {
-  // Handle floating point percentage (0.15 vs 15) if needed, based on usage in game-provider
-  // Plan uses 0-100 logic (percentage >= 100).
-  // GameProvider uses [0, 0.15...] (0-1).
-  // Let's normalize. If percentage <= 1, assume it's float (unless 1=1%).
-  // Standardize on 0-100 internally or handle input.
-  // Plan passed "percentage" to Math.round(length * (percentage/100)).
-  // So Plan expects 0-100.
-  // GameProvider passes floats 0.15.
-  // Let's adjust inputs:
-  const pct = percentage <= 1 ? percentage * 100 : percentage;
-
+export function revealLetters(text: string, fraction: number): string {
   if (!text) return "";
-  if (pct >= 100) return text;
+  if (fraction >= 1) return text;
 
   // Separator: ONLY space (always visible, splits words)
   // Letters: ALL other characters including hyphen, period, ampersand, apostrof (masked as MASK_CHAR)
@@ -62,11 +51,11 @@ export function revealLetters(text: string, percentage: number): string {
     if (/^\s+$/.test(token)) return token;
 
     // Mask entire word at 0%
-    if (pct === 0) return MASK_CHAR.repeat(token.length);
+    if (fraction <= 0) return MASK_CHAR.repeat(token.length);
 
     // eslint-disable-next-line unicorn/prefer-spread -- Array.from required; spread operator on string violates @typescript-eslint/no-misused-spread
     const chars = Array.from(token);
-    const lettersToReveal = Math.max(1, Math.round(chars.length * (pct / 100)));
+    const lettersToReveal = Math.max(1, Math.round(chars.length * fraction));
 
     if (lettersToReveal >= chars.length) return token;
 
