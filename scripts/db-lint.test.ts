@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { judgeFindings, parseCsv, parseFindings } from "./db-lint";
 
-const HEADER = "name,title,level,facing,categories,description,detail,remediation,metadata,cache_key";
+const HEADER =
+  "name,title,level,facing,categories,description,detail,remediation,metadata,cache_key";
 const row = (name: string, level: string, key: string, detail = "Detail") =>
   `${name},Title,${level},EXTERNAL,{SECURITY},"Description, with comma",${detail},https://example.test,"{""name"": ""t""}",${key}`;
 
@@ -17,10 +18,19 @@ describe("parseCsv", () => {
 
 describe("parseFindings", () => {
   it("maps rows to findings by header name", () => {
-    const result = parseFindings(`${HEADER}\n${row("rls_disabled", "ERROR", "k1")}\n`);
+    const result = parseFindings(
+      `${HEADER}\n${row("rls_disabled", "ERROR", "k1")}\n`,
+    );
     expect(result).toEqual({
       ok: true,
-      value: [{ cacheKey: "k1", detail: "Detail", level: "ERROR", name: "rls_disabled" }],
+      value: [
+        {
+          cacheKey: "k1",
+          detail: "Detail",
+          level: "ERROR",
+          name: "rls_disabled",
+        },
+      ],
     });
   });
 
@@ -34,7 +44,11 @@ describe("judgeFindings", () => {
   const info = { cacheKey: "k-info", detail: "d", level: "INFO", name: "i" };
 
   it("passes when every WARN or ERROR finding has an exception", () => {
-    expect(judgeFindings([warn, info], { "k-warn": "reason" })).toEqual({ fresh: [], info: [info], stale: [] });
+    expect(judgeFindings([warn, info], { "k-warn": "reason" })).toEqual({
+      fresh: [],
+      info: [info],
+      stale: [],
+    });
   });
 
   it("reports a new WARN or ERROR finding", () => {

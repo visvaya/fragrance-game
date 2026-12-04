@@ -27,7 +27,15 @@ export function parsePackage(raw: unknown): PackageJson {
 }
 
 // What Vercel builds the app from. Tests, notes, CI, scripts and the database do not ship.
-const SHIPPED_PREFIXES = ["app/", "components/", "hooks/", "i18n/", "lib/", "messages/", "public/"];
+const SHIPPED_PREFIXES = [
+  "app/",
+  "components/",
+  "hooks/",
+  "i18n/",
+  "lib/",
+  "messages/",
+  "public/",
+];
 const SHIPPED_FILES = new Set([
   "instrumentation-client.ts",
   "instrumentation.ts",
@@ -61,7 +69,8 @@ function parseVersion(text: string): [number, number, number] {
  */
 export function bumpOfTitle(title: string): Bump {
   const match = TITLE_PATTERN.exec(title);
-  if (match === null) throw new Error(`the title is not a Conventional Commit: "${title}"`);
+  if (match === null)
+    throw new Error(`the title is not a Conventional Commit: "${title}"`);
   if (match[3] === "!") return "major";
   return match[1] === "feat" ? "minor" : "patch";
 }
@@ -80,7 +89,11 @@ export function nextVersion(version: string, bump: Bump): string {
 
 /** package.json as far as the build reads it: all but the version and the scripts other than `build`. */
 const buildInputs = (pkg: PackageJson): string =>
-  JSON.stringify({ ...pkg, scripts: pkg.scripts?.["build"], version: undefined });
+  JSON.stringify({
+    ...pkg,
+    scripts: pkg.scripts?.["build"],
+    version: undefined,
+  });
 
 /**
  * Whether these changed files change what is deployed.
@@ -94,9 +107,13 @@ export function shipsTheApp(
   headPackage: PackageJson,
 ): boolean {
   return changedPaths.some((path) => {
-    if (path === "package.json") return buildInputs(basePackage) !== buildInputs(headPackage);
+    if (path === "package.json")
+      return buildInputs(basePackage) !== buildInputs(headPackage);
     if (TEST_DIRECTORY.test(path) || TEST_FILE.test(path)) return false;
-    return SHIPPED_FILES.has(path) || SHIPPED_PREFIXES.some((prefix) => path.startsWith(prefix));
+    return (
+      SHIPPED_FILES.has(path) ||
+      SHIPPED_PREFIXES.some((prefix) => path.startsWith(prefix))
+    );
   });
 }
 
@@ -124,15 +141,23 @@ export function expectedVersion(pr: PullRequest): string {
  * @param b - Second entry.
  */
 const sameRelease = (a: ChangelogEntry, b: ChangelogEntry): boolean =>
-  a.version === b.version && a.date === b.date && a.notes.length === b.notes.length;
+  a.version === b.version &&
+  a.date === b.date &&
+  a.notes.length === b.notes.length;
 
 /**
  * Whether two change lists hold the same releases in the same order, wording of notes aside.
  * @param a - First list.
  * @param b - Second list.
  */
-const sameReleases = (a: readonly ChangelogEntry[], b: readonly ChangelogEntry[]): boolean =>
-  a.length === b.length && a.every((entry, index) => b[index] !== undefined && sameRelease(entry, b[index]));
+const sameReleases = (
+  a: readonly ChangelogEntry[],
+  b: readonly ChangelogEntry[],
+): boolean =>
+  a.length === b.length &&
+  a.every(
+    (entry, index) => b[index] !== undefined && sameRelease(entry, b[index]),
+  );
 
 /**
  * What is wrong with a pull request's version, or undefined when it is right. The change list must be the
@@ -141,20 +166,33 @@ const sameReleases = (a: readonly ChangelogEntry[], b: readonly ChangelogEntry[]
  * @param pr - Title, changed files, both package.json files and both change lists.
  */
 export function versionProblems(
-  pr: PullRequest & { baseChangelog: readonly ChangelogEntry[]; headChangelog: readonly ChangelogEntry[] },
+  pr: PullRequest & {
+    baseChangelog: readonly ChangelogEntry[];
+    headChangelog: readonly ChangelogEntry[];
+  },
 ): string | undefined {
   const expected = expectedVersion(pr);
   const fix = `update the branch from main, then run \`pnpm version:bump "<title>"\``;
   if (pr.headPackage.version !== expected) {
-    const why = expected === pr.basePackage.version ? "does not change the app" : "changes the app";
+    const why =
+      expected === pr.basePackage.version
+        ? "does not change the app"
+        : "changes the app";
     return `the pull request ${why}, so package.json must say ${expected}, not ${pr.headPackage.version}: ${fix}`;
   }
   const moved = expected !== pr.basePackage.version;
   const published = moved ? pr.headChangelog.slice(1) : pr.headChangelog;
-  if (!sameReleases(published, pr.baseChangelog) || (moved && pr.headChangelog[0]?.version !== expected)) {
+  if (
+    !sameReleases(published, pr.baseChangelog) ||
+    (moved && pr.headChangelog[0]?.version !== expected)
+  ) {
     return `${CHANGELOG_FILE} must be the base's list${moved ? ` with one new entry, ${expected}, on top` : ""}: ${fix}`;
   }
-  if (moved && bumpOfTitle(pr.title) !== "patch" && pr.headChangelog[0]?.notes.length === 0) {
+  if (
+    moved &&
+    bumpOfTitle(pr.title) !== "patch" &&
+    pr.headChangelog[0]?.notes.length === 0
+  ) {
     return `a feature or breaking change needs notes for the players, in English and Polish, on version ${expected} in ${CHANGELOG_FILE}; if players notice nothing, the title is not feat`;
   }
   return undefined;
@@ -170,9 +208,13 @@ function splitChangelog(
   base: readonly ChangelogEntry[],
 ): { own: ChangelogEntry | undefined; releases: readonly ChangelogEntry[] } {
   const rest = head.slice(1);
-  if (head.length === base.length + 1 && sameReleases(rest, base)) return { own: head[0], releases: rest };
+  if (head.length === base.length + 1 && sameReleases(rest, base))
+    return { own: head[0], releases: rest };
   if (sameReleases(head, base)) return { own: undefined, releases: head };
-  const exact = (entry: ChangelogEntry) => base.some((published) => JSON.stringify(published) === JSON.stringify(entry));
+  const exact = (entry: ChangelogEntry) =>
+    base.some(
+      (published) => JSON.stringify(published) === JSON.stringify(entry),
+    );
   return { own: head.find((entry) => !exact(entry)), releases: base };
 }
 
@@ -197,7 +239,10 @@ export function nextChangelog(
   const { own, releases } = splitChangelog(head, base);
   return move.version === base[0]?.version
     ? [...releases]
-    : [{ date: move.date, notes: own?.notes ?? [], version: move.version }, ...releases];
+    : [
+        { date: move.date, notes: own?.notes ?? [], version: move.version },
+        ...releases,
+      ];
 }
 
 /**

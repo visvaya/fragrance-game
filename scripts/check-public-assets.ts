@@ -8,7 +8,15 @@ import path from "node:path";
 import { isMainModule } from "./is-main";
 
 /** Directories and root files whose text may reference a public file. */
-const REFERRER_DIRS = ["app", "components", "hooks", "i18n", "lib", "messages", "public"];
+const REFERRER_DIRS = [
+  "app",
+  "components",
+  "hooks",
+  "i18n",
+  "lib",
+  "messages",
+  "public",
+];
 const REFERRER_FILE = /\.(?:css|html|json|mjs|ts|tsx|webmanifest)$/;
 const TEST_FILE = /\.test\.tsx?|\/__tests__\//;
 
@@ -16,7 +24,18 @@ const TEST_FILE = /\.test\.tsx?|\/__tests__\//;
 const WELL_KNOWN_DIR = ".well-known/";
 
 /** Characters that may precede a file name in a URL, an import, a CSS url() or a string. */
-const NAME_BOUNDARY = new Set(["/", '"', "'", "`", "(", " ", "\t", "\n", "\r", "="]);
+const NAME_BOUNDARY = new Set([
+  "/",
+  '"',
+  "'",
+  "`",
+  "(",
+  " ",
+  "\t",
+  "\n",
+  "\r",
+  "=",
+]);
 
 function mentionsName(text: string, name: string): boolean {
   // Each part but the last ends where an occurrence of the name starts.
@@ -24,7 +43,8 @@ function mentionsName(text: string, name: string): boolean {
     .split(name)
     .slice(0, -1)
     .some((before, index) => {
-      const preceding = before.at(-1) ?? (index === 0 ? undefined : name.at(-1));
+      const preceding =
+        before.at(-1) ?? (index === 0 ? undefined : name.at(-1));
       return preceding === undefined || NAME_BOUNDARY.has(preceding);
     });
 }
@@ -45,7 +65,8 @@ export function unreferencedPublicFiles(
     return !referrers.some(
       (referrer) =>
         referrer.file !== `public/${file}` &&
-        ((file.includes("/") && referrer.text.includes(file)) || mentionsName(referrer.text, name)),
+        ((file.includes("/") && referrer.text.includes(file)) ||
+          mentionsName(referrer.text, name)),
     );
   });
 }
@@ -53,20 +74,31 @@ export function unreferencedPublicFiles(
 function listFiles(dir: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => path.relative(".", path.join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
+    .map((entry) =>
+      path
+        .relative(".", path.join(entry.parentPath, entry.name))
+        .replaceAll("\\", "/"),
+    );
 }
 
 function main(): number {
-  const publicFiles = listFiles("public").map((file) => file.slice("public/".length));
+  const publicFiles = listFiles("public").map((file) =>
+    file.slice("public/".length),
+  );
   const rootFiles = readdirSync(".", { withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name);
-  const referrers = [...rootFiles, ...REFERRER_DIRS.flatMap((dir) => listFiles(dir))]
+  const referrers = [
+    ...rootFiles,
+    ...REFERRER_DIRS.flatMap((dir) => listFiles(dir)),
+  ]
     .filter((file) => REFERRER_FILE.test(file) && !TEST_FILE.test(file))
     .map((file) => ({ file, text: readFileSync(file, "utf8") }));
   const unreferenced = unreferencedPublicFiles(publicFiles, referrers);
   for (const file of unreferenced) {
-    console.error(`public/${file} is not referenced: remove it, or reference it from the code that serves it.`);
+    console.error(
+      `public/${file} is not referenced: remove it, or reference it from the code that serves it.`,
+    );
   }
   return unreferenced.length === 0 ? 0 : 1;
 }
