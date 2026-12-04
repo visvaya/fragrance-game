@@ -58,6 +58,7 @@
     "lint:duplicates": "jscpd . --pattern \"{*.ts,*.mts,{app,lib,components,hooks,scripts,i18n,lint,types}/**/*.{ts,tsx,mjs,css}}\" --similarity && jscpd scripts --format python --similarity && jscpd . --pattern \"{*.ts,*.mts,{lib,hooks,scripts,i18n,lint,types,app/actions,app/api}/**/*.{ts,mjs}}\" --min-tokens 35 --min-lines 4",
     "budget:startup-js": "next analyze --experimental-app-only -o && tsx scripts/check-startup-js.ts",
     "lint:typed-files": "tsx scripts/check-typed-files.ts",
+    "lint:comment-language": "tsx scripts/check-comment-language.ts",
     "version:bump": "tsx scripts/version.ts bump",
     "version:check": "tsx scripts/version.ts check",
     "lint:public-assets": "tsx scripts/check-public-assets.ts",

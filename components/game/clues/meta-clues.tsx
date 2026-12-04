@@ -77,7 +77,7 @@ export const MetaClues = memo(function MetaClues() {
       </div>
 
       <div className="flex flex-1 flex-col gap-5">
-        {/* Marka + Perfumiarz – pełna szerokość */}
+        {/* Brand and perfumer: full width */}
         {clues.slice(0, 2).map((clue) => (
           <div
             className="flex w-full flex-col items-start gap-0.5"
@@ -140,7 +140,7 @@ export const MetaClues = memo(function MetaClues() {
           </div>
         ))}
 
-        {/* Rok + Płeć – siatka 2-kolumnowa */}
+        {/* Year and gender: two-column grid */}
         <div className="grid grid-cols-2 gap-4">
           {clues.slice(2).map((clue) => (
             <div className="flex flex-col items-start gap-0.5" key={clue.key}>

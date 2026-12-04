@@ -5,8 +5,7 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 /**
- * Stopka aplikacji w stylu "Elegant French Perfumery".
- * Zoptymalizowany układ dla różnych rozdzielczości i poprawiona czytelność.
+ * Page footer in the "Elegant French Perfumery" style.
  */
 export function GameFooter() {
   const t = useTranslations("Footer");
