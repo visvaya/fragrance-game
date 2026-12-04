@@ -59,7 +59,7 @@
         "pattern": "^ +version: \"([0-9.]+)\"",
         "pypi": "uv"
       },
-      "howToBump": "raise the setup-uv version in ci.yml and required-version in pyproject.toml together"
+      "howToBump": "raise the setup-uv version in ci.yml and gate-canaries.yml and required-version in pyproject.toml together"
     },
     {
       "name": "splinter.sql",
