@@ -17,9 +17,8 @@ import { getDateLocale } from "@/lib/i18n/date-fns";
 
 import type { Json } from "@/types/supabase";
 
-/** The columns of a `user_sessions` row that the card shows. */
 /**
- * One signed-in session as the card shows it.
+ * The columns of a `user_sessions` row that the card shows.
  * @internal
  */
 export type Session = {

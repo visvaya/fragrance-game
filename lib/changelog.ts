@@ -2,10 +2,7 @@ import { z } from "zod";
 
 import changelog from "./changelog.json";
 
-/**
- * The version as written in package.json and in the git tags (without the leading v).
- * @internal
- */
+/** The version as written in package.json and in the git tags (without the leading v). */
 export const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 /** One thing a player can notice, in both languages of the game. */
@@ -28,7 +25,6 @@ export type ChangelogEntry = z.infer<typeof entrySchema>;
 /**
  * The change list (lib/changelog.json), newest version first, checked at the boundary.
  * @param raw - Parsed JSON of the file.
- * @internal
  */
 export function parseChangelog(raw: unknown): ChangelogEntry[] {
   return changelogSchema.parse(raw);

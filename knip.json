@@ -1,8 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["app/api/**/route.ts!", "scripts/*.ts"],
+  "entry": ["app/api/**/route.ts!", "scripts/*.ts!", "!scripts/*.test.ts!"],
   "project": ["**/*.{ts,tsx,mts,js,jsx}!", "!**/__tests__/**!", "!e2e/**!"],
   "ignore": ["types/supabase.ts"],
-  "ignoreDependencies": ["postcss-load-config", "tailwindcss-animate"],
+  "ignoreDependencies": ["tailwindcss-animate"],
   "ignoreBinaries": ["uv"]
 }
