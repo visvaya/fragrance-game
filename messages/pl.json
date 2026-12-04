@@ -368,9 +368,27 @@
       "manageSessions": "Aktywne sesje",
       "signOutGlobal": "Wyloguj (Wszystkie urządzenia)"
     },
+    "errors": {
+      "captcha_failed": "Weryfikacja captcha nie powiodła się. Odśwież stronę i spróbuj ponownie.",
+      "email_address_invalid": "Ten adres email nie jest akceptowany",
+      "email_exists": "Konto z tym adresem email już istnieje",
+      "email_not_confirmed": "Twój adres email nie został jeszcze potwierdzony. Otwórz link, który ci wysłaliśmy, i zaloguj się.",
+      "invalid_credentials": "Nieprawidłowy email lub hasło",
+      "otp_expired": "Ten link wygasł albo został już użyty. Poproś o nowy.",
+      "over_email_send_rate_limit": "Wysłaliśmy zbyt wiele wiadomości. Spróbuj ponownie za chwilę.",
+      "over_request_rate_limit": "Zbyt wiele prób. Odczekaj kilka minut i spróbuj ponownie.",
+      "reauthentication_needed": "Ze względów bezpieczeństwa zaloguj się ponownie, a potem zmień hasło",
+      "reauthentication_not_valid": "Kod potwierdzający jest nieprawidłowy. Poproś o nowy.",
+      "same_password": "Nowe hasło musi się różnić od obecnego",
+      "session_expired": "Twoja sesja wygasła. Zaloguj się ponownie.",
+      "signup_disabled": "Rejestracja jest teraz wyłączona",
+      "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę.",
+      "user_already_exists": "Konto z tym adresem email już istnieje",
+      "user_banned": "To konto jest zablokowane",
+      "weak_password": "To hasło jest zbyt słabe"
+    },
     "errorWatcher": {
       "authError": "Błąd uwierzytelniania",
-      "unknownError": "Wystąpił nieznany błąd podczas logowania.",
       "linkNotExchanged": "Logowanie przerwano albo link wygasł lub otwarto go w innej przeglądarce. Poproś o nowy link i otwórz go w tej samej przeglądarce."
     },
     "passwordStrength": {

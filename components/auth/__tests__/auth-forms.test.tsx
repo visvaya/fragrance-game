@@ -109,7 +109,7 @@ describe("LoginForm", () => {
 
   it("shows the provider error and stays on the form", async () => {
     mockAuth.signInWithPassword.mockResolvedValue({
-      error: { message: "bad credentials" },
+      error: { code: "invalid_credentials", message: "bad credentials" },
     });
     render(<LoginForm />);
     await userEvent.type(
@@ -126,7 +126,7 @@ describe("LoginForm", () => {
 
     await waitFor(() => {
       expect(mockToast.error).toHaveBeenCalledWith("Auth.login.failed", {
-        description: "bad credentials",
+        description: "Auth.errors.invalid_credentials",
       });
     });
     expect(mockRouter.push).not.toHaveBeenCalled();
@@ -134,6 +134,38 @@ describe("LoginForm", () => {
       screen.getByRole("button", { name: "Auth.login.submit" }),
     ).toBeEnabled();
   });
+
+  it.each([
+    ["email_not_confirmed", "Auth.errors.email_not_confirmed"],
+    ["over_request_rate_limit", "Auth.errors.over_request_rate_limit"],
+    ["a_code_nobody_knows", "Auth.errors.unknown"],
+    [undefined, "Auth.errors.unknown"],
+  ])(
+    "shows the message of the code %s, not the provider text",
+    async (code, message) => {
+      mockAuth.signInWithPassword.mockResolvedValue({
+        error: { code, message: "Email not confirmed" },
+      });
+      render(<LoginForm />);
+      await userEvent.type(
+        screen.getByLabelText("Auth.login.emailLabel"),
+        "a@b.co",
+      );
+      await userEvent.type(
+        screen.getByLabelText("Auth.login.passwordLabel"),
+        "secret",
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Auth.login.submit" }),
+      );
+
+      await waitFor(() => {
+        expect(mockToast.error).toHaveBeenCalledWith("Auth.login.failed", {
+          description: message,
+        });
+      });
+    },
+  );
 
   it("disables the submit button while the request runs", async () => {
     const request = Promise.withResolvers<{ error: null }>();
@@ -296,14 +328,14 @@ describe("LoginForm", () => {
 
     it("needs a new captcha token after a rejected sign-in", async () => {
       mockAuth.signInWithPassword.mockResolvedValue({
-        error: { message: "bad credentials" },
+        error: { code: "invalid_credentials", message: "bad credentials" },
       });
       render(<LoginForm />);
       await userEvent.click(screen.getByRole("button", { name: "captcha" }));
       await fillAndSubmit();
       await waitFor(() => {
         expect(mockToast.error).toHaveBeenCalledWith("Auth.login.failed", {
-          description: "bad credentials",
+          description: "Auth.errors.invalid_credentials",
         });
       });
 
@@ -427,7 +459,7 @@ describe("RegisterForm", () => {
 
   it("titles a provider error as unexpected", async () => {
     mockAuth.signInWithOtp.mockResolvedValue({
-      error: { message: "rate limited" },
+      error: { code: "over_email_send_rate_limit", message: "rate limited" },
     });
     render(<RegisterForm />);
     await fillEmail();
@@ -439,7 +471,7 @@ describe("RegisterForm", () => {
     await waitFor(() => {
       expect(mockToast.error).toHaveBeenCalledWith(
         "Auth.register.unexpectedError",
-        { description: "rate limited" },
+        { description: "Auth.errors.over_email_send_rate_limit" },
       );
     });
   });

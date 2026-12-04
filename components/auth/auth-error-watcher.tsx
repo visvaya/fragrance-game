@@ -6,6 +6,7 @@ import { Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { useTranslations } from "next-intl";
+import { authErrorKey } from "@/lib/auth/auth-error-key";
 import { toast } from "@/lib/toast";
 
 /**
@@ -15,18 +16,21 @@ import { toast } from "@/lib/toast";
 function AuthErrorWatcherInner() {
   const searchParameters = useSearchParams();
   const t = useTranslations("Auth.errorWatcher");
+  const tErrors = useTranslations("Auth.errors");
 
   useEffect(() => {
     // 1. Check query parameters (standard error redirects)
     const error = searchParameters.get("error");
-    const description = searchParameters.get("error_description");
 
     if (error) {
       // Set by the auth callback when the code cannot be exchanged: most often a link opened in
       // another browser (or a mail app's built-in one), which lacks the PKCE verifier.
-      const fallback =
-        error === "AuthCodeError" ? t("linkNotExchanged") : t("unknownError");
-      toast.error(t("authError"), { description: description || fallback });
+      toast.error(t("authError"), {
+        description:
+          error === "AuthCodeError"
+            ? t("linkNotExchanged")
+            : tErrors(authErrorKey(searchParameters.get("error_code"))),
+      });
       return;
     }
 
@@ -36,12 +40,10 @@ function AuthErrorWatcherInner() {
         globalThis.location.hash.slice(1),
       );
       const hashError = hashParameters.get("error");
-      const hashDescription = hashParameters.get("error_description");
 
       if (hashError) {
         toast.error(t("authError"), {
-          description:
-            hashDescription?.replaceAll("+", " ") || t("unknownError"),
+          description: tErrors(authErrorKey(hashParameters.get("error_code"))),
         });
 
         // Clear hash
@@ -52,7 +54,7 @@ function AuthErrorWatcherInner() {
         );
       }
     }
-  }, [searchParameters, t]);
+  }, [searchParameters, t, tErrors]);
 
   return null;
 }

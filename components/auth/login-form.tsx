@@ -16,9 +16,9 @@ import {
   SubmitButton,
   SwitchScreenLink,
   TextField,
-  showProviderError,
   useAuthSubmit,
   useCaptcha,
+  useShowProviderError,
 } from "./auth-form-parts";
 
 export type LoginFormProperties = {
@@ -40,6 +40,7 @@ export function LoginForm({
 }: LoginFormProperties) {
   const { isLoading, submit } = useAuthSubmit();
   const captcha = useCaptcha();
+  const showProviderError = useShowProviderError();
   const router = useRouter();
   const supabase = createClient();
   const t = useTranslations("Auth.login");

@@ -19,8 +19,8 @@ import {
   strongPasswordSchema,
   SubmitButton,
   TextField,
-  showProviderError,
   useAuthSubmit,
+  useShowProviderError,
 } from "./auth-form-parts";
 import { PasswordStrength } from "./password-strength";
 
@@ -37,6 +37,7 @@ export function ResetPasswordForm({
   purpose = "reset",
 }: ResetPasswordFormProperties) {
   const { isLoading, submit } = useAuthSubmit();
+  const showProviderError = useShowProviderError();
   const router = useRouter();
   const supabase = createClient();
   const t = useTranslations(
