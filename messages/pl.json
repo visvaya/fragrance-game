@@ -31,6 +31,7 @@
       "noResults": "Brak wyników",
       "queryTooShort": "Nie ma perfum ani marki o dokładnie takiej nazwie. Wpisz co najmniej 3 litery lub cyfry, aby szukać także we fragmentach nazw perfum i marek.",
       "searchFailed": "Wyszukiwarka chwilowo nie działa. Spróbuj za chwilę.",
+      "searchRateLimited": "Szukasz zbyt często. Poczekaj minutę i spróbuj ponownie.",
       "noPuzzle": "Brak zagadki na dziś",
       "startFailed": "Nie udało się wczytać zagadki",
       "retry": "Spróbuj ponownie",
@@ -81,8 +82,8 @@
     "selectHelper": "Wybierz z listy"
   },
   "GameActions": {
-    "rateLimitError": "Zbyt wiele prób –poczekaj 1 minutę przed kolejnym działaniem.",
-    "networkError": "Coś poszło nie tak –spróbuj ponownie."
+    "rateLimitError": "Zbyt wiele prób – poczekaj 1 minutę przed kolejnym działaniem",
+    "networkError": "Coś poszło nie tak – spróbuj ponownie"
   },
   "GameBoard": {
     "magnifique": "Magnifique!",
@@ -187,13 +188,13 @@
     "noteCount": "nuty: {count}",
     "noteCountUnknown": "nuty: <q>?</q>",
     "linearProfileTooltip": "W 1. próbie liczba ukrytych nut nie jest podana",
-    "linearMeaning": "Profil linearny –kompozycja bez klasycznego podziału na głowę, serce i bazę. Pojedyncze nuty są odsłaniane z każdą kolejną próbą.",
+    "linearMeaning": "Profil linearny – kompozycja bez klasycznego podziału na głowę, serce i bazę. Pojedyncze nuty są odsłaniane z każdą kolejną próbą.",
     "pyramid": "Piramida",
     "top": "Głowa",
     "heart": "Serce",
     "base": "Baza",
-    "hiddenNotes": "Liczba i długość nut ukryta w próbie {attempt}.",
-    "hiddenNote": "Ukryte w próbie {attempt}.",
+    "hiddenNotes": "Liczba i długość nut ukryta w próbie {attempt}",
+    "hiddenNote": "Ukryte w próbie {attempt}",
     "letters": "Liczba liter: {count}"
   },
   "MetaClues": {
@@ -207,9 +208,9 @@
     "gender": "Płeć",
     "unknown": "Nieznane",
     "dataUnavailable": "Brak danych w bazie",
-    "hiddenAttempt": "Ukryte w próbie {attempt}.",
-    "fullyHidden": "Całkowicie ukryte w próbie {attempt}.",
-    "partiallyHidden": "Częściowo ukryte w próbie {attempt}.",
+    "hiddenAttempt": "Ukryte w próbie {attempt}",
+    "fullyHidden": "Całkowicie ukryte w próbie {attempt}",
+    "partiallyHidden": "Częściowo ukryte w próbie {attempt}",
     "genderHiddenUntil": "Odkrywana od 4. próby",
     "letters": "Liczba liter: {count}"
   },
@@ -241,10 +242,10 @@
       "perfumerPartial": "Perfumiarz: Częściowe dopasowanie",
       "perfumerIncorrect": "Perfumiarz: Niepoprawny",
       "yearCorrect": "Rok: Poprawny",
-      "yearCloseHigher": "Rok: Blisko. Spróbuj nieco nowszego rocznika (1-3 lata różnicy)",
-      "yearCloseLower": "Rok: Blisko. Spróbuj nieco starszego rocznika (1-3 lata różnicy)",
-      "yearWrongHigher": "Rok: Niepoprawny. Spróbuj znacznie nowszego rocznika",
-      "yearWrongLower": "Rok: Niepoprawny. Spróbuj znacznie starszego rocznika",
+      "yearCloseHigher": "Rok: Blisko. Spróbuj nieco nowszego rocznika (1-3 lata różnicy).",
+      "yearCloseLower": "Rok: Blisko. Spróbuj nieco starszego rocznika (1-3 lata różnicy).",
+      "yearWrongHigher": "Rok: Niepoprawny. Spróbuj znacznie nowszego rocznika.",
+      "yearWrongLower": "Rok: Niepoprawny. Spróbuj znacznie starszego rocznika.",
       "genderUnknown": "Płeć: Nieznana",
       "genderCorrect": "Płeć: Poprawna",
       "genderHidden": "Płeć: Odkrywana od 4. próby",
@@ -334,7 +335,7 @@
       "submit": "Wyślij link",
       "backToLogin": "Powrót do logowania",
       "success": "Sprawdź email",
-      "successDescription": "Jeśli konto istnieje, wysłaliśmy instrukcje resetowania hasła.",
+      "successDescription": "Jeśli konto istnieje, wysłaliśmy instrukcje resetowania hasła",
       "error": "Nie udało się wysłać emaila",
       "invalidEmail": "Nieprawidłowy adres email",
       "captchaError": "Proszę potwierdzić weryfikację captcha"
@@ -367,9 +368,27 @@
       "manageSessions": "Aktywne sesje",
       "signOutGlobal": "Wyloguj (Wszystkie urządzenia)"
     },
+    "errors": {
+      "captcha_failed": "Weryfikacja captcha nie powiodła się. Odśwież stronę i spróbuj ponownie.",
+      "email_address_invalid": "Ten adres email nie jest akceptowany",
+      "email_exists": "Konto z tym adresem email już istnieje",
+      "email_not_confirmed": "Twój adres email nie został jeszcze potwierdzony. Otwórz link, który ci wysłaliśmy, i zaloguj się.",
+      "invalid_credentials": "Nieprawidłowy email lub hasło",
+      "otp_expired": "Ten link wygasł albo został już użyty. Poproś o nowy.",
+      "over_email_send_rate_limit": "Wysłaliśmy zbyt wiele wiadomości. Spróbuj ponownie za chwilę.",
+      "over_request_rate_limit": "Zbyt wiele prób. Odczekaj kilka minut i spróbuj ponownie.",
+      "reauthentication_needed": "Ze względów bezpieczeństwa zaloguj się ponownie, a potem zmień hasło",
+      "reauthentication_not_valid": "Kod potwierdzający jest nieprawidłowy. Poproś o nowy.",
+      "same_password": "Nowe hasło musi się różnić od obecnego",
+      "session_expired": "Twoja sesja wygasła. Zaloguj się ponownie.",
+      "signup_disabled": "Rejestracja jest teraz wyłączona",
+      "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę.",
+      "user_already_exists": "Konto z tym adresem email już istnieje",
+      "user_banned": "To konto jest zablokowane",
+      "weak_password": "To hasło jest zbyt słabe"
+    },
     "errorWatcher": {
       "authError": "Błąd uwierzytelniania",
-      "unknownError": "Wystąpił nieznany błąd podczas logowania.",
       "linkNotExchanged": "Logowanie przerwano albo link wygasł lub otwarto go w innej przeglądarce. Poproś o nowy link i otwórz go w tej samej przeglądarce."
     },
     "passwordStrength": {
@@ -427,7 +446,7 @@
     "cancel": "Nie dołączaj",
     "cancelConfirm": "Gry z wcześniejszych dni rozegrane bez konta przepadną i nie da się ich odzyskać. Kontynuować?",
     "cancelConfirmToday": "Gry z wcześniejszych dni rozegrane bez konta przepadną i nie da się ich odzyskać. Dzisiejsza zagadka zostaje na koncie z twoimi próbami. Kontynuować?",
-    "success": "Gry dołączone do konta.",
+    "success": "Gry dołączone do konta",
     "error": "Nie udało się dołączyć gier. Spróbuj ponownie.",
     "declineError": "Nie udało się zapisać wyboru. Spróbuj ponownie."
   },

@@ -31,6 +31,7 @@
       "noResults": "No results found",
       "queryTooShort": "No perfume or brand has exactly this name. Type at least 3 letters or digits to search inside perfume and brand names.",
       "searchFailed": "Search is not working right now. Try again in a moment.",
+      "searchRateLimited": "You are searching too often. Wait a minute and try again.",
       "noPuzzle": "No puzzle today",
       "startFailed": "Today's puzzle could not load",
       "retry": "Try again",
@@ -81,8 +82,8 @@
     "selectHelper": "Select from list"
   },
   "GameActions": {
-    "rateLimitError": "Too many requests –please wait 1 minute before trying again.",
-    "networkError": "Something went wrong –please try again."
+    "rateLimitError": "Too many requests – please wait 1 minute before trying again",
+    "networkError": "Something went wrong – please try again"
   },
   "GameBoard": {
     "magnifique": "Magnifique!",
@@ -187,7 +188,7 @@
     "noteCount": "notes: {count}",
     "noteCountUnknown": "notes: <q>?</q>",
     "linearProfileTooltip": "In the 1st attempt, the total number of masked notes is hidden",
-    "linearMeaning": "Linear profile –there is no classic top, heart, and base division. Individual notes are gradually revealed with each attempt.",
+    "linearMeaning": "Linear profile – there is no classic top, heart, and base division. Individual notes are gradually revealed with each attempt.",
     "pyramid": "Pyramid",
     "top": "Top",
     "heart": "Heart",
@@ -241,10 +242,10 @@
       "perfumerPartial": "Perfumer: Partial match",
       "perfumerIncorrect": "Perfumer: Incorrect",
       "yearCorrect": "Year: Correct",
-      "yearCloseHigher": "Year: Close. Try a newer year (1-3 years)",
-      "yearCloseLower": "Year: Close. Try an older year (1-3 years)",
-      "yearWrongHigher": "Year: Incorrect. Try a newer year",
-      "yearWrongLower": "Year: Incorrect. Try an older year",
+      "yearCloseHigher": "Year: Close. Try a newer year (1-3 years).",
+      "yearCloseLower": "Year: Close. Try an older year (1-3 years).",
+      "yearWrongHigher": "Year: Incorrect. Try a newer year.",
+      "yearWrongLower": "Year: Incorrect. Try an older year.",
       "genderUnknown": "Gender: Unknown",
       "genderCorrect": "Gender: Correct",
       "genderHidden": "Gender: Revealed from the 4th attempt",
@@ -334,7 +335,7 @@
       "submit": "Send Reset Link",
       "backToLogin": "Back to Login",
       "success": "Check your email",
-      "successDescription": "If an account exists for that email, we have sent password reset instructions.",
+      "successDescription": "If an account exists for that email, we have sent password reset instructions",
       "error": "Failed to send reset email",
       "invalidEmail": "Invalid email address",
       "captchaError": "Please complete the captcha verification"
@@ -367,9 +368,27 @@
       "manageSessions": "Active Sessions",
       "signOutGlobal": "Sign Out (All Devices)"
     },
+    "errors": {
+      "captcha_failed": "The captcha check failed. Reload the page and try again.",
+      "email_address_invalid": "This email address is not accepted",
+      "email_exists": "An account with this email already exists",
+      "email_not_confirmed": "Your email address is not confirmed yet. Open the link we sent you, then sign in.",
+      "invalid_credentials": "Wrong email or password",
+      "otp_expired": "This link has expired or was already used. Request a new one.",
+      "over_email_send_rate_limit": "We sent too many emails. Try again in a moment.",
+      "over_request_rate_limit": "Too many attempts. Wait a few minutes and try again.",
+      "reauthentication_needed": "For security, sign in again and then change your password",
+      "reauthentication_not_valid": "The confirmation code is not valid. Request a new one.",
+      "same_password": "The new password must differ from the current one",
+      "session_expired": "Your session has expired. Sign in again.",
+      "signup_disabled": "Signing up is turned off right now",
+      "unknown": "Something went wrong. Try again in a moment.",
+      "user_already_exists": "An account with this email already exists",
+      "user_banned": "This account is blocked",
+      "weak_password": "This password is too weak"
+    },
     "errorWatcher": {
       "authError": "Authentication Error",
-      "unknownError": "An unknown error occurred during login.",
       "linkNotExchanged": "Sign-in was cancelled, or the link expired or was opened in a different browser. Request a new link and open it in the same browser."
     },
     "passwordStrength": {
@@ -427,7 +446,7 @@
     "cancel": "Don't add",
     "cancelConfirm": "Games from earlier days played without an account will be lost and cannot be recovered. Continue?",
     "cancelConfirmToday": "Games from earlier days played without an account will be lost and cannot be recovered. Today's puzzle stays on your account with your attempts. Continue?",
-    "success": "Games added to your account.",
+    "success": "Games added to your account",
     "error": "Could not add the games. Please try again.",
     "declineError": "Could not save your choice. Please try again."
   },

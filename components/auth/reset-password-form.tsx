@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -7,6 +9,7 @@ import { toast } from "@/lib/toast";
 import * as z from "zod";
 
 import { useRouter } from "@/i18n/routing";
+import { useMountEffect } from "@/lib/hooks/use-mount-effect";
 import { createClient } from "@/lib/supabase/client";
 
 import {
@@ -16,8 +19,8 @@ import {
   strongPasswordSchema,
   SubmitButton,
   TextField,
-  showProviderError,
   useAuthSubmit,
+  useShowProviderError,
 } from "./auth-form-parts";
 import { PasswordStrength } from "./password-strength";
 
@@ -34,12 +37,23 @@ export function ResetPasswordForm({
   purpose = "reset",
 }: ResetPasswordFormProperties) {
   const { isLoading, submit } = useAuthSubmit();
+  const showProviderError = useShowProviderError();
   const router = useRouter();
   const supabase = createClient();
   const t = useTranslations(
     purpose === "set" ? "Auth.setPassword" : "Auth.resetPassword",
   );
   const tRegister = useTranslations("Auth.register");
+
+  // The account's address, so that a password manager saves the new password with a login.
+  const [email, setEmail] = useState("");
+  useMountEffect(() => {
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      const address = data.session?.user.email;
+      if (address) setEmail(address);
+    })();
+  });
 
   // jscpd:ignore-start -- each auth screen validates its own fields; the password rules are shared in strongPasswordSchema
   const resetPasswordSchema = z
@@ -93,7 +107,16 @@ export function ResetPasswordForm({
   return (
     <AuthCard description={t("description")} title={t("title")}>
       <AuthForm form={form} onSubmit={onSubmit}>
+        <input
+          aria-hidden="true"
+          autoComplete="username"
+          className="sr-only"
+          readOnly
+          tabIndex={-1}
+          value={email}
+        />
         <TextField
+          autoComplete="new-password"
           control={form.control}
           label={t("newPasswordLabel")}
           name="password"
@@ -103,6 +126,7 @@ export function ResetPasswordForm({
         <PasswordStrength password={form.watch("password")} />
 
         <TextField
+          autoComplete="new-password"
           control={form.control}
           label={t("confirmPasswordLabel")}
           name="confirmPassword"

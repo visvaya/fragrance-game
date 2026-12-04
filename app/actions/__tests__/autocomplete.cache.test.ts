@@ -68,6 +68,13 @@ vi.mock("@/lib/cache/autocomplete-cache", () => ({
 
 import { searchPerfumes } from "../autocomplete";
 
+/** The suggestions of a search that was not refused. */
+const suggestionsFor = async (...search: Parameters<typeof searchPerfumes>) => {
+  const response = await searchPerfumes(...search);
+  if (!response.ok) throw new Error(`Search refused: ${response.error}`);
+  return response.value.suggestions;
+};
+
 // ---------------------------------------------------------------------------
 // Shared cached data fixture
 // ---------------------------------------------------------------------------
@@ -117,9 +124,10 @@ describe("searchPerfumes – cache-hit path", () => {
 
     await searchInTurn(120);
 
-    await expect(searchPerfumes("Sauvage", "session-123", 1)).rejects.toThrow(
-      "Rate limit exceeded",
-    );
+    await expect(searchPerfumes("Sauvage", "session-123", 1)).resolves.toEqual({
+      error: "rate_limited",
+      ok: false,
+    });
     expect(mockGetCached).toHaveBeenCalledTimes(120);
     fromAddress("198.51.100.20");
     await expect(
@@ -130,11 +138,7 @@ describe("searchPerfumes – cache-hit path", () => {
   it("returns re-masked results from cache without hitting DB", async () => {
     mockGetCached.mockResolvedValueOnce(CACHED_SAUVAGE);
 
-    const { suggestions: result } = await searchPerfumes(
-      "Sauvage",
-      "session-123",
-      3,
-    );
+    const result = await suggestionsFor("Sauvage", "session-123", 3);
 
     expect(Array.isArray(result)).toBe(true);
     expect(result.length).toBeGreaterThan(0);
@@ -154,7 +158,7 @@ describe("searchPerfumes – cache-hit path", () => {
       { ...sample, name: "N°5", name_norm: "n5", perfume_id: "exact" },
     ]);
 
-    const { suggestions } = await searchPerfumes("N°5", "session-123", 3);
+    const suggestions = await suggestionsFor("N°5", "session-123", 3);
 
     expect(suggestions.map((item) => item.perfume_id)).toEqual([
       "exact",
@@ -207,11 +211,7 @@ describe("searchPerfumes – cache-hit path", () => {
     ];
     mockGetCached.mockResolvedValueOnce(cachedNullYear);
 
-    const { suggestions: result } = await searchPerfumes(
-      "Mystery",
-      "session-123",
-      3,
-    );
+    const result = await suggestionsFor("Mystery", "session-123", 3);
 
     expect(result[0]?.year).toBeNull();
   });
@@ -243,11 +243,7 @@ describe("searchPerfumes – cache-hit path", () => {
     ];
     mockGetCached.mockResolvedValueOnce(cachedDupes);
 
-    const { suggestions: result } = await searchPerfumes(
-      "No. 5",
-      "session-123",
-      1,
-    );
+    const result = await suggestionsFor("No. 5", "session-123", 1);
 
     // Duplicates (same brand+name+concentration) should reveal full year
     expect(result[0]?.year).toBe("1921");
@@ -300,11 +296,7 @@ describe("searchPerfumes – sliceCandidates exact-match shortcut", () => {
     } as never);
 
     // Query exactly "Rose" (query length ≥3, matches 12 items exactly)
-    const { suggestions: result } = await searchPerfumes(
-      "Rose",
-      "session-123",
-      5,
-    );
+    const result = await suggestionsFor("Rose", "session-123", 5);
 
     // Should include only the 12 exact "Rose" matches (not "Rose Garden")
     expect(result.every((r) => r.name === "Rose")).toBe(true);

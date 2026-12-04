@@ -117,6 +117,14 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Build application
         run: pnpm run build
+      # Turbopack's build cache once held a service-role key from the build environment and was
+      # restored in pull request runs. The build must leave none (next.config.ts turns it off).
+      - name: Check the build left no Turbopack cache
+        run: |
+          if [ -e .next/cache/turbopack ]; then
+            echo "::error::The build left .next/cache/turbopack; keep turbopackFileSystemCacheForBuild off"
+            exit 1
+          fi
       - name: Get Playwright version
         id: playwright-version
         run: |

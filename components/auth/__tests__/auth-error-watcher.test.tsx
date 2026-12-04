@@ -23,28 +23,30 @@ beforeEach(() => {
 });
 
 describe("AuthErrorWatcher", () => {
-  it("shows the provider description of an error in the query", async () => {
+  it("translates the code of an error in the query", async () => {
     mockSearch.value = new URLSearchParams(
-      "error=access_denied&error_description=Link%20expired",
+      "error=access_denied&error_code=otp_expired&error_description=Email%20link%20is%20invalid%20or%20has%20expired",
     );
     render(<AuthErrorWatcher />);
 
     await waitFor(() => {
       expect(mockToast.error).toHaveBeenCalledWith(
         "Auth.errorWatcher.authError",
-        { description: "Link expired" },
+        { description: "Auth.errors.otp_expired" },
       );
     });
   });
 
-  it("falls back to the generic message without a description", async () => {
-    mockSearch.value = new URLSearchParams("error=server_error");
+  it("falls back to the generic message for an unknown or missing code", async () => {
+    mockSearch.value = new URLSearchParams(
+      "error=server_error&error_description=Something%20odd",
+    );
     render(<AuthErrorWatcher />);
 
     await waitFor(() => {
       expect(mockToast.error).toHaveBeenCalledWith(
         "Auth.errorWatcher.authError",
-        { description: "Auth.errorWatcher.unknownError" },
+        { description: "Auth.errors.unknown" },
       );
     });
   });
@@ -65,14 +67,14 @@ describe("AuthErrorWatcher", () => {
     globalThis.history.replaceState(
       null,
       "",
-      "/pl#error=access_denied&error_description=Sign+in+cancelled",
+      "/pl#error=access_denied&error_code=otp_expired&error_description=Sign+in+cancelled",
     );
     render(<AuthErrorWatcher />);
 
     await waitFor(() => {
       expect(mockToast.error).toHaveBeenCalledWith(
         "Auth.errorWatcher.authError",
-        { description: "Sign in cancelled" },
+        { description: "Auth.errors.otp_expired" },
       );
     });
     expect(globalThis.location.hash).toBe("");

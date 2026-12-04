@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
+import { blurLevelAt, potentialScoreAt } from "@/lib/game/attempt-values";
+
 import type { RevealedClues } from "@/lib/game/clue-reveal";
 import type {
   Attempt,
@@ -106,25 +108,11 @@ export function GameStateProvider({
   const currentAttempt = attempts.length + 1;
   const revealLevel = Math.min(currentAttempt, maxAttempts);
 
-  /**
-   * blurLevel - Simple array lookup
-   * Controls image blur effect
-   */
-  const blurLevel = useMemo(() => {
-    const isGameOver = gameState === "won" || gameState === "lost";
-    if (isGameOver) return 0;
-    const blurLevels = [10, 9.5, 8.5, 7.5, 6, 0];
-    return blurLevels[Math.min(revealLevel - 1, 5)] ?? 0;
-  }, [revealLevel, gameState]);
-
-  /**
-   * potentialScore - Simple array lookup
-   * Shows points available for current attempt
-   */
-  const potentialScore = useMemo(() => {
-    const baseScores = [1000, 700, 490, 343, 240, 168];
-    return baseScores[Math.min(currentAttempt - 1, 5)] ?? 0;
-  }, [currentAttempt]);
+  const blurLevel = blurLevelAt(
+    revealLevel,
+    gameState === "won" || gameState === "lost",
+  );
+  const potentialScore = potentialScoreAt(currentAttempt);
 
   // useMemo prevents a new context value object on every render –
   // without it, all useGameState() consumers re-render even when nothing changed.

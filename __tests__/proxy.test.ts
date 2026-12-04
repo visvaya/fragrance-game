@@ -185,6 +185,26 @@ describe("proxy middleware", () => {
       expect(mockRatelimitLimit).toHaveBeenCalledWith(MOCK_IP);
     });
 
+    it("keys the limit by the first x-forwarded-for entry, as the server actions do", async () => {
+      await proxy(
+        makeRequest("/api/game/guess", {
+          headers: { "x-forwarded-for": `${MOCK_IP}, 10.0.0.1` },
+        }),
+      );
+
+      expect(mockRatelimitLimit).toHaveBeenCalledWith(MOCK_IP);
+    });
+
+    it("falls back to x-real-ip when x-forwarded-for is absent", async () => {
+      await proxy(
+        makeRequest("/api/game/guess", {
+          headers: { "x-real-ip": MOCK_IP },
+        }),
+      );
+
+      expect(mockRatelimitLimit).toHaveBeenCalledWith(MOCK_IP);
+    });
+
     it("uses 'unknown' as IP identifier when x-forwarded-for is absent", async () => {
       await proxy(makeRequest("/api/game/guess"));
 
@@ -222,6 +242,58 @@ describe("proxy middleware", () => {
       expect(statuses.filter((status) => status === 200)).toHaveLength(100);
       expect(statuses.at(-1)).toBe(429);
       consoleError.mockRestore();
+    });
+
+    it("tells the caller to wait a whole window when only the in-memory limit knows", async () => {
+      const consoleError = vi.spyOn(console, "error").mockReturnValue();
+      mockRatelimitLimit.mockRejectedValue(new Error("Redis is down"));
+      const request = async () =>
+        proxy(
+          makeRequest("/api/game/guess", {
+            headers: { "x-forwarded-for": "203.0.113.10" },
+          }),
+        );
+      const sendInTurn = async (times: number): Promise<Response> => {
+        const response = await request();
+        return times === 1 ? response : sendInTurn(times - 1);
+      };
+
+      const response = await sendInTurn(101);
+
+      expect(response.status).toBe(429);
+      expect(response.headers.get("Retry-After")).toBe("60");
+      consoleError.mockRestore();
+    });
+
+    it("sends Retry-After in seconds until the limiter's reset time", async () => {
+      const now = vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
+      mockRatelimitLimit.mockResolvedValueOnce({
+        limit: 100,
+        remaining: 0,
+        reset: 1_700_000_000_000 + 30_500,
+        success: false,
+      });
+
+      const response = await proxy(makeRequest("/api/game/guess"));
+      now.mockRestore();
+
+      expect(response.status).toBe(429);
+      expect(response.headers.get("Retry-After")).toBe("31");
+    });
+
+    it("sends at least one second when the reset time has passed", async () => {
+      const now = vi.spyOn(Date, "now").mockReturnValue(1_700_000_000_000);
+      mockRatelimitLimit.mockResolvedValueOnce({
+        limit: 100,
+        remaining: 0,
+        reset: 1_700_000_000_000 - 5000,
+        success: false,
+      });
+
+      const response = await proxy(makeRequest("/api/game/guess"));
+      now.mockRestore();
+
+      expect(response.headers.get("Retry-After")).toBe("1");
     });
 
     it("returns 429 when rate limit is exceeded", async () => {
