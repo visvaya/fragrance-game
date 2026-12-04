@@ -2,12 +2,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
-/**
- *
- * @param root0
- * @param root0.className
- * @param root0.type
- */
+/** Styled text input with the app's focus and invalid states. */
 function Input({ className, type, ...props }: ComponentProps<"input">) {
   return (
     <input

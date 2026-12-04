@@ -10,8 +10,8 @@ import { MASK_CHAR } from "@/lib/constants";
  * | 3              | 2 digits    | 19⎵⎵           |
  * | 4              | 3 digits    | 197⎵           |
  * | 5+             | Full        | 1979           |
- * @param year
- * @param attemptsCount
+ * @param year - Release year of the answer perfume.
+ * @param attemptsCount - Number of guesses made so far.
  */
 export function maskYear(
   year: number | null,

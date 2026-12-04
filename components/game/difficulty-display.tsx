@@ -4,8 +4,6 @@ import type { DifficultyLevel } from "@/lib/game/scoring";
 
 /**
  * Star rating and label of the answer's difficulty.
- * @param root0
- * @param root0.level - Star level, 1 (beginner) to 5 (expert).
  */
 export function DifficultyDisplay({
   level,

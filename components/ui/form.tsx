@@ -78,11 +78,7 @@ type FormItemContextValue = {
 
 const FormItemContext = React.createContext<FormItemContextValue | null>(null);
 
-/**
- *
- * @param root0
- * @param root0.className
- */
+/** Grid wrapper of one form field; provides a generated id that links label, control and message. */
 function FormItem({ className, ...props }: ComponentProps<"div">) {
   const id = React.useId();
 
@@ -97,11 +93,7 @@ function FormItem({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-/**
- *
- * @param root0
- * @param root0.className
- */
+/** Label of the field, bound to its control and tinted when the field has an error. */
 function FormLabel({
   className,
   ...props
@@ -119,10 +111,7 @@ function FormLabel({
   );
 }
 
-/**
- *
- * @param root0
- */
+/** Passes the field's id and aria attributes (described-by, invalid) to its single child control. */
 function FormControl({ ...props }: ComponentProps<typeof Slot>) {
   const { error, formDescriptionId, formItemId, formMessageId } =
     useFormField();
@@ -140,11 +129,7 @@ function FormControl({ ...props }: ComponentProps<typeof Slot>) {
   );
 }
 
-/**
- *
- * @param root0
- * @param root0.className
- */
+/** Validation error of the field, or the children when there is none; renders nothing if both are empty. */
 function FormMessage({ className, ...props }: ComponentProps<"p">) {
   const { error, formMessageId } = useFormField();
   const body = error ? error.message : props.children;

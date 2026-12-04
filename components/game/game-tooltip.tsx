@@ -33,13 +33,6 @@ type GameTooltipProperties = {
  * - Accessibility (Focus/Blur support)
  * - Hit Area management (min 44px on mobile via children wrapping)
  * - Design System compliance (Glassmorphism, Animations)
- * @param root0
- * @param root0.content
- * @param root0.children
- * @param root0.disabled
- * @param root0.className
- * @param root0.sideOffset
- * @param root0.disableOnMobile
  */
 export function GameTooltip({
   children,

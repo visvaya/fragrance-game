@@ -6,11 +6,7 @@ import * as LabelPrimitive from "@radix-ui/react-label";
 
 import { cn } from "@/lib/utils";
 
-/**
- *
- * @param root0
- * @param root0.className
- */
+/** Form label that dims when its control is disabled. */
 function Label({
   className,
   ...props

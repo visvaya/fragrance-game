@@ -6,12 +6,7 @@ import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area";
 
 import { cn } from "@/lib/utils";
 
-/**
- *
- * @param root0
- * @param root0.children
- * @param root0.className
- */
+/** Radix scroll container with the app's styled scrollbar and a focus ring on the viewport. */
 function ScrollArea({
   children,
   className,
@@ -35,12 +30,7 @@ function ScrollArea({
   );
 }
 
-/**
- *
- * @param root0
- * @param root0.className
- * @param root0.orientation
- */
+/** Styled scrollbar of a ScrollArea; vertical unless `orientation` says otherwise. */
 function ScrollBar({
   className,
   orientation = "vertical",

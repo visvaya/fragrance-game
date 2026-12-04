@@ -1,10 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
-/**
- *
- * @param inputs
- */
+/** Merges class names (clsx) and resolves conflicting Tailwind utilities, the last one winning. */
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
@@ -15,10 +12,7 @@ export function cn(...inputs: ClassValue[]): string {
  */
 export const noop = (): undefined => undefined;
 
-/**
- *
- * @param text
- */
+/** Lowercases and strips diacritics, also folding letters NFD leaves intact (ł, ø, æ, œ, ß), for accent-insensitive matching. */
 export function normalizeText(text: string): string {
   return text
     .toLowerCase()

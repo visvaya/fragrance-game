@@ -18,12 +18,7 @@ const STATS = {
   winPercent: 83,
 };
 
-/**
- *
- * @param root0
- * @param root0.onClose
- * @param root0.open
- */
+/** Statistics modal with streaks and the guess distribution; it shows sample data, not the player's real stats. */
 export function StatsModal({ onClose, open }: Readonly<StatsModalProperties>) {
   const t = useTranslations("StatsModal");
 

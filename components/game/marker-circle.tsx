@@ -13,13 +13,7 @@ type MarkerCircleProperties = Readonly<{
   title?: string;
 }>;
 
-/**
- *
- * @param root0
- * @param root0.className
- * @param root0.letter
- * @param root0.title
- */
+/** Circular marker with a single letter, drawn with a tooltip when `title` is given. */
 export function MarkerCircle({
   className,
   letter,

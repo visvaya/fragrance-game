@@ -10,39 +10,26 @@ import { cn } from "@/lib/utils";
 
 import { useReportDialogOpen } from "./dialog-open-context";
 
-/**
- *
- * @param root0
- */
+/** Radix dialog root; holds the open state of one modal. */
 function Dialog({ ...props }: ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
 
-/**
- *
- * @param root0
- */
+/** Element that opens the surrounding dialog when activated. */
 function DialogTrigger({
   ...props
 }: ComponentProps<typeof DialogPrimitive.Trigger>) {
   return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
 }
 
-/**
- *
- * @param root0
- */
+/** Renders dialog parts into document.body, outside the parent's stacking context. */
 function DialogPortal({
   ...props
 }: ComponentProps<typeof DialogPrimitive.Portal>) {
   return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
 }
 
-/**
- *
- * @param root0
- * @param root0.className
- */
+/** Dimmed full-screen backdrop behind the dialog, fading with its open state. */
 function DialogOverlay({
   className,
   ...props
@@ -59,13 +46,7 @@ function DialogOverlay({
   );
 }
 
-/**
- *
- * @param root0
- * @param root0.children
- * @param root0.className
- * @param root0.showCloseButton
- */
+/** Centered dialog panel inside a portal and overlay; shows a close button unless `showCloseButton` is false. */
 function DialogContent({
   children,
   className,
@@ -110,11 +91,7 @@ function DialogContent({
   );
 }
 
-/**
- *
- * @param root0
- * @param root0.className
- */
+/** Stacked container for the dialog title and description. */
 function DialogHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -125,11 +102,7 @@ function DialogHeader({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-/**
- *
- * @param root0
- * @param root0.className
- */
+/** Action row of the dialog; stacks on mobile, right-aligned from the sm breakpoint. */
 function DialogFooter({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
@@ -143,11 +116,7 @@ function DialogFooter({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-/**
- *
- * @param root0
- * @param root0.className
- */
+/** Accessible dialog title, announced by screen readers as the dialog name. */
 function DialogTitle({
   className,
   ...props
@@ -164,11 +133,7 @@ function DialogTitle({
   );
 }
 
-/**
- *
- * @param root0
- * @param root0.className
- */
+/** Accessible dialog description in muted text. */
 function DialogDescription({
   className,
   ...props
