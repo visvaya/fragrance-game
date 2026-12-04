@@ -185,6 +185,26 @@ describe("proxy middleware", () => {
       expect(mockRatelimitLimit).toHaveBeenCalledWith(MOCK_IP);
     });
 
+    it("keys the limit by the first x-forwarded-for entry, as the server actions do", async () => {
+      await proxy(
+        makeRequest("/api/game/guess", {
+          headers: { "x-forwarded-for": `${MOCK_IP}, 10.0.0.1` },
+        }),
+      );
+
+      expect(mockRatelimitLimit).toHaveBeenCalledWith(MOCK_IP);
+    });
+
+    it("falls back to x-real-ip when x-forwarded-for is absent", async () => {
+      await proxy(
+        makeRequest("/api/game/guess", {
+          headers: { "x-real-ip": MOCK_IP },
+        }),
+      );
+
+      expect(mockRatelimitLimit).toHaveBeenCalledWith(MOCK_IP);
+    });
+
     it("uses 'unknown' as IP identifier when x-forwarded-for is absent", async () => {
       await proxy(makeRequest("/api/game/guess"));
 
