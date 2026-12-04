@@ -12,14 +12,7 @@ import { getRequestUser } from "@/lib/supabase/request-user";
 
 import type { Json } from "@/types/supabase";
 
-/**
- * Revokes all sessions for the current authenticated user.
- * This requires the SERVICE_ROLE key permissions if using admin.signOut(uid),
- * but for the current user we can just use regular signOut with global scope if supported,
- * or we might need elevated privileges if we want to be 100% sure we kill all tokens.
-/**
- * Revokes all sessions for user.
- */
+/** Revokes all sessions of the current user. */
 export async function revokeAllSessions(): Promise<
   { error: string } | { success: true }
 > {

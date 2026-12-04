@@ -183,7 +183,7 @@ export function GameActionsProvider({
     };
   }, []);
 
-  /** Shows a rate-limit toast and briefly locks the UI (5 s). */
+  /** Shows a rate-limit toast and locks the UI for 60 s. */
   const handleRateLimit = useCallback(() => {
     toast.warning(t("rateLimitError"));
     setIsRateLimited(true);
