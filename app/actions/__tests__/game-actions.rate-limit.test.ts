@@ -68,7 +68,10 @@ describe("getDailyChallenge rate limit", () => {
     guest();
     limitExceeded();
 
-    await expect(initializeGame()).rejects.toThrow("Rate limit exceeded");
+    await expect(initializeGame()).resolves.toEqual({
+      error: "rate_limited",
+      ok: false,
+    });
   });
 
   it("rejects when a signed-in player exceeds the limit", async () => {

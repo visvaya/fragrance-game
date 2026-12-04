@@ -13,6 +13,9 @@ import { useReportDialogOpen } from "@/components/ui/dialog-open-context";
 
 import { GameProvider, useGame } from "../game-provider";
 
+/** An action result that was not rate limited. */
+const allowed = <T,>(value: T) => ({ ok: true as const, value });
+
 vi.mock("next/navigation", () => ({
   usePathname: () => "/en",
   useRouter: () => ({
@@ -219,18 +222,20 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
         signInAnonymously,
       },
     } as never);
-    vi.mocked(gameActions.initializeGame).mockResolvedValue({
-      challenge: {
-        clues: { ...HIDDEN_CLUES, brand: "C____l" },
-        id: "550e8400-e29b-41d4-a716-446655440000",
-      },
-      session: {
-        guesses: [],
-        nonce: "nonce",
-        revealed: { ...HIDDEN_CLUES, brand: "Ch___l" },
-        sessionId: "123e4567-e89b-12d3-a456-426614174000",
-      },
-    } as never);
+    vi.mocked(gameActions.initializeGame).mockResolvedValue(
+      allowed({
+        challenge: {
+          clues: { ...HIDDEN_CLUES, brand: "C____l" },
+          id: "550e8400-e29b-41d4-a716-446655440000",
+        },
+        session: {
+          guesses: [],
+          nonce: "nonce",
+          revealed: { ...HIDDEN_CLUES, brand: "Ch___l" },
+          sessionId: "123e4567-e89b-12d3-a456-426614174000",
+        },
+      } as never),
+    );
   });
 
   it("signs in once with the Turnstile token and finishes start-up without a reload", async () => {

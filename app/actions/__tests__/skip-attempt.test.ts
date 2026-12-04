@@ -20,7 +20,9 @@ vi.mock("@/lib/analytics-server", () => ({
 }));
 
 import { skipAttempt } from "@/app/actions/game-actions";
+import { played } from "./helpers/played";
 import { MASK_CHAR } from "@/lib/constants";
+import { checkRateLimit } from "@/lib/redis";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 const SESSION_ID = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
@@ -128,7 +130,7 @@ describe("skipAttempt", () => {
       makeAdminMock(makeSession(2)) as any,
     );
 
-    const result = await skipAttempt(SESSION_ID, NONCE);
+    const result = await played(skipAttempt(SESSION_ID, NONCE));
 
     expect(result.gameStatus).toBe("active");
     expect(result.newNonce).toBeDefined();
@@ -141,7 +143,7 @@ describe("skipAttempt", () => {
       makeAdminMock(makeSession(0)) as any,
     );
 
-    const result = await skipAttempt(SESSION_ID, NONCE);
+    const result = await played(skipAttempt(SESSION_ID, NONCE));
 
     expect(result.revealed.year).toBe(`2${MASK_CHAR.repeat(3)}`);
     expect(result.revealed.brand).not.toBe("Chanel");
@@ -153,7 +155,7 @@ describe("skipAttempt", () => {
       makeAdminMock(makeSession(5)) as any,
     );
 
-    const result = await skipAttempt(SESSION_ID, NONCE);
+    const result = await played(skipAttempt(SESSION_ID, NONCE));
 
     expect(result.revealed).toMatchObject({
       brand: "Chanel",
@@ -168,7 +170,7 @@ describe("skipAttempt", () => {
       makeAdminMock(makeSession(5)) as any,
     );
 
-    const result = await skipAttempt(SESSION_ID, NONCE);
+    const result = await played(skipAttempt(SESSION_ID, NONCE));
 
     expect(result.gameStatus).toBe("lost");
   });
@@ -215,6 +217,18 @@ describe("skipAttempt", () => {
     await expect(skipAttempt(SESSION_ID, "WRONG")).rejects.toThrow(
       "CONFLICT:DIFFERENT",
     );
+  });
+
+  it("returns an exceeded rate limit as a value", async () => {
+    vi.mocked(createClient).mockResolvedValue(makeClientMock() as any);
+    vi.mocked(checkRateLimit).mockRejectedValueOnce(
+      new Error("Rate limit exceeded for skipAttempt. Please try again later."),
+    );
+
+    await expect(skipAttempt(SESSION_ID, NONCE)).resolves.toEqual({
+      error: "rate_limited",
+      ok: false,
+    });
   });
 
   it("throws on invalid session ID", async () => {

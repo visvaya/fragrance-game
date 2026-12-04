@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { skipAttempt, startGame, submitGuess } from "../game-actions";
+import { played } from "./helpers/played";
 
 import {
   CHALLENGE_ID,
@@ -71,7 +72,7 @@ describe("game responses carry only the current image step", () => {
     "skipAttempt after %i moves shows the next step only",
     async (moves) => {
       useClients({ session: makeSession(moves) });
-      const result = await skipAttempt(SESSION_ID, NONCE);
+      const result = await played(skipAttempt(SESSION_ID, NONCE));
       expect(result.gameStatus).toBe("active");
       expectStep(result, moves + 2);
     },
@@ -79,21 +80,21 @@ describe("game responses carry only the current image step", () => {
 
   it("skipAttempt into the last attempt shows step 6 while the game is active", async () => {
     useClients({ session: makeSession(4) });
-    const result = await skipAttempt(SESSION_ID, NONCE);
+    const result = await played(skipAttempt(SESSION_ID, NONCE));
     expect(result.gameStatus).toBe("active");
     expectStep(result, LAST_STEP);
   });
 
   it("a wrong submitGuess after 2 moves shows step 4 only", async () => {
     useClients({ session: makeSession(2) });
-    const result = await submitGuess(SESSION_ID, GUESS_ID, NONCE);
+    const result = await played(submitGuess(SESSION_ID, GUESS_ID, NONCE));
     expect(result.gameStatus).toBe("active");
     expectStep(result, 4);
   });
 
   it("the losing skip shows the full image", async () => {
     useClients({ session: makeSession(5) });
-    const result = await skipAttempt(SESSION_ID, NONCE);
+    const result = await played(skipAttempt(SESSION_ID, NONCE));
     expect(result.gameStatus).toBe("lost");
     expectStep(result, LAST_STEP);
   });

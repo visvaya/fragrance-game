@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { startGame, submitGuess } from "@/app/actions/game-actions";
+import { played } from "@/app/actions/__tests__/helpers/played";
 
 // --- Mocks ---
 
@@ -236,7 +237,7 @@ describe("Game Actions Integration (Mocked)", () => {
       // For update
       mockSupabase.update.mockReturnValue(mockSupabase);
 
-      const result = await submitGuess(sessionId, perfumeId, nonce);
+      const result = await played(submitGuess(sessionId, perfumeId, nonce));
 
       expect(result.result).toBe("correct");
       expect(result.gameStatus).toBe("won");

@@ -13,6 +13,10 @@ import {
 
 import { GameActionsProvider, useGameActions } from "../game-actions-context";
 
+/** An action result that was not rate limited. */
+const allowed = <T,>(value: T) => ({ ok: true as const, value });
+const RATE_LIMITED = { error: "rate_limited" as const, ok: false as const };
+
 // ---------------------------------------------------------------------------
 // Hoisted mock refs
 // ---------------------------------------------------------------------------
@@ -266,7 +270,7 @@ describe("makeGuess – successful paths", () => {
   });
 
   it("calls submitGuess and appends attempt on success (playing continues)", async () => {
-    mockSubmitGuess.mockResolvedValueOnce(SUCCESS_GUESS_RESULT);
+    mockSubmitGuess.mockResolvedValueOnce(allowed(SUCCESS_GUESS_RESULT));
     const { probe, wrapper } = createAuthWrapper();
 
     const { result } = renderHook(() => useGameActions(), { wrapper });
@@ -287,10 +291,12 @@ describe("makeGuess – successful paths", () => {
   });
 
   it("stores the server clues and feedback from the guess result", async () => {
-    mockSubmitGuess.mockResolvedValueOnce({
-      ...SUCCESS_GUESS_RESULT,
-      feedback: { ...SUCCESS_GUESS_RESULT.feedback, brandMatch: true },
-    });
+    mockSubmitGuess.mockResolvedValueOnce(
+      allowed({
+        ...SUCCESS_GUESS_RESULT,
+        feedback: { ...SUCCESS_GUESS_RESULT.feedback, brandMatch: true },
+      }),
+    );
     const { probe, wrapper } = createAuthWrapper();
 
     const { result } = renderHook(() => useGameActions(), { wrapper });
@@ -307,18 +313,20 @@ describe("makeGuess – successful paths", () => {
   });
 
   it("sets gameState to 'won' when result is 'won'", async () => {
-    mockSubmitGuess.mockResolvedValueOnce({
-      ...SUCCESS_GUESS_RESULT,
-      answerName: "Sauvage",
-      feedback: {
-        ...SUCCESS_GUESS_RESULT.feedback,
-        brandMatch: true,
-        yearMatch: "correct",
-      },
-      gameStatus: "won" as const,
-      imageUrl: "/win.jpg",
-      result: "correct" as const,
-    });
+    mockSubmitGuess.mockResolvedValueOnce(
+      allowed({
+        ...SUCCESS_GUESS_RESULT,
+        answerName: "Sauvage",
+        feedback: {
+          ...SUCCESS_GUESS_RESULT.feedback,
+          brandMatch: true,
+          yearMatch: "correct",
+        },
+        gameStatus: "won" as const,
+        imageUrl: "/win.jpg",
+        result: "correct" as const,
+      }),
+    );
     const { probe, wrapper } = createAuthWrapper();
 
     const { result } = renderHook(() => useGameActions(), { wrapper });
@@ -331,11 +339,13 @@ describe("makeGuess – successful paths", () => {
   });
 
   it("sets gameState to 'lost' when gameStatus is 'lost'", async () => {
-    mockSubmitGuess.mockResolvedValueOnce({
-      ...SUCCESS_GUESS_RESULT,
-      answerName: "Sauvage",
-      gameStatus: "lost" as const,
-    });
+    mockSubmitGuess.mockResolvedValueOnce(
+      allowed({
+        ...SUCCESS_GUESS_RESULT,
+        answerName: "Sauvage",
+        gameStatus: "lost" as const,
+      }),
+    );
     const { probe, wrapper } = createAuthWrapper();
 
     const { result } = renderHook(() => useGameActions(), { wrapper });
@@ -348,10 +358,12 @@ describe("makeGuess – successful paths", () => {
   });
 
   it("updates nonce from newNonce", async () => {
-    mockSubmitGuess.mockResolvedValueOnce({
-      ...SUCCESS_GUESS_RESULT,
-      newNonce: "nonce-updated",
-    });
+    mockSubmitGuess.mockResolvedValueOnce(
+      allowed({
+        ...SUCCESS_GUESS_RESULT,
+        newNonce: "nonce-updated",
+      }),
+    );
     const { probe, wrapper } = createAuthWrapper();
 
     const { result } = renderHook(() => useGameActions(), { wrapper });
@@ -364,10 +376,12 @@ describe("makeGuess – successful paths", () => {
   });
 
   it("updates imageUrl when result contains one", async () => {
-    mockSubmitGuess.mockResolvedValueOnce({
-      ...SUCCESS_GUESS_RESULT,
-      imageUrl: "/step2.jpg",
-    });
+    mockSubmitGuess.mockResolvedValueOnce(
+      allowed({
+        ...SUCCESS_GUESS_RESULT,
+        imageUrl: "/step2.jpg",
+      }),
+    );
     const { probe, wrapper } = createAuthWrapper();
 
     const { result } = renderHook(() => useGameActions(), { wrapper });
@@ -380,12 +394,14 @@ describe("makeGuess – successful paths", () => {
   });
 
   it("uses lazy init path (initializeAndGuess) when sessionId is null", async () => {
-    mockInitializeAndGuess.mockResolvedValueOnce({
-      guessResult: { ...SUCCESS_GUESS_RESULT, newNonce: "" },
-      imageUrl: "/lazy.jpg",
-      nonce: "lazy-nonce",
-      sessionId: "new-session-id",
-    });
+    mockInitializeAndGuess.mockResolvedValueOnce(
+      allowed({
+        guessResult: { ...SUCCESS_GUESS_RESULT, newNonce: "" },
+        imageUrl: "/lazy.jpg",
+        nonce: "lazy-nonce",
+        sessionId: "new-session-id",
+      }),
+    );
     const { probe, wrapper } = createAuthWrapper({
       challengeId: "550e8400-e29b-41d4-a716-446655440000",
       state: { nonce: "", sessionId: null, sessionReady: false },
@@ -414,28 +430,40 @@ describe("makeGuess – error paths", () => {
     vi.clearAllMocks();
   });
 
-  it("shows rate limit toast when error starts with 'Rate limit exceeded'", async () => {
-    mockSubmitGuess.mockRejectedValueOnce(
-      new Error("Rate limit exceeded – slow down"),
-    );
-    const { probe, wrapper } = createAuthWrapper();
+  it.each([
+    ["a started game", mockSubmitGuess, {}],
+    [
+      "a first guess",
+      mockInitializeAndGuess,
+      {
+        challengeId: "550e8400-e29b-41d4-a716-446655440000",
+        state: { nonce: "", sessionId: null, sessionReady: false },
+      },
+    ],
+  ])(
+    "warns and plays nothing when %s is rate limited",
+    async (_, action, options) => {
+      action.mockResolvedValueOnce(RATE_LIMITED);
+      const { probe, wrapper } = createAuthWrapper(options);
 
-    const { result } = renderHook(() => useGameActions(), { wrapper });
+      const { result } = renderHook(() => useGameActions(), { wrapper });
 
-    await act(async () => {
-      await result.current.makeGuess("X", "Dior", VALID_PERFUME_ID);
-    });
+      await act(async () => {
+        await result.current.makeGuess("X", "Dior", VALID_PERFUME_ID);
+      });
 
-    expect(mockToastWarning).toHaveBeenCalled();
-    expect(probe.setLoading).toHaveBeenCalledWith(false);
-  });
+      expect(mockToastWarning).toHaveBeenCalledWith("rateLimitError");
+      expect(probe.dispatch).not.toHaveBeenCalled();
+      expect(probe.setLoading).toHaveBeenCalledWith(false);
+    },
+  );
 
   it("keeps the rate limit lock for 60 s after the last rate limit error", async () => {
     vi.useFakeTimers();
     try {
       mockSubmitGuess
-        .mockRejectedValueOnce(new Error("Rate limit exceeded – slow down"))
-        .mockRejectedValueOnce(new Error("Rate limit exceeded – slow down"));
+        .mockResolvedValueOnce(RATE_LIMITED)
+        .mockResolvedValueOnce(RATE_LIMITED);
       const { wrapper } = createAuthWrapper();
       const { result } = renderHook(() => useGameActions(), { wrapper });
 
@@ -520,7 +548,7 @@ describe("skipAttempt – successful paths", () => {
   });
 
   it("calls skipAttempt and appends skipped attempt", async () => {
-    mockSkipAttempt.mockResolvedValueOnce(SKIP_RESULT);
+    mockSkipAttempt.mockResolvedValueOnce(allowed(SKIP_RESULT));
     const { probe, wrapper } = createAuthWrapper();
 
     const { result } = renderHook(() => useGameActions(), { wrapper });
@@ -538,11 +566,13 @@ describe("skipAttempt – successful paths", () => {
   });
 
   it("sets gameState to 'lost' when skip returns gameStatus 'lost'", async () => {
-    mockSkipAttempt.mockResolvedValueOnce({
-      ...SKIP_RESULT,
-      answerName: "Sauvage",
-      gameStatus: "lost" as const,
-    });
+    mockSkipAttempt.mockResolvedValueOnce(
+      allowed({
+        ...SKIP_RESULT,
+        answerName: "Sauvage",
+        gameStatus: "lost" as const,
+      }),
+    );
     const { probe, wrapper } = createAuthWrapper();
 
     const { result } = renderHook(() => useGameActions(), { wrapper });
@@ -568,9 +598,7 @@ describe("skipAttempt – successful paths", () => {
   });
 
   it("shows rate limit toast on rate limit error during skip", async () => {
-    mockSkipAttempt.mockRejectedValueOnce(
-      new Error("Rate limit exceeded – slow down"),
-    );
+    mockSkipAttempt.mockResolvedValueOnce(RATE_LIMITED);
 
     const { result } = renderHook(() => useGameActions(), {
       wrapper: createAuthWrapper().wrapper,
@@ -584,12 +612,14 @@ describe("skipAttempt – successful paths", () => {
   });
 
   it("uses lazy init path (initializeAndSkip) when sessionId is null", async () => {
-    mockInitializeAndSkip.mockResolvedValueOnce({
-      imageUrl: null,
-      nonce: "skip-lazy-nonce",
-      sessionId: "new-session",
-      skipResult: SKIP_RESULT,
-    });
+    mockInitializeAndSkip.mockResolvedValueOnce(
+      allowed({
+        imageUrl: null,
+        nonce: "skip-lazy-nonce",
+        sessionId: "new-session",
+        skipResult: SKIP_RESULT,
+      }),
+    );
     const { probe, wrapper } = createAuthWrapper({
       challengeId: "550e8400-e29b-41d4-a716-446655440000",
       state: { nonce: "", sessionId: null, sessionReady: false },
@@ -623,18 +653,20 @@ describe("resetGame – successful paths", () => {
 
   it("calls resetGame server action and resets state", async () => {
     mockResetGame.mockResolvedValueOnce({ success: true });
-    mockInitializeGame.mockResolvedValueOnce({
-      challenge: {
-        id: "550e8400-e29b-41d4-a716-446655440000",
-        revealed: HIDDEN_CLUES,
-      },
-      session: {
-        imageUrl: "/fresh.jpg",
-        nonce: "fresh-nonce",
-        revealed: LEVEL_2_CLUES,
-        sessionId: "fresh-session",
-      },
-    });
+    mockInitializeGame.mockResolvedValueOnce(
+      allowed({
+        challenge: {
+          id: "550e8400-e29b-41d4-a716-446655440000",
+          revealed: HIDDEN_CLUES,
+        },
+        session: {
+          imageUrl: "/fresh.jpg",
+          nonce: "fresh-nonce",
+          revealed: LEVEL_2_CLUES,
+          sessionId: "fresh-session",
+        },
+      }),
+    );
 
     const { probe, wrapper } = createWrapper({
       state: { attempts: [SKIPPED_ATTEMPT], gameState: "lost" },

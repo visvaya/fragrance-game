@@ -35,7 +35,7 @@ import type {
   SkipAttemptResult,
   SubmitGuessResult,
 } from "@/lib/game/move-results";
-import { isRateLimitError } from "@/lib/rate-limit-error";
+import type { RateLimited } from "@/lib/rate-limit-error";
 
 type GameActionsContextType = {
   isRateLimited: boolean;
@@ -100,12 +100,21 @@ async function resolveGuess(
   challengeId: string | null,
   perfumeId: string,
   nonce: string,
-): Promise<{ result: SubmitGuessResult; startedSession?: StartedSession }> {
-  if (sessionId)
-    return { result: await submitGuess(sessionId, perfumeId, nonce) };
+): Promise<
+  RateLimited<{ result: SubmitGuessResult; startedSession?: StartedSession }>
+> {
+  if (sessionId) {
+    const moved = await submitGuess(sessionId, perfumeId, nonce);
+    return moved.ok ? { ok: true, value: { result: moved.value } } : moved;
+  }
   if (!challengeId) throw new Error("challengeId missing for lazy game init");
   const init = await initializeAndGuess(challengeId, perfumeId);
-  return { result: init.guessResult, startedSession: init };
+  return init.ok
+    ? {
+        ok: true,
+        value: { result: init.value.guessResult, startedSession: init.value },
+      }
+    : init;
 }
 
 /**
@@ -117,17 +126,27 @@ async function resolveSkip(
   sessionId: string | null,
   challengeId: string | null,
   nonce: string,
-): Promise<{ result: SkipAttemptResult; startedSession?: StartedSession }> {
-  if (sessionId) return { result: await skipAttempt(sessionId, nonce) };
+): Promise<
+  RateLimited<{ result: SkipAttemptResult; startedSession?: StartedSession }>
+> {
+  if (sessionId) {
+    const moved = await skipAttempt(sessionId, nonce);
+    return moved.ok ? { ok: true, value: { result: moved.value } } : moved;
+  }
   if (!challengeId) throw new Error("challengeId missing for lazy game init");
   const init = await initializeAndSkip(challengeId);
+  if (!init.ok) return init;
+  const started = init.value;
   return {
-    result: {
-      ...init.skipResult,
-      imageUrl: init.imageUrl,
-      newNonce: init.nonce,
+    ok: true,
+    value: {
+      result: {
+        ...started.skipResult,
+        imageUrl: started.imageUrl,
+        newNonce: started.nonce,
+      },
+      startedSession: started,
     },
-    startedSession: init,
   };
 }
 
@@ -176,17 +195,13 @@ export function GameActionsProvider({
     );
   }, [t]);
 
-  /** Rate-limit errors lock the UI; anything else is logged and shown as a network error. */
+  /** A failed move is logged and shown as a network error. */
   const reportActionError = useCallback(
     (error: unknown, logMessage: string) => {
-      if (isRateLimitError(error)) {
-        handleRateLimit();
-      } else {
-        console.error(logMessage, error);
-        toast.error(t("networkError"));
-      }
+      console.error(logMessage, error);
+      toast.error(t("networkError"));
     },
-    [handleRateLimit, t],
+    [t],
   );
 
   /** Takes the processing lock and shows loading; false when no move is allowed now. */
@@ -207,12 +222,17 @@ export function GameActionsProvider({
     async (perfumeName: string, brand: string, perfumeId: string) => {
       if (!beginAction()) return;
       try {
-        const { result, startedSession } = await resolveGuess(
+        const resolved = await resolveGuess(
           sessionId,
           challengeId,
           perfumeId,
           nonce,
         );
+        if (!resolved.ok) {
+          handleRateLimit();
+          return;
+        }
+        const { result, startedSession } = resolved.value;
         if (startedSession)
           dispatch({ session: startedSession, type: "lazySessionStarted" });
         dispatch({
@@ -239,6 +259,7 @@ export function GameActionsProvider({
       beginAction,
       challengeId,
       dispatch,
+      handleRateLimit,
       haptic,
       sessionId,
       nonce,
@@ -250,11 +271,12 @@ export function GameActionsProvider({
   const handleSkip = useCallback(async () => {
     if (!beginAction()) return;
     try {
-      const { result, startedSession } = await resolveSkip(
-        sessionId,
-        challengeId,
-        nonce,
-      );
+      const resolved = await resolveSkip(sessionId, challengeId, nonce);
+      if (!resolved.ok) {
+        handleRateLimit();
+        return;
+      }
+      const { result, startedSession } = resolved.value;
       if (startedSession)
         dispatch({ session: startedSession, type: "lazySessionStarted" });
       dispatch({ result, type: "skipResolved" });
@@ -271,6 +293,7 @@ export function GameActionsProvider({
     beginAction,
     challengeId,
     dispatch,
+    handleRateLimit,
     haptic,
     nonce,
     sessionId,
@@ -295,10 +318,14 @@ export function GameActionsProvider({
         await new Promise((resolve) => setTimeout(resolve, 150));
 
         // Reinitialize game
-        const { challenge, session } = await initializeGame();
-
-        if (challenge && session)
-          dispatch({ challenge, session, type: "resetReloaded" });
+        const started = await initializeGame();
+        if (started.ok) {
+          const { challenge, session } = started.value;
+          if (challenge && session)
+            dispatch({ challenge, session, type: "resetReloaded" });
+        } else {
+          handleRateLimit();
+        }
       } else {
         console.error("[GameProvider] Reset backend action failed.");
       }
@@ -307,7 +334,7 @@ export function GameActionsProvider({
       console.error("[GameProvider] Reset failed with error:", error);
       setLoading(false);
     }
-  }, [dispatch, sessionId, setLoading]);
+  }, [dispatch, handleRateLimit, sessionId, setLoading]);
 
   // useMemo prevents a new context value object on every render –
   // without it, all useGameActions() consumers re-render even when nothing changed.

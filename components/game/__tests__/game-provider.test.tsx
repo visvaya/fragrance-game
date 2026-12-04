@@ -10,6 +10,9 @@ import * as getClientModule from "@/lib/supabase/get-client";
 import { UIPreferencesProvider } from "../contexts/ui-preferences-context";
 import { GameProvider, useGame } from "../game-provider";
 
+/** An action result that was not rate limited. */
+const allowed = <T,>(value: T) => ({ ok: true as const, value });
+
 vi.mock("next/navigation", () => ({
   usePathname: () => "/en",
   useRouter: () => ({
@@ -40,6 +43,11 @@ vi.mock("@/i18n/routing", () => ({
 // The provider lazily imports Sentry to tag the user; loading the real SDK in the
 // middle of a test stalls it for seconds.
 vi.mock("@sentry/nextjs", () => ({ setUser: vi.fn() }));
+
+const { mockToastWarning } = vi.hoisted(() => ({ mockToastWarning: vi.fn() }));
+vi.mock("@/lib/toast", () => ({
+  toast: { error: vi.fn(), info: vi.fn(), warning: mockToastWarning },
+}));
 
 // Mock dependencies
 vi.mock("@/app/actions/game-actions", () => ({
@@ -79,6 +87,7 @@ const messages = {
       title: "Register",
     },
   },
+  GameActions: { rateLimitError: "Too many requests" },
   Migration: {
     cancel: "Skip",
     cancelConfirm: "Are you sure?",
@@ -168,10 +177,12 @@ describe("GameProvider", () => {
     vi.mocked(getClientModule.getSupabaseClient).mockResolvedValue(
       mockSupabaseClient as any,
     );
-    vi.mocked(gameActions.initializeGame).mockResolvedValue({
-      challenge: mockChallenge as any,
-      session: mockSession as any,
-    });
+    vi.mocked(gameActions.initializeGame).mockResolvedValue(
+      allowed({
+        challenge: mockChallenge as any,
+        session: mockSession as any,
+      }),
+    );
     vi.mocked(gameActions.startGame).mockResolvedValue(mockSession as any);
   });
 
@@ -210,7 +221,7 @@ describe("GameProvider", () => {
     };
 
     vi.mocked(gameActions.submitGuess).mockResolvedValue(
-      mockGuessResult as any,
+      allowed(mockGuessResult as any),
     );
 
     renderWithProviders(
@@ -276,7 +287,7 @@ describe("GameProvider", () => {
     };
 
     vi.mocked(gameActions.submitGuess).mockResolvedValue(
-      mockGuessResult as any,
+      allowed(mockGuessResult as any),
     );
 
     renderWithProviders(
@@ -496,16 +507,21 @@ describe("GameProvider – error handling", () => {
     vi.spyOn(console, "error").mockReturnValue(undefined);
     vi.mocked(gameActions.initializeGame)
       .mockRejectedValueOnce(new Error("Network error"))
-      .mockResolvedValueOnce({
-        challenge: { id: VALID_CHALLENGE_ID, revealed: CHALLENGE_CLUES } as any,
-        session: {
-          guesses: [],
-          imageUrl: "/test.jpg",
-          nonce: "nonce-1",
-          revealed: SESSION_CLUES,
-          sessionId: VALID_SESSION_ID,
-        } as any,
-      });
+      .mockResolvedValueOnce(
+        allowed({
+          challenge: {
+            id: VALID_CHALLENGE_ID,
+            revealed: CHALLENGE_CLUES,
+          } as any,
+          session: {
+            guesses: [],
+            imageUrl: "/test.jpg",
+            nonce: "nonce-1",
+            revealed: SESSION_CLUES,
+            sessionId: VALID_SESSION_ID,
+          } as any,
+        }),
+      );
 
     function RetryTestComponent() {
       const { authFailed, authReady, retryStart, revealedBrand, startFailed } =
@@ -543,5 +559,28 @@ describe("GameProvider – error handling", () => {
     });
     expect(screen.getByTestId("start-failed")).toHaveTextContent("false");
     expect(gameActions.initializeGame).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells the player to wait when the start-up fetch is rate limited", async () => {
+    vi.mocked(gameActions.initializeGame).mockResolvedValueOnce({
+      error: "rate_limited",
+      ok: false,
+    });
+
+    function StartTestComponent() {
+      const { startFailed } = useGame();
+      return <div data-testid="start-failed">{String(startFailed)}</div>;
+    }
+
+    renderWithProviders(
+      <GameProvider>
+        <StartTestComponent />
+      </GameProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("start-failed")).toHaveTextContent("true");
+    });
+    expect(mockToastWarning).toHaveBeenCalledWith("Too many requests");
   });
 });
