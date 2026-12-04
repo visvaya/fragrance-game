@@ -225,7 +225,6 @@ async function fetchChallengeTiming(challengeId: string) {
   return challengeTimingSchema.parse(data);
 }
 
-/** Perfume id of a challenge, read with the service-role client; undefined when missing. */
 /** A read that failed is not a missing row: throws, so that the caller does not treat it as one. */
 function throwIfReadFailed(
   error: { code?: string; message: string } | null,
@@ -236,6 +235,7 @@ function throwIfReadFailed(
   }
 }
 
+/** Perfume id of a challenge, read with the service-role client; undefined when missing. */
 async function fetchChallengePerfumeId(challengeId: string) {
   const { data, error } = await createAdminClient()
     .from("daily_challenges")
@@ -352,7 +352,7 @@ async function scoreFinishedGame(
  */
 export async function getDailyChallenge(): Promise<DailyChallenge | null> {
   // daily_challenges_public is a security_invoker view and anon/authenticated have no
-  // SELECT on daily_challenges (migration 20260331000003), so server actions read the
+  // SELECT on daily_challenges, so server actions read the
   // view through the service-role client. The user client stays for auth only.
   // Rate limiting
   try {
@@ -1208,8 +1208,8 @@ export const getDailyStep1ImageUrl = cacheFound(
  * Fetches the player's existing game session for today's challenge at SSR time.
  *
  * Security model:
- * - Uses getRequestUser(), whose client reads auth cookies from the incoming request –
- *   only the authenticated user's own sessions are accessible (Supabase RLS).
+ * - Takes the player id from getRequestUser() (auth cookies of the incoming request); the
+ *   session is read with the service-role client filtered by that player id.
  * - Does NOT expose answer data (name/concentration) unless game is already over.
  * - Returns null for unauthenticated users – GameProvider falls back to
  *   client-side anonymous auth + startGame as before.

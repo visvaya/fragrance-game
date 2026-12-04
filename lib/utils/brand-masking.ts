@@ -1,39 +1,4 @@
-import { GENERIC_PLACEHOLDER, MASK_CHAR } from "@/lib/constants";
-import { revealLetters } from "@/lib/game/scoring";
-
-/**
- * Masks the brand name progressively based on the number of attempts.
- * Uses "Center-Out" reveal strategy (Right-Center -> Ends).
- *
- * Logic matches GameProvider:
- * | attempts_count | Brand Reveal | Percentage |
- * |----------------|--------------|------------|
- * | 1              | ???          | -          |
- * | 2              | 0%           | 0.0        |
- * | 3              | 15%          | 0.15       |
- * | 4              | 40%          | 0.40       |
- * | 5              | 70%          | 0.70       |
- * | 6              | 100%         | 1.0        |
- * @param brand
- * @param attemptsCount
- */
-export function maskBrand(brand: string, attemptsCount: number): string {
-  // attemptsCount is essentially currentAttempt (1-based)
-  // If attemptsCount <= 1, return generic placeholder
-  if (attemptsCount <= 1) return GENERIC_PLACEHOLDER.repeat(3);
-
-  const revealPercentages: Record<number, number> = {
-    2: 0,
-    3: 0.15,
-    4: 0.4,
-    5: 0.7,
-    6: 1,
-  };
-
-  const revealPercent = revealPercentages[Math.min(attemptsCount, 6)] ?? 0;
-
-  return revealLetters(brand, revealPercent);
-}
+import { MASK_CHAR } from "@/lib/constants";
 
 /**
  * Masks the release year progressively.
