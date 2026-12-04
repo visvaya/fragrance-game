@@ -31,6 +31,7 @@
       "noResults": "Brak wyników",
       "queryTooShort": "Nie ma perfum ani marki o dokładnie takiej nazwie. Wpisz co najmniej 3 litery lub cyfry, aby szukać także we fragmentach nazw perfum i marek.",
       "searchFailed": "Wyszukiwarka chwilowo nie działa. Spróbuj za chwilę.",
+      "searchRateLimited": "Szukasz zbyt często. Poczekaj minutę i spróbuj ponownie.",
       "noPuzzle": "Brak zagadki na dziś",
       "startFailed": "Nie udało się wczytać zagadki",
       "retry": "Spróbuj ponownie",

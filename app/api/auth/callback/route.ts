@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { redirectPathFrom } from "@/lib/auth/redirect-path";
+import { clientIpFromHeaders } from "@/lib/client-ip";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 /** Handles the Supabase OAuth callback: exchanges the code for a session and patches session metadata. */
@@ -16,11 +17,7 @@ export async function GET(request: Request): Promise<Response> {
     if (!error) {
       // Update session metadata with real browser info (replacing "node")
       const userAgent = request.headers.get("user-agent") || "unknown";
-      // x-forwarded-for handling (first IP is client)
-      const forwardedFor = request.headers.get("x-forwarded-for");
-      const ip = forwardedFor
-        ? (forwardedFor.split(",")[0]?.trim() ?? "unknown")
-        : "unknown";
+      const ip = clientIpFromHeaders(request.headers);
 
       // We use Admin Client because standard client might not have permissions to update user_sessions
       // or the RLS might be strict. It's safer to do this system-level fix here.
