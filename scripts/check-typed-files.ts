@@ -1,8 +1,7 @@
 // Keeps every code file under the type check: a tracked JavaScript file must be listed in ALLOWED_JS.
 // Usage: tsx scripts/check-typed-files.ts
-import { execFileSync } from "node:child_process";
-
 import { isMainModule } from "./is-main";
+import { reportProblems, trackedFiles } from "./report-problems";
 
 /** Tracked JavaScript files that stay JavaScript, each with the reason. They are checked by tsc (checkJs). */
 const ALLOWED_JS: Readonly<Record<string, string>> = {
@@ -25,10 +24,7 @@ export function untypedFileProblems(files: readonly string[], allowed: Readonly<
 }
 
 function main(): number {
-  const files = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n");
-  const problems = untypedFileProblems(files, ALLOWED_JS);
-  for (const problem of problems) console.error(problem);
-  return problems.length === 0 ? 0 : 1;
+  return reportProblems(untypedFileProblems(trackedFiles(), ALLOWED_JS));
 }
 
 if (isMainModule(import.meta.url, process.argv[1])) process.exitCode = main();

@@ -2,12 +2,12 @@
 // when it holds at least `minWords` different words of the list in scripts/comment-language.json,
 // compared after folding Polish letters to ASCII, so a comment typed without them is caught too.
 // Usage: tsx scripts/check-comment-language.ts
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 import { z } from "zod";
 
 import { isMainModule } from "./is-main";
+import { reportProblems, trackedFiles } from "./report-problems";
 
 const CONFIG_PATH = "scripts/comment-language.json";
 const CODE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
@@ -86,12 +86,9 @@ export function languageProblems(file: string, source: string, config: LanguageC
 
 function main(): number {
   const { excludedPaths, ...config } = configSchema.parse(JSON.parse(readFileSync(CONFIG_PATH, "utf8")));
-  const files = execFileSync("git", ["ls-files"], { encoding: "utf8" })
-    .split("\n")
-    .filter((file) => CODE_FILE.test(file) && !excludedPaths.some((path) => file.startsWith(path)));
+  const files = trackedFiles().filter((file) => CODE_FILE.test(file) && !excludedPaths.some((path) => file.startsWith(path)));
   const problems = files.flatMap((file) => languageProblems(file, readFileSync(file, "utf8"), config));
-  for (const problem of problems) console.error(problem);
-  return problems.length === 0 ? 0 : 1;
+  return reportProblems(problems);
 }
 
 if (isMainModule(import.meta.url, process.argv[1])) process.exitCode = main();
