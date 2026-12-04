@@ -38,10 +38,10 @@ type PendingAction =
   | { kind: "skip" }
   | null;
 
-type SearchFailure = "failed" | "rate_limited";
+/** The message that tells why the last search showed nothing. */
+type SearchFailure = "searchFailed" | "searchRateLimited";
 
 type GameInputState = {
-  /** Why the last search showed nothing; null when it did not fail. */
   failure: SearchFailure | null;
   hasSearched: boolean;
   /** Matches the search left out; a locally filtered list knows of none. */
@@ -153,8 +153,7 @@ function emptyListText(
   t: ReturnType<typeof useTranslations<"Game.input">>,
   { failure, query }: GameInputState,
 ): string {
-  if (failure === "rate_limited") return t("searchRateLimited");
-  if (failure) return t("searchFailed");
+  if (failure) return t(failure);
   const isShort = searchKey(query).length < WHOLE_NAME_ONLY_BELOW;
   return t(isShort ? "queryTooShort" : "noResults");
 }
@@ -328,7 +327,7 @@ export function GameInput() {
           const response = await searchPerfumes(tq, sid, currentAttempt);
           if (ignore) return;
           if (!response.ok) {
-            dispatch({ payload: response.error, type: "SEARCH_ERROR" });
+            dispatch({ payload: "searchRateLimited", type: "SEARCH_ERROR" });
             return;
           }
           dispatch({ payload: response.value, type: "SEARCH_SUCCESS" });
@@ -339,7 +338,7 @@ export function GameInput() {
         } catch (error) {
           if (ignore) return;
           console.error("Autocomplete failed:", error);
-          dispatch({ payload: "failed", type: "SEARCH_ERROR" });
+          dispatch({ payload: "searchFailed", type: "SEARCH_ERROR" });
         }
       })();
     }, 300);
