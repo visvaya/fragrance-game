@@ -444,12 +444,13 @@ export async function getDailyChallenge(): Promise<DailyChallenge | null> {
   };
 }
 
-/** What a new session needs from its challenge row. */
-type StartableChallenge = {
-  challenge_date: string;
-  grace_deadline_at_utc: string;
-  mode: string | null;
-};
+/** What a new session needs from its challenge row; the base table allows a null mode. */
+const startableChallengeSchema = publicChallengeSchema
+  .pick({ challenge_date: true, grace_deadline_at_utc: true })
+  .extend({ mode: z.string().nullable() })
+  .nullable();
+
+type StartableChallenge = NonNullable<z.infer<typeof startableChallengeSchema>>;
 
 /**
  * Refuses to start a challenge that does not exist or whose UTC day has not begun;
@@ -461,19 +462,17 @@ async function assertChallengeStartable(
 ): Promise<StartableChallenge> {
   // The base table, not daily_challenges_public: the view may be limited to a window
   // of recent days, which would hide tomorrow's challenge and report it as missing.
-  const { data: challenge, error } = (await createAdminClient()
+  const { data, error } = await createAdminClient()
     .from("daily_challenges")
     .select("challenge_date, grace_deadline_at_utc, mode")
     .eq("id", challengeId)
-    .maybeSingle()) as {
-    data: StartableChallenge | null;
-    error: unknown;
-  };
+    .maybeSingle();
 
   if (error) {
     console.error("Error loading challenge before start:", error);
     throw new Error("Failed to load challenge");
   }
+  const challenge = startableChallengeSchema.parse(data);
   if (!challenge) {
     throw new Error("Challenge not found");
   }
@@ -1260,7 +1259,7 @@ export async function getPlayerDailySession(
 /** The session a first move is played in, with the moves it already had. */
 type FirstMoveSession = Pick<
   StartGameResponse,
-  "guesses" | "nonce" | "sessionId"
+  "guesses" | "imageUrl" | "nonce" | "sessionId"
 >;
 
 /**
@@ -1278,7 +1277,12 @@ async function sessionForFirstMove(
 
   const opened = await openGameSession(challengeId, user.id);
   if ("resumed" in opened) return opened.resumed;
-  return { guesses: [], nonce: opened.nonce, sessionId: opened.session.id };
+  return {
+    guesses: [],
+    imageUrl: null,
+    nonce: opened.nonce,
+    sessionId: opened.session.id,
+  };
 }
 
 /** What a first move tells about the session it started, after the move's own image and nonce. */
@@ -1287,7 +1291,8 @@ function startedSession(
   move: Pick<SubmitGuessResult, "imageUrl" | "newNonce">,
 ) {
   return {
-    imageUrl: move.imageUrl ?? null,
+    // A game already finished elsewhere returns no move picture: the resumed one is its last.
+    imageUrl: move.imageUrl ?? session.imageUrl ?? null,
     nonce: move.newNonce,
     // An existing session's moves, which a page rendered without it does not show.
     priorGuesses: session.guesses,

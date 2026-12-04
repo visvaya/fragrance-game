@@ -205,6 +205,8 @@ describe("game-actions", () => {
           const mockAdminClient = createAdminClientMock({
             dailyChallenges: {
               challenge_date: "2026-02-12",
+              grace_deadline_at_utc: "2026-02-13T00:00:00Z",
+              mode: "daily",
               perfume_id: "f47ac10b-58cc-4372-a567-0e02b2c3d479",
             },
             ...(perfumeAssets === undefined ? {} : { perfumeAssets }),
@@ -273,7 +275,11 @@ describe("game-actions", () => {
         vi.mocked(createAdminClient).mockReturnValue(
           withGameWrites(
             createAdminClientMock({
-              dailyChallenges: { challenge_date: "2026-02-12" },
+              dailyChallenges: {
+                challenge_date: "2026-02-12",
+                grace_deadline_at_utc: "2026-02-13T00:00:00Z",
+                mode: "daily",
+              },
             }),
             { data: null, error: { message: "Insert failed" } },
           ) as never,
@@ -523,7 +529,11 @@ describe("game-actions", () => {
                 error: null,
               });
               chain.maybeSingle.mockResolvedValue({
-                data: { challenge_date: "2026-02-12" },
+                data: {
+                  challenge_date: "2026-02-12",
+                  grace_deadline_at_utc: "2026-02-13T00:00:00Z",
+                  mode: "daily",
+                },
                 error: null,
               });
 
