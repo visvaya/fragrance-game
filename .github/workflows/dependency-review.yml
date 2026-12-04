@@ -1,0 +1,24 @@
+name: Dependency review
+
+on:
+  pull_request: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Compares the dependency graph of the base and the head through the API; needs no checkout.
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          # The dependency graph reports pnpm devDependencies as runtime, so a development-only advisory
+          # fails this check too; release such a case with allow-ghsas naming the advisory.
+          fail-on-severity: high
