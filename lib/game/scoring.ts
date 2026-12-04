@@ -1,19 +1,9 @@
 import { MASK_CHAR, MAX_GUESSES } from "@/lib/constants";
+import { ATTEMPT_POINTS } from "@/lib/game/attempt-values";
 
 /**
  * Scoring and Reveal Logic for Fragrance Game
  */
-
-// Points per attempt (1st attempt = 1000, 6th = 168)
-// Formula: 1000 * (0.7 ^ (attempt - 1))
-const ATTEMPT_SCORES: Record<number, number> = {
-  1: 1000,
-  2: 700,
-  3: 490,
-  4: 343,
-  5: 240,
-  6: 168,
-};
 
 /**
  * Calculates raw score based on attempt number.
@@ -23,7 +13,7 @@ export function calculateBaseScore(attempt: number): number {
   // If somehow out of bounds, clamp
   if (attempt < 1) return 1000;
   if (attempt > MAX_GUESSES) return 0;
-  return ATTEMPT_SCORES[attempt] ?? 0;
+  return ATTEMPT_POINTS[attempt - 1] ?? 0;
 }
 
 /**

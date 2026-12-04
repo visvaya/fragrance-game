@@ -50,6 +50,9 @@ export default function GlobalError({
   const [text, setText] = useState<ErrorText | null>(null);
 
   useMountEffect(() => {
+    // The catalogues are read directly, without the intl runtime: the GlobalError messages must
+    // stay plain strings without arguments (precompiled catalogues turn a message with an
+    // argument into an array).
     void (
       locale === "pl"
         ? import("@/messages/pl.json")

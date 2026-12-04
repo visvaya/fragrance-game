@@ -169,7 +169,11 @@ export function AuthForm<TValues extends FieldValues>({
 }) {
   return (
     <Form {...form}>
-      <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
+      <form
+        className="space-y-4"
+        noValidate
+        onSubmit={form.handleSubmit(onSubmit)}
+      >
         {children}
       </form>
     </Form>
@@ -177,17 +181,20 @@ export function AuthForm<TValues extends FieldValues>({
 }
 
 type TextFieldProperties<TValues extends FieldValues> = {
+  /** Hint for password managers and browser autofill. */
+  readonly autoComplete: "current-password" | "email" | "new-password";
   readonly control: Control<TValues>;
   readonly label: string;
   /** Rendered next to the label, such as a "forgot password" link. */
   readonly labelAction?: ReactNode;
   readonly name: FieldPath<TValues>;
   readonly placeholder?: string;
-  readonly type?: "password" | "text";
+  readonly type?: "email" | "password" | "text";
 };
 
 /** Labelled input bound to a react-hook-form field, with its validation message. */
 export function TextField<TValues extends FieldValues>({
+  autoComplete,
   control,
   label,
   labelAction,
@@ -210,7 +217,12 @@ export function TextField<TValues extends FieldValues>({
             </div>
           )}
           <FormControl>
-            <Input placeholder={placeholder} type={type} {...field} />
+            <Input
+              autoComplete={autoComplete}
+              placeholder={placeholder}
+              type={type}
+              {...field}
+            />
           </FormControl>
           <FormMessage />
         </FormItem>

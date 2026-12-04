@@ -20,9 +20,12 @@ describe("authErrorKey", () => {
   it.each([
     ["English", enMessages],
     ["Polish", plMessages],
-  ])("has a %s message for every code it knows", (_name, messages) => {
-    const catalogue = Object.keys(messages.Auth.errors);
-    expect(catalogue).toContain("unknown");
-    for (const key of catalogue) expect(authErrorKey(key)).toBe(key);
-  });
+  ])(
+    "only has %s messages for codes it knows, and the general one",
+    (_name, messages) => {
+      const catalogue = Object.keys(messages.Auth.errors);
+      expect(catalogue).toContain("unknown");
+      for (const key of catalogue) expect(authErrorKey(key)).toBe(key);
+    },
+  );
 });

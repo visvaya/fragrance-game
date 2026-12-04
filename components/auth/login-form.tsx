@@ -98,12 +98,15 @@ export function LoginForm({
 
       <AuthForm form={form} onSubmit={onSubmit}>
         <TextField
+          autoComplete="email"
           control={form.control}
           label={t("emailLabel")}
           name="email"
           placeholder={t("emailPlaceholder")}
+          type="email"
         />
         <TextField
+          autoComplete="current-password"
           control={form.control}
           label={t("passwordLabel")}
           labelAction={

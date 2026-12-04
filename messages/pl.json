@@ -375,7 +375,7 @@
       "email_not_confirmed": "Twój adres email nie został jeszcze potwierdzony. Otwórz link, który ci wysłaliśmy, i zaloguj się.",
       "invalid_credentials": "Nieprawidłowy email lub hasło",
       "otp_expired": "Ten link wygasł albo został już użyty. Poproś o nowy.",
-      "over_email_send_rate_limit": "Wysłaliśmy zbyt wiele wiadomości na ten adres. Odczekaj kilka minut i spróbuj ponownie.",
+      "over_email_send_rate_limit": "Wysłaliśmy zbyt wiele wiadomości. Spróbuj ponownie za chwilę.",
       "over_request_rate_limit": "Zbyt wiele prób. Odczekaj kilka minut i spróbuj ponownie.",
       "reauthentication_needed": "Ze względów bezpieczeństwa zaloguj się ponownie, a potem zmień hasło",
       "reauthentication_not_valid": "Kod potwierdzający jest nieprawidłowy. Poproś o nowy.",

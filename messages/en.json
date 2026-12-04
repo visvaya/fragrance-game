@@ -375,7 +375,7 @@
       "email_not_confirmed": "Your email address is not confirmed yet. Open the link we sent you, then sign in.",
       "invalid_credentials": "Wrong email or password",
       "otp_expired": "This link has expired or was already used. Request a new one.",
-      "over_email_send_rate_limit": "We sent too many emails to this address. Wait a few minutes and try again.",
+      "over_email_send_rate_limit": "We sent too many emails. Try again in a moment.",
       "over_request_rate_limit": "Too many attempts. Wait a few minutes and try again.",
       "reauthentication_needed": "For security, sign in again and then change your password",
       "reauthentication_not_valid": "The confirmation code is not valid. Request a new one.",
