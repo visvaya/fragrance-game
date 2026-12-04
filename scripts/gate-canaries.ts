@@ -5,7 +5,16 @@
 // - secret scan: gitleaks runs as gitleaks-action over the commits of a pull request
 //   (security-scan.yml), so a canary would need a pushed commit holding a token-shaped value;
 // - coverage thresholds: a canary would need a full test run per threshold, the most expensive gate;
-// - start-up JS budget and SEO guards: they measure the built app and fixed pages, not planted files.
+// - start-up JS budget and SEO guards: they measure the built app and fixed pages, not planted files;
+// - knip in its default mode: the production mode is the stricter one, and it has a canary;
+// - Markdown links (lychee), the pull request title (commitlint) and version:check: they read the
+//   network, the pull request or the version history, not files of the checkout;
+// - Python coverage (pytest fail_under): like the coverage thresholds above, a full test run;
+// - pip-audit and pnpm audit: they read advisories, and a planted vulnerable package would need
+//   an install.
+// The em dash and emoji canary covers the `staged` mode of scripts/check-text.ts (the pre-commit
+// hook); CI runs its `since <base>` mode, which reads commits, and a canary for it would have to
+// commit in the checkout. Both modes share the same character test.
 // Untracked files are invisible to the checks that list files through git (character scan, typed
 // files, comment language), so every planted file is staged and unstaged again in `finally`.
 import { spawnSync } from "node:child_process";
@@ -204,7 +213,7 @@ function run(command: readonly string[], env: Readonly<Record<string, string>> =
     // pnpm and uv are .cmd shims on Windows, which spawn finds only through a shell.
     shell: process.platform === "win32",
   });
-  const output = `${result.stdout}${result.stderr}`.replaceAll(String.fromCodePoint(92), "/");
+  const output = `${result.stdout}${result.stderr}${result.error?.message ?? ""}`.replaceAll(String.fromCodePoint(92), "/");
   return { output, status: result.status ?? 1 };
 }
 
@@ -244,7 +253,7 @@ function plantAndRun(canary: Canary): string[] {
 
 function main(): number {
   if (git("status", "--porcelain") !== "") {
-    console.error("gate-canaries: the working tree is not clean; commit or move your changes first.");
+    console.error("gate-canaries: the working tree is not clean; commit or move your changes first. After an interrupted run: git reset -q, delete the *gate-canary* and *gate_canary* files, and restore scripts/catalogue/xsolve.py.");
     return 1;
   }
   const gateProblems = CANARIES.flatMap((canary) => {

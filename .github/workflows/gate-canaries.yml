@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/**"
+      - ".gitignore"
       - ".oxlintrc.json"
       - ".oxfmtrc*"
       - ".jscpd.json"
@@ -19,9 +20,11 @@ on:
       - "package.json"
       - "pyproject.toml"
       - "scripts/check-*.ts"
-      - "scripts/check-runner.ts"
+      - "scripts/is-main.ts"
       - "scripts/comment-language.json"
       - "scripts/gate-canaries.ts"
+      - "next.config.ts"
+      - "pnpm-workspace.yaml"
       - "tsconfig.json"
 
 permissions:
