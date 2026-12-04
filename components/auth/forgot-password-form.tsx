@@ -51,6 +51,7 @@ export function ForgotPasswordForm({
           label={t("emailLabel")}
           name="email"
           placeholder={t("emailPlaceholder")}
+          type="email"
         />
         {captcha.widget}
         <SubmitButton isLoading={isLoading}>{t("submit")}</SubmitButton>

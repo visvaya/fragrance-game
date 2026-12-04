@@ -10,6 +10,7 @@ import { ResetPasswordForm } from "../reset-password-form";
 const { mockAuth, mockPublicEnv, mockRouter, mockSafety, mockToast } =
   vi.hoisted(() => ({
     mockAuth: {
+      getSession: vi.fn(),
       resetPasswordForEmail: vi.fn(),
       signInWithOtp: vi.fn(),
       signInWithPassword: vi.fn(),
@@ -71,6 +72,7 @@ const STRONG_PASSWORD = "Str0ng!pass";
 beforeEach(() => {
   vi.clearAllMocks();
   mockPublicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY = undefined;
+  mockAuth.getSession.mockResolvedValue({ data: { session: null } });
   mockAuth.resetPasswordForEmail.mockResolvedValue({ error: null });
   mockAuth.signInWithOtp.mockResolvedValue({ error: null });
   mockAuth.signInWithPassword.mockResolvedValue({ error: null });
@@ -693,6 +695,31 @@ describe("autofill hints for password managers", () => {
     expect(screen.getByLabelText("Auth.register.emailLabel")).toHaveAttribute(
       "autocomplete",
       "email",
+    );
+  });
+
+  it.each([
+    ["sign-in", <LoginForm key="login" />, "Auth.login.emailLabel"],
+    ["sign-up", <RegisterForm key="register" />, "Auth.register.emailLabel"],
+    [
+      "password reset request",
+      <ForgotPasswordForm key="forgot" />,
+      "Auth.forgotPassword.emailLabel",
+    ],
+  ])("gives the %s e-mail field the e-mail keyboard", (_name, form, label) => {
+    render(form);
+    expect(screen.getByLabelText(label)).toHaveAttribute("type", "email");
+  });
+
+  it("offers the account's address as the login for the new password", async () => {
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { user: { email: "a@b.co" } } },
+    });
+    render(<ResetPasswordForm purpose="set" />);
+
+    expect(await screen.findByDisplayValue("a@b.co")).toHaveAttribute(
+      "autocomplete",
+      "username",
     );
   });
 

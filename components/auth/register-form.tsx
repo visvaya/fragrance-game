@@ -72,6 +72,7 @@ export function RegisterForm({
           label={t("emailLabel")}
           name="email"
           placeholder={t("emailPlaceholder")}
+          type="email"
         />
 
         {captcha.widget}

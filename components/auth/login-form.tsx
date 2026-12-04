@@ -102,6 +102,7 @@ export function LoginForm({
           label={t("emailLabel")}
           name="email"
           placeholder={t("emailPlaceholder")}
+          type="email"
         />
         <TextField
           autoComplete="current-password"

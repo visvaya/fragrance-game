@@ -168,7 +168,11 @@ export function AuthForm<TValues extends FieldValues>({
 }) {
   return (
     <Form {...form}>
-      <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
+      <form
+        className="space-y-4"
+        noValidate
+        onSubmit={form.handleSubmit(onSubmit)}
+      >
         {children}
       </form>
     </Form>
@@ -184,7 +188,7 @@ type TextFieldProperties<TValues extends FieldValues> = {
   readonly labelAction?: ReactNode;
   readonly name: FieldPath<TValues>;
   readonly placeholder?: string;
-  readonly type?: "password" | "text";
+  readonly type?: "email" | "password" | "text";
 };
 
 /** Labelled input bound to a react-hook-form field, with its validation message. */
