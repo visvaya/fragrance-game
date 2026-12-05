@@ -22,16 +22,20 @@ import {
   withVersion,
 } from "./release-version";
 
-const git = (...args: string[]): string => execFileSync("git", args, { encoding: "utf8" });
+const git = (...args: string[]): string =>
+  execFileSync("git", args, { encoding: "utf8" });
 const lines = (text: string): string[] => text.split("\n").filter(Boolean);
-const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
+const readJson = (path: string): unknown =>
+  JSON.parse(readFileSync(path, "utf8"));
 
 /** The working tree against the fork point with the base: package.json files, changed files (new ones too), change lists. */
 function compareWithBase(base: string) {
   const fork = git("merge-base", base, "HEAD").trim();
   const headChangelog = parseChangelog(readJson(CHANGELOG_FILE));
   return {
-    baseChangelog: parseChangelog(JSON.parse(git("show", `${fork}:${CHANGELOG_FILE}`))),
+    baseChangelog: parseChangelog(
+      JSON.parse(git("show", `${fork}:${CHANGELOG_FILE}`)),
+    ),
     basePackage: parsePackage(JSON.parse(git("show", `${fork}:package.json`))),
     changedPaths: [
       ...lines(git("diff", "--name-only", fork)),
@@ -50,9 +54,15 @@ function run(command: string, base: string, title: string): string {
     return `version:check: ${pr.headPackage.version}, as the title and the changes require`;
   }
   const version = expectedVersion(pr);
-  writeFileSync("package.json", withVersion(readFileSync("package.json", "utf8"), version));
+  writeFileSync(
+    "package.json",
+    withVersion(readFileSync("package.json", "utf8"), version),
+  );
   const date = new Date().toISOString().slice(0, 10);
-  const next = nextChangelog(pr.headChangelog, pr.baseChangelog, { date, version });
+  const next = nextChangelog(pr.headChangelog, pr.baseChangelog, {
+    date,
+    version,
+  });
   writeFileSync(CHANGELOG_FILE, `${JSON.stringify(next, null, 2)}\n`);
   return `version:bump: ${pr.basePackage.version} on ${base}, ${version} here; a feat or breaking change needs notes in ${CHANGELOG_FILE}`;
 }
@@ -60,12 +70,17 @@ function run(command: string, base: string, title: string): string {
 function main(): void {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { base: { default: "origin/main", type: "string" }, title: { type: "string" } },
+    options: {
+      base: { default: "origin/main", type: "string" },
+      title: { type: "string" },
+    },
   });
   const [command, positionalTitle] = positionals;
   const title = values.title ?? positionalTitle;
   if ((command !== "bump" && command !== "check") || title === undefined) {
-    throw new Error('usage: version.ts bump|check "<pull request title>" [--base <ref>]');
+    throw new Error(
+      'usage: version.ts bump|check "<pull request title>" [--base <ref>]',
+    );
   }
   process.stdout.write(`${run(command, values.base, title)}\n`);
 }
@@ -74,7 +89,9 @@ if (isMainModule(import.meta.url, process.argv[1])) {
   try {
     main();
   } catch (error) {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.stderr.write(
+      `${error instanceof Error ? error.message : String(error)}\n`,
+    );
     process.exitCode = 1;
   }
 }

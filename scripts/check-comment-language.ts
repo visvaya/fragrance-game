@@ -30,13 +30,25 @@ export type SourceComment = { line: number; text: string };
  * @param file - Path; its extension tells the parser the language.
  * @param source - File content.
  */
-export function commentsOf(file: string, source: string): { comments: SourceComment[]; error?: string } {
-  const lineStarts = [0, ...Array.from(source.matchAll(/\n/g), (match) => match.index + 1)];
-  const lineOf = (index: number) => lineStarts.findLastIndex((start) => start <= index) + 1;
+export function commentsOf(
+  file: string,
+  source: string,
+): { comments: SourceComment[]; error?: string } {
+  const lineStarts = [
+    0,
+    ...Array.from(source.matchAll(/\n/g), (match) => match.index + 1),
+  ];
+  const lineOf = (index: number) =>
+    lineStarts.findLastIndex((start) => start <= index) + 1;
   const { comments, errors } = parseSync(file, source);
-  const found = comments.map(({ start, value }) => ({ line: lineOf(start), text: value }));
+  const found = comments.map(({ start, value }) => ({
+    line: lineOf(start),
+    text: value,
+  }));
   const [firstError] = errors;
-  return firstError ? { comments: found, error: firstError.message } : { comments: found };
+  return firstError
+    ? { comments: found, error: firstError.message }
+    : { comments: found };
 }
 
 /** Lower-case text with Polish letters folded to ASCII (the stroked l does not decompose). */
@@ -54,7 +66,10 @@ function foldToAscii(text: string): string {
  * @param text - Comment text.
  * @param words - Polish words in lower-case ASCII.
  */
-export function polishWordsIn(text: string, words: readonly string[]): string[] {
+export function polishWordsIn(
+  text: string,
+  words: readonly string[],
+): string[] {
   const listed = new Set(words);
   return foldToAscii(text)
     .split(/[^a-z]+/)
@@ -67,25 +82,41 @@ export function polishWordsIn(text: string, words: readonly string[]): string[] 
  * @param source - File content.
  * @param config - Word list and threshold.
  */
-export function languageProblems(file: string, source: string, config: LanguageConfig): string[] {
+export function languageProblems(
+  file: string,
+  source: string,
+  config: LanguageConfig,
+): string[] {
   const { comments, error } = commentsOf(file, source);
   const unread =
-    error === undefined ? [] : [`${file}: the parser stopped at "${error}", so later comments are unchecked; fix the syntax.`];
+    error === undefined
+      ? []
+      : [
+          `${file}: the parser stopped at "${error}", so later comments are unchecked; fix the syntax.`,
+        ];
   return [
     ...unread,
     ...comments.flatMap(({ line, text }) => {
       const found = [...new Set(polishWordsIn(text, config.words))];
       return found.length >= config.minWords
-        ? [`${file}:${line}: the comment looks Polish (${found.join(", ")}). Comments in English; translate it.`]
+        ? [
+            `${file}:${line}: the comment looks Polish (${found.join(", ")}). Comments in English; translate it.`,
+          ]
         : [];
     }),
   ];
 }
 
 function main(): number {
-  const config = configSchema.parse(JSON.parse(readFileSync(CONFIG_PATH, "utf8")));
-  const files = trackedFiles().filter((file) => CODE_FILE.test(file) && !file.startsWith("public/"));
-  const problems = files.flatMap((file) => languageProblems(file, readFileSync(file, "utf8"), config));
+  const config = configSchema.parse(
+    JSON.parse(readFileSync(CONFIG_PATH, "utf8")),
+  );
+  const files = trackedFiles().filter(
+    (file) => CODE_FILE.test(file) && !file.startsWith("public/"),
+  );
+  const problems = files.flatMap((file) =>
+    languageProblems(file, readFileSync(file, "utf8"), config),
+  );
   return reportProblems(problems);
 }
 

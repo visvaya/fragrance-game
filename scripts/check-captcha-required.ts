@@ -29,19 +29,36 @@ type Verdict =
 export function captchaVerdict(status: number, body: unknown): Verdict {
   const parsed = signUpBodySchema.safeParse(body);
   const answer = parsed.success ? parsed.data : {};
-  if (status >= 400 && /captcha/i.test(`${answer.error_code ?? ""} ${answer.msg ?? ""}`)) {
+  if (
+    status >= 400 &&
+    /captcha/i.test(`${answer.error_code ?? ""} ${answer.msg ?? ""}`)
+  ) {
     return { kind: "required" };
   }
-  if (status < 400 && answer.user) return { kind: "not-required", userId: answer.user.id };
-  return { detail: `HTTP ${status}${answer.error_code ? ` ${answer.error_code}` : ""}`, kind: "inconclusive" };
+  if (status < 400 && answer.user)
+    return { kind: "not-required", userId: answer.user.id };
+  return {
+    detail: `HTTP ${status}${answer.error_code ? ` ${answer.error_code}` : ""}`,
+    kind: "inconclusive",
+  };
 }
 
-async function deleteUser(url: string, serviceRoleKey: string, userId: string): Promise<boolean> {
-  const response = await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
-    headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` },
-    method: "DELETE",
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
+async function deleteUser(
+  url: string,
+  serviceRoleKey: string,
+  userId: string,
+): Promise<boolean> {
+  const response = await fetch(
+    `${url}/auth/v1/admin/users/${encodeURIComponent(userId)}`,
+    {
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+      },
+      method: "DELETE",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    },
+  );
   return z.boolean().parse(response.ok);
 }
 
@@ -63,14 +80,18 @@ async function main(): Promise<number> {
     method: "POST",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-  const body: unknown = z.unknown().parse(await response.json().catch(() => null));
+  const body: unknown = z
+    .unknown()
+    .parse(await response.json().catch(() => null));
   const verdict = captchaVerdict(response.status, body);
   if (verdict.kind === "required") {
     console.warn("An anonymous sign-up without a captcha token is refused.");
     return 0;
   }
   if (verdict.kind === "inconclusive") {
-    console.error(`Inconclusive answer to a sign-up without a captcha token: ${verdict.detail}.`);
+    console.error(
+      `Inconclusive answer to a sign-up without a captcha token: ${verdict.detail}.`,
+    );
     return 2;
   }
   const deleted = await deleteUser(url, serviceRoleKey, verdict.userId);
@@ -80,4 +101,5 @@ async function main(): Promise<number> {
   return 1;
 }
 
-if (isMainModule(import.meta.url, process.argv[1])) process.exitCode = await main();
+if (isMainModule(import.meta.url, process.argv[1]))
+  process.exitCode = await main();

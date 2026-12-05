@@ -49,13 +49,21 @@ describe("addedLines", () => {
 
 describe("commitMessageProblems", () => {
   it("accepts a plain message", () => {
-    expect(commitMessageProblems("feat(game): add a hint\n\nBody text.\n")).toEqual([]);
+    expect(
+      commitMessageProblems("feat(game): add a hint\n\nBody text.\n"),
+    ).toEqual([]);
   });
 
   it("rejects attribution lines in any letter case", () => {
-    expect(commitMessageProblems("fix: x\n\nCo-Authored-By: Someone <a@b.c>\n")).toHaveLength(1);
-    expect(commitMessageProblems("fix: x\n\nGenerated with some tool\n")).toHaveLength(1);
-    expect(commitMessageProblems("fix: x\n\nTool-Session: abc\n")).toHaveLength(1);
+    expect(
+      commitMessageProblems("fix: x\n\nCo-Authored-By: Someone <a@b.c>\n"),
+    ).toHaveLength(1);
+    expect(
+      commitMessageProblems("fix: x\n\nGenerated with some tool\n"),
+    ).toHaveLength(1);
+    expect(commitMessageProblems("fix: x\n\nTool-Session: abc\n")).toHaveLength(
+      1,
+    );
   });
 
   it("rejects em dashes and emoji but ignores comments and the diff below the scissors", () => {

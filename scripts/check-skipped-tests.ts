@@ -10,7 +10,11 @@ import { isMainModule } from "./is-main";
 
 type Suite = {
   specs?:
-    | { file: string; tests: { projectName: string; status: string }[]; title: string }[]
+    | {
+        file: string;
+        tests: { projectName: string; status: string }[];
+        title: string;
+      }[]
     | undefined;
   suites?: Suite[] | undefined;
 };
@@ -21,7 +25,9 @@ const suiteSchema: z.ZodType<Suite> = z.lazy(() =>
       .array(
         z.object({
           file: z.string(),
-          tests: z.array(z.object({ projectName: z.string(), status: z.string() })),
+          tests: z.array(
+            z.object({ projectName: z.string(), status: z.string() }),
+          ),
           title: z.string(),
         }),
       )
@@ -53,10 +59,14 @@ function main(): number {
   const [budgetArgument, ...files] = process.argv.slice(2);
   const budget = Number(budgetArgument);
   if (!Number.isInteger(budget) || budget < 0 || files.length === 0) {
-    console.error("Usage: tsx scripts/check-skipped-tests.ts <budget> <report.json>...");
+    console.error(
+      "Usage: tsx scripts/check-skipped-tests.ts <budget> <report.json>...",
+    );
     return 2;
   }
-  const skipped = files.flatMap((file) => skippedTests(JSON.parse(readFileSync(file, "utf8"))));
+  const skipped = files.flatMap((file) =>
+    skippedTests(JSON.parse(readFileSync(file, "utf8"))),
+  );
   if (skipped.length <= budget) return 0;
   console.error(
     `${skipped.length} skipped tests, budget ${budget}: make each one run or remove it.`,

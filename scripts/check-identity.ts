@@ -22,15 +22,25 @@ export function ownerEmails(setting: string): string[] {
  * @param identities - Author and committer of the commit.
  * @param owners - Allowed e-mails.
  */
-export function identityProblems(identities: Identity[], owners: string[]): string[] {
+export function identityProblems(
+  identities: Identity[],
+  owners: string[],
+): string[] {
   const allowed = new Set(owners.map((email) => email.toLowerCase()));
   if (allowed.size === 0) return [];
   return identities
-    .filter(({ ident }) => !allowed.has(/<([^>]*)>/.exec(ident)?.[1]?.toLowerCase() ?? ""))
-    .map(({ ident, role }) => `${role} is "${ident}"; commit with one of the e-mails in git config hooks.ownerIdentities`);
+    .filter(
+      ({ ident }) =>
+        !allowed.has(/<([^>]*)>/.exec(ident)?.[1]?.toLowerCase() ?? ""),
+    )
+    .map(
+      ({ ident, role }) =>
+        `${role} is "${ident}"; commit with one of the e-mails in git config hooks.ownerIdentities`,
+    );
 }
 
-const git = (args: string[]): string => execFileSync("git", args, { encoding: "utf8" }).trim();
+const git = (args: string[]): string =>
+  execFileSync("git", args, { encoding: "utf8" }).trim();
 
 function configuredSetting(): string {
   try {
@@ -45,10 +55,16 @@ const currentIdentities = (): Identity[] =>
   [
     { role: "author", variable: "GIT_AUTHOR_IDENT" },
     { role: "committer", variable: "GIT_COMMITTER_IDENT" },
-  ].map(({ role, variable }) => ({ ident: git(["var", variable]).replace(/\s+\d+\s+[+-]\d{4}$/, ""), role }));
+  ].map(({ role, variable }) => ({
+    ident: git(["var", variable]).replace(/\s+\d+\s+[+-]\d{4}$/, ""),
+    role,
+  }));
 
 if (isMainModule(import.meta.url, process.argv[1])) {
-  const problems = identityProblems(currentIdentities(), ownerEmails(configuredSetting()));
+  const problems = identityProblems(
+    currentIdentities(),
+    ownerEmails(configuredSetting()),
+  );
   if (problems.length > 0) {
     console.error(problems.join("\n"));
     process.exitCode = 1;

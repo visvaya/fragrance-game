@@ -3,3 +3,9 @@
 
 # style(python): format the scripts with ruff (#127)
 93c4bf7652998de9792442bd685875a510f87391
+
+# style(scripts): format the scripts directory with oxfmt (#447)
+cf023fe68c394d6c3578262f1d8e6a9e5144e71a
+
+# style(scripts): format the text check files (#449)
+0b7ce639c47fdb2595aacdc99ff4305e7eefdf70

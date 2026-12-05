@@ -13,16 +13,31 @@ describe("skippedTests", () => {
       suites: [
         {
           specs: [spec("runs", "expected")],
-          suites: [{ specs: [spec("waits for data", "skipped", "e2e/b.spec.ts")], suites: [] }],
+          suites: [
+            {
+              specs: [spec("waits for data", "skipped", "e2e/b.spec.ts")],
+              suites: [],
+            },
+          ],
         },
       ],
     };
-    expect(skippedTests(report)).toEqual(["e2e/b.spec.ts [chromium] waits for data"]);
+    expect(skippedTests(report)).toEqual([
+      "e2e/b.spec.ts [chromium] waits for data",
+    ]);
   });
 
   it("does not count passed, failed or flaky tests", () => {
     const report = {
-      suites: [{ specs: [spec("a", "expected"), spec("b", "unexpected"), spec("c", "flaky")] }],
+      suites: [
+        {
+          specs: [
+            spec("a", "expected"),
+            spec("b", "unexpected"),
+            spec("c", "flaky"),
+          ],
+        },
+      ],
     };
     expect(skippedTests(report)).toEqual([]);
   });

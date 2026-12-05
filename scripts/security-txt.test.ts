@@ -11,7 +11,13 @@ const fields = new Map(
   readFileSync("public/.well-known/security.txt", "utf8")
     .split("\n")
     .filter((line) => line.includes(": "))
-    .map((line) => [line.slice(0, line.indexOf(": ")), line.slice(line.indexOf(": ") + 2)] as const),
+    .map(
+      (line) =>
+        [
+          line.slice(0, line.indexOf(": ")),
+          line.slice(line.indexOf(": ") + 2),
+        ] as const,
+    ),
 );
 
 describe("security.txt (RFC 9116)", () => {

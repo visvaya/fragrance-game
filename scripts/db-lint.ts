@@ -19,9 +19,16 @@ const EXCEPTIONS_FILE = "supabase/checks/splinter-exceptions.json";
 const BLOCKING_LEVELS = new Set(["ERROR", "WARN"]);
 
 /** One linter finding, reduced to what the report needs. */
-export type Finding = { cacheKey: string; detail: string; level: string; name: string };
+export type Finding = {
+  cacheKey: string;
+  detail: string;
+  level: string;
+  name: string;
+};
 
-type ParseResult = { error: string; ok: false } | { ok: true; value: Finding[] };
+type ParseResult =
+  | { error: string; ok: false }
+  | { ok: true; value: Finding[] };
 
 /**
  * Parses RFC 4180 CSV as psql --csv writes it.
@@ -79,14 +86,27 @@ export function parseFindings(text: string): ParseResult {
   const [header, ...rows] = parseCsv(text);
   if (header === undefined) return { error: "empty linter output", ok: false };
   const results = rows.map((cells) =>
-    findingSchema.safeParse(Object.fromEntries(header.map((column, index) => [column, cells[index]]))),
+    findingSchema.safeParse(
+      Object.fromEntries(header.map((column, index) => [column, cells[index]])),
+    ),
   );
   for (const result of results) {
-    if (!result.success) return { error: `unexpected linter row: ${result.error.message}`, ok: false };
+    if (!result.success)
+      return {
+        error: `unexpected linter row: ${result.error.message}`,
+        ok: false,
+      };
   }
   const findings = results.flatMap((result) =>
     result.success
-      ? [{ cacheKey: result.data.cache_key, detail: result.data.detail, level: result.data.level, name: result.data.name }]
+      ? [
+          {
+            cacheKey: result.data.cache_key,
+            detail: result.data.detail,
+            level: result.data.level,
+            name: result.data.name,
+          },
+        ]
       : [],
   );
   return { ok: true, value: findings };
@@ -103,7 +123,10 @@ export function judgeFindings(
 ): { fresh: Finding[]; info: Finding[]; stale: string[] } {
   const keys = new Set(findings.map((finding) => finding.cacheKey));
   return {
-    fresh: findings.filter((finding) => BLOCKING_LEVELS.has(finding.level) && !(finding.cacheKey in exceptions)),
+    fresh: findings.filter(
+      (finding) =>
+        BLOCKING_LEVELS.has(finding.level) && !(finding.cacheKey in exceptions),
+    ),
     info: findings.filter((finding) => !BLOCKING_LEVELS.has(finding.level)),
     stale: Object.keys(exceptions).filter((key) => !keys.has(key)),
   };
@@ -111,21 +134,35 @@ export function judgeFindings(
 
 if (isMainModule(import.meta.url, process.argv[1])) {
   const parsed = parseFindings(readFileSync(0, "utf8"));
-  const exceptions = z.record(z.string(), z.string().min(1)).safeParse(JSON.parse(readFileSync(EXCEPTIONS_FILE, "utf8")));
+  const exceptions = z
+    .record(z.string(), z.string().min(1))
+    .safeParse(JSON.parse(readFileSync(EXCEPTIONS_FILE, "utf8")));
   if (!parsed.ok || !exceptions.success) {
-    console.error(`[db-lint] ${parsed.ok ? `${EXCEPTIONS_FILE}: each value must be a reason` : parsed.error}`);
+    console.error(
+      `[db-lint] ${parsed.ok ? `${EXCEPTIONS_FILE}: each value must be a reason` : parsed.error}`,
+    );
     process.exit(2);
   }
   const { fresh, info, stale } = judgeFindings(parsed.value, exceptions.data);
-  for (const finding of info) console.log(`[db-lint] INFO ${finding.name}: ${finding.detail}`);
+  for (const finding of info)
+    console.log(`[db-lint] INFO ${finding.name}: ${finding.detail}`);
   for (const finding of fresh) {
-    console.error(`[db-lint] ${finding.level} ${finding.name}: ${finding.detail}\n  cache_key: ${finding.cacheKey}`);
+    console.error(
+      `[db-lint] ${finding.level} ${finding.name}: ${finding.detail}\n  cache_key: ${finding.cacheKey}`,
+    );
   }
-  for (const key of stale) console.error(`[db-lint] exception no longer needed, remove it from ${EXCEPTIONS_FILE}: ${key}`);
+  for (const key of stale)
+    console.error(
+      `[db-lint] exception no longer needed, remove it from ${EXCEPTIONS_FILE}: ${key}`,
+    );
   const accepted = parsed.value.length - fresh.length - info.length;
-  console.log(`[db-lint] ${parsed.value.length} findings: ${fresh.length} new, ${accepted} accepted, ${info.length} info`);
+  console.log(
+    `[db-lint] ${parsed.value.length} findings: ${fresh.length} new, ${accepted} accepted, ${info.length} info`,
+  );
   if (fresh.length > 0) {
-    console.error("[db-lint] fix each new finding, or add its cache_key with the reason to the exceptions file");
+    console.error(
+      "[db-lint] fix each new finding, or add its cache_key with the reason to the exceptions file",
+    );
   }
   if (fresh.length > 0 || stale.length > 0) process.exitCode = 1;
 }

@@ -20,10 +20,16 @@ const REMOTE_ENV_FILE = ".env.remote.local";
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
 /** URL and keys of a running local stack. */
-export type LocalStack = { anonKey: string; apiUrl: string; serviceRoleKey: string };
+export type LocalStack = {
+  anonKey: string;
+  apiUrl: string;
+  serviceRoleKey: string;
+};
 
 /** Result of reading the status output. */
-export type StackResult = { ok: true; value: LocalStack } | { error: string; ok: false };
+export type StackResult =
+  | { ok: true; value: LocalStack }
+  | { error: string; ok: false };
 
 function parseEnvLines(text: string): Map<string, string> {
   const entries = text.split(/\r?\n/).flatMap((line): [string, string][] => {
@@ -53,7 +59,10 @@ export function parseStatusEnv(text: string): StackResult {
   const anonKey = values.get("ANON_KEY");
   const serviceRoleKey = values.get("SERVICE_ROLE_KEY");
   if (!apiUrl || !anonKey || !serviceRoleKey) {
-    return { error: "the input has no API_URL, ANON_KEY and SERVICE_ROLE_KEY", ok: false };
+    return {
+      error: "the input has no API_URL, ANON_KEY and SERVICE_ROLE_KEY",
+      ok: false,
+    };
   }
   if (!isLocalUrl(apiUrl)) {
     return { error: `API_URL ${apiUrl} is not a local stack`, ok: false };
@@ -75,7 +84,8 @@ export function applyLocalStack(envText: string, stack: LocalStack): string {
     ["TEST_SUPABASE_URL", stack.apiUrl],
     ["TEST_SUPABASE_SERVICE_ROLE_KEY", stack.serviceRoleKey],
   ]);
-  const lines = envText === "" ? [] : envText.replace(/\r?\n$/, "").split(/\r?\n/);
+  const lines =
+    envText === "" ? [] : envText.replace(/\r?\n$/, "").split(/\r?\n/);
   const replaced = lines.map((line) => {
     const key = /^\s*([A-Z_][A-Z0-9_]*)=/.exec(line)?.[1];
     const value = key === undefined ? undefined : wanted.get(key);
@@ -92,9 +102,14 @@ export function applyLocalStack(envText: string, stack: LocalStack): string {
  * @param envText - current .env.local content
  * @param remoteFileExists - whether .env.remote.local exists
  */
-export function wouldLoseRemoteValues(envText: string, remoteFileExists: boolean): boolean {
+export function wouldLoseRemoteValues(
+  envText: string,
+  remoteFileExists: boolean,
+): boolean {
   const url = parseEnvLines(envText).get("NEXT_PUBLIC_SUPABASE_URL");
-  return url !== undefined && url !== "" && !isLocalUrl(url) && !remoteFileExists;
+  return (
+    url !== undefined && url !== "" && !isLocalUrl(url) && !remoteFileExists
+  );
 }
 
 // Read without checking first, so the file cannot change between the check and the read.
@@ -102,7 +117,8 @@ function readIfPresent(file: string): string {
   try {
     return readFileSync(file, "utf8");
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return "";
+    if (error instanceof Error && "code" in error && error.code === "ENOENT")
+      return "";
     throw error;
   }
 }

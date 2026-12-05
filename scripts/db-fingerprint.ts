@@ -19,10 +19,14 @@ const EXPECTED_FILE = "supabase/schema-fingerprint.txt";
 const queryOutputSchema = z.array(z.object({ fingerprint: z.string() }));
 
 /** Result of reading the query output. */
-export type ParseResult = { ok: true; value: string[] } | { error: string; ok: false };
+export type ParseResult =
+  | { ok: true; value: string[] }
+  | { error: string; ok: false };
 
 /** Result of a comparison; lines in the same set but another order give empty lists. */
-export type CompareResult = { ok: true } | { extra: string[]; missing: string[]; ok: false };
+export type CompareResult =
+  | { ok: true }
+  | { extra: string[]; missing: string[]; ok: false };
 
 /**
  * Extracts the fingerprint lines from the Supabase CLI JSON output.
@@ -33,7 +37,10 @@ export function parseQueryOutput(text: string): ParseResult {
     const parsed = queryOutputSchema.safeParse(JSON.parse(text));
     return parsed.success
       ? { ok: true, value: parsed.data.map((row) => row.fingerprint) }
-      : { error: `unexpected query output: ${parsed.error.message}`, ok: false };
+      : {
+          error: `unexpected query output: ${parsed.error.message}`,
+          ok: false,
+        };
   } catch {
     return { error: "the query output is not JSON", ok: false };
   }
@@ -44,9 +51,15 @@ export function parseQueryOutput(text: string): ParseResult {
  * @param actual - lines from the database
  * @param expectedText - content of the expected fingerprint file
  */
-export function compareFingerprint(actual: readonly string[], expectedText: string): CompareResult {
+export function compareFingerprint(
+  actual: readonly string[],
+  expectedText: string,
+): CompareResult {
   const expected = expectedText.split(/\r?\n/).filter((line) => line !== "");
-  if (actual.length === expected.length && actual.every((line, index) => line === expected[index])) {
+  if (
+    actual.length === expected.length &&
+    actual.every((line, index) => line === expected[index])
+  ) {
     return { ok: true };
   }
   const actualSet = new Set(actual);
@@ -66,14 +79,22 @@ if (isMainModule(import.meta.url, process.argv[1])) {
     console.error(`[db-fingerprint] ${parsed.error}`);
     process.exit(2);
   }
-  const result = compareFingerprint(parsed.value, readFileSync(EXPECTED_FILE, "utf8"));
+  const result = compareFingerprint(
+    parsed.value,
+    readFileSync(EXPECTED_FILE, "utf8"),
+  );
   if (result.ok) {
-    console.log(`[db-fingerprint] ${parsed.value.length} lines, equal to ${EXPECTED_FILE}`);
+    console.log(
+      `[db-fingerprint] ${parsed.value.length} lines, equal to ${EXPECTED_FILE}`,
+    );
   } else {
-    console.error(`[db-fingerprint] the database differs from ${EXPECTED_FILE}`);
+    console.error(
+      `[db-fingerprint] the database differs from ${EXPECTED_FILE}`,
+    );
     for (const line of result.missing) console.error(`- ${line}`);
     for (const line of result.extra) console.error(`+ ${line}`);
-    if (result.missing.length === 0 && result.extra.length === 0) console.error("(same lines, different order)");
+    if (result.missing.length === 0 && result.extra.length === 0)
+      console.error("(same lines, different order)");
     process.exitCode = 1;
   }
 }
