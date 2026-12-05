@@ -23,8 +23,6 @@
     "test-results",
     "coverage",
     "data",
-    "scripts/check-text.ts",
-    "scripts/check-text.test.ts",
     "*.csv",
     "*.md",
     "*.py",
