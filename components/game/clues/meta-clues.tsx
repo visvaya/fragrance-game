@@ -249,9 +249,7 @@ function MetaBadge({
                 // eslint-disable-next-line react/no-array-index-key -- index is required for stable keying of repeated placeholders
                 key={`meta-${clueKey}-unknown-${wordIndex}`}
               >
-                <span className="cursor-help opacity-70">
-                  {translatedValue}
-                </span>
+                <span className="cursor-help italic">{translatedValue}</span>
               </GameTooltip>
             );
           }
