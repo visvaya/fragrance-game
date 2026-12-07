@@ -4,7 +4,9 @@
 //   - a pin (file + pattern, first capture group is the version) against the newest stable release on
 //     GitHub, npm or PyPI that is at least minimumReleaseAgeDays old;
 //   - the Node floor: the lowest version in package.json engines.node against the newest security
-//     release of the major line in .nvmrc (security releases are not held by the release age).
+//     release of the major line in .nvmrc (security releases are not held by the release age);
+//   - a release line (file + pattern capturing "26", "bookworm" or "1.4.6", check.eol naming the
+//     endoflife.date product) against its end of support, a year ahead when a newer line exists.
 // Usage: node scripts/check-freshness.ts [path/to/freshness.json]   (GITHUB_TOKEN raises the API limit)
 // Exit codes: 0 all current, 1 outdated item, unreadable pin or invalid list, 2 network or API failure.
 import { sortedCopy } from "../lib/utils/collections.ts";
@@ -20,8 +22,8 @@ import {
   isRecord,
   parseList,
 } from "./freshness-list.ts";
+import { DAY_MS, EolProductSchema, eolResult } from "./freshness-eol.ts";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 30_000;
 const DEFAULT_LIST = ".github/freshness.json";
 type Version = readonly [number, number, number];
@@ -346,6 +348,25 @@ const checkItem = async (
     return {
       name: item.name,
       ...nodeFloorResult({ engines, index, nvmrc: runtimeLine(io.readText) }),
+    };
+  }
+  if (check.kind === "eol") {
+    const doc = await io.fetchJson(
+      `https://endoflife.date/api/v1/products/${check.product}`,
+      EolProductSchema,
+    );
+    const result = eolResult({
+      cycle: new RegExp(check.pattern, "m").exec(io.readText(check.file))?.[1],
+      lines: doc.result.releases,
+      nowMs: io.nowMs,
+    });
+    return {
+      name: item.name,
+      ...result,
+      text:
+        result.status === "outdated"
+          ? `${result.text}: ${item.howToBump}`
+          : result.text,
     };
   }
   const pinned = readPin(io.readText(check.file), check.pattern);

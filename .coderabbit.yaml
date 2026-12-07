@@ -12,6 +12,9 @@ reviews:
   sequence_diagrams: false
   commit_status: true
   fail_commit_status: true
+  # No "Review skipped" comment on pull requests without a requested review: the status check
+  # already says it, and each comment is mailed to the repository owner.
+  review_status: false
   auto_review:
     enabled: false
     auto_pause_after_reviewed_commits: 0
