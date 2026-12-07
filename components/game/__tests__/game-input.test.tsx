@@ -2,6 +2,7 @@
  * Tests for GameInput component.
  * Mocks game contexts and autocomplete action to test rendering and interactions.
  */
+import { withResolvers } from "@/lib/__tests__/helpers/with-resolvers";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -571,9 +572,7 @@ describe("GameInput", () => {
           makeSuggestion({ name: "Hba", name_norm: "hba" }),
         ]),
       );
-      mockSearchPerfumes.mockReturnValue(
-        Promise.withResolvers<never>().promise,
-      );
+      mockSearchPerfumes.mockReturnValue(withResolvers<never>().promise);
       await searchUntil("Hba", "h");
 
       await userEvent.type(screen.getByTestId("game-input"), "&m");
