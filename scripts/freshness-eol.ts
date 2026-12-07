@@ -1,6 +1,8 @@
 // A release line against its end of support on endoflife.date, for the weekly freshness check.
 import { z } from "zod";
 
+import { sortedCopy } from "../lib/utils/collections.ts";
+
 /** One day in milliseconds. */
 export const DAY_MS = 24 * 60 * 60 * 1000;
 const EOL_LEAD_DAYS = 365;
@@ -36,9 +38,10 @@ const findLine = (
   );
   return (
     exact ??
-    lines
-      .filter((line) => cycle.startsWith(`${line.name}.`))
-      .toSorted((a, b) => b.name.length - a.name.length)[0]
+    sortedCopy(
+      lines.filter((line) => cycle.startsWith(`${line.name}.`)),
+      (a, b) => b.name.length - a.name.length,
+    )[0]
   );
 };
 
