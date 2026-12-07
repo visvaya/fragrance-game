@@ -177,6 +177,7 @@ const LIST = {
 
 // endoflife.date lists releases newest first.
 const NODE_LINES = [
+  { eolFrom: "2029-06-01", isEol: false, isLts: false, name: "27" },
   { eolFrom: "2029-04-30", isEol: false, isLts: true, name: "26" },
   { eolFrom: "2026-06-01", isEol: true, isLts: false, name: "25" },
   { eolFrom: "2027-04-30", isEol: false, isLts: true, name: "24" },
@@ -202,7 +203,7 @@ it("a line within a year of its end is outdated only when a newer line of its ki
   const near = eolResult({ cycle: "24", lines: NODE_LINES, nowMs: NOW });
   assert.equal(near.status, "outdated");
   assert.match(near.text, /support ends 2027-04-30, newest supported 26/);
-  // 25 is a short regular line: no move for an LTS project, so the newest LTS line has no successor.
+  // 27 is still supported then, but a regular line is no move for an LTS project.
   const newestLts = eolResult({
     cycle: "26",
     lines: NODE_LINES,
@@ -210,6 +211,28 @@ it("a line within a year of its end is outdated only when a newer line of its ki
   });
   assert.equal(newestLts.status, "ok");
   assert.match(newestLts.text, /no newer supported LTS line yet/);
+  // A newer line that has already ended is no move either.
+  const regular = eolResult({
+    cycle: "2",
+    lines: [
+      { eolFrom: "2026-01-01", isEol: true, isLts: false, name: "3" },
+      { eolFrom: "2027-01-01", isEol: false, isLts: false, name: "2" },
+    ],
+    nowMs: NOW,
+  });
+  assert.equal(regular.status, "ok");
+  assert.match(regular.text, /no newer supported line yet/);
+});
+
+it("an end date that cannot be read is reported, not passed", () => {
+  assert.equal(
+    eolResult({
+      cycle: "2",
+      lines: [{ eolFrom: "soon", isLts: false, name: "2" }],
+      nowMs: NOW,
+    }).status,
+    "unreadable",
+  );
 });
 
 it("a line out of support is outdated; codenames and versions inside a line are found", () => {
@@ -257,6 +280,17 @@ it("a valid list parses; every item needs a mechanism and every non-job item say
         mechanism: "job",
         name: "d",
       },
+      {
+        check: { eol: "nodejs", file: "x", npm: "e", pattern: "(1)" },
+        howToBump: "move",
+        mechanism: "job",
+        name: "e",
+      },
+      {
+        check: { eol: "nodejs", file: "x", pattern: "(1)" },
+        mechanism: "job",
+        name: "f",
+      },
     ],
   });
   assert.equal(broken.ok, false);
@@ -267,6 +301,8 @@ it("a valid list parses; every item needs a mechanism and every non-job item say
     "c: a job check needs nodeFloor: true, or file, pattern and one of github, npm, pypi or eol",
     "c: howToBump is missing",
     "d: howToBump is missing",
+    "e: a job check needs nodeFloor: true, or file, pattern and one of github, npm, pypi or eol",
+    "f: howToBump is missing",
   ]);
   assert.equal(parseList({ items: [] }).ok, false);
 });

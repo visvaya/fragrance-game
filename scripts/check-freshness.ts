@@ -21,9 +21,8 @@ import {
   isRecord,
   parseList,
 } from "./freshness-list.ts";
-import { EolProductSchema, eolResult } from "./freshness-eol.ts";
+import { DAY_MS, EolProductSchema, eolResult } from "./freshness-eol.ts";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 30_000;
 const DEFAULT_LIST = ".github/freshness.json";
 type Version = readonly [number, number, number];

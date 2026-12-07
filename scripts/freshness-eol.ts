@@ -1,7 +1,8 @@
 // A release line against its end of support on endoflife.date, for the weekly freshness check.
 import { z } from "zod";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** One day in milliseconds. */
+export const DAY_MS = 24 * 60 * 60 * 1000;
 const EOL_LEAD_DAYS = 365;
 
 /** Outcome of one line check. */
@@ -79,6 +80,11 @@ export function eolResult(input: {
       text: `line ${line.name} has no announced end date`,
     };
   const endsMs = Date.parse(line.eolFrom);
+  if (Number.isNaN(endsMs))
+    return {
+      status: "unreadable",
+      text: `line ${line.name} has an end date endoflife.date gives as "${line.eolFrom}"`,
+    };
   const newer = lines
     .slice(0, lines.indexOf(line))
     .find(
