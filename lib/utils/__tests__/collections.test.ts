@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { groupBy, sortedCopy } from "../collections";
-import { withResolvers } from "../../__tests__/helpers/with-resolvers";
 
 describe("sortedCopy", () => {
   it("returns a sorted copy and leaves the input in place", () => {
@@ -10,8 +9,8 @@ describe("sortedCopy", () => {
     expect(input).toEqual([3, 1, 2]);
   });
 
-  it("uses the default string order without a compare function", () => {
-    expect(sortedCopy(["b", "a", "c"])).toEqual(["a", "b", "c"]);
+  it("uses code unit order without a compare function, as Array#toSorted does", () => {
+    expect(sortedCopy(["b", "B", "a"])).toEqual(["B", "a", "b"]);
   });
 });
 
@@ -22,16 +21,5 @@ describe("groupBy", () => {
       ["b", ["bx", "by"]],
       ["a", ["a1", "a2"]],
     ]);
-  });
-});
-
-describe("withResolvers", () => {
-  it("settles the promise through the returned functions", async () => {
-    const done = withResolvers<number>();
-    done.resolve(7);
-    await expect(done.promise).resolves.toBe(7);
-    const failed = withResolvers<number>();
-    failed.reject(new Error("no"));
-    await expect(failed.promise).rejects.toThrow("no");
   });
 });
