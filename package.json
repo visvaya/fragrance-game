@@ -1,6 +1,6 @@
 {
   "name": "eauxle",
-  "version": "0.19.27",
+  "version": "0.19.28",
   "private": true,
   "description": "A daily puzzle for perfume lovers inspired by Wordle. Guess the mystery perfume from evolving clues like bottle, notes, brand, and year.",
   "keywords": [
@@ -144,9 +144,9 @@
     "lint-staged": "17.6.2",
     "markdownlint-cli2": "0.24.2",
     "oxc-parser": "0.156.0",
-    "oxfmt": "0.80.0",
-    "oxlint": "1.95.0",
-    "oxlint-tsgolint": "7.0.2008",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
     "playwright-core": "1.65.1",
     "postcss": "8.5.33",
     "rimraf": "6.1.4",
