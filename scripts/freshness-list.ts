@@ -6,9 +6,18 @@ const SOURCES = ["github", "npm", "pypi"] as const;
 export type Source = (typeof SOURCES)[number];
 type Mechanism = (typeof MECHANISMS)[number];
 
-/** A job check: the Node floor, or a pin read from a file and compared with one release source. */
+/**
+ * A job check: the Node floor, a pin read from a file and compared with one release source, or a
+ * release line read from a file and compared with its end of support on endoflife.date.
+ */
 export type JobCheck =
   | { readonly kind: "nodeFloor" }
+  | {
+      readonly file: string;
+      readonly kind: "eol";
+      readonly pattern: string;
+      readonly product: string;
+    }
   | {
       readonly file: string;
       readonly kind: "pin";
@@ -56,15 +65,15 @@ const jobCheck = (check: Record<string, unknown>): JobCheck | undefined => {
   if (check["nodeFloor"] === true) return { kind: "nodeFloor" };
   const file = textField(check, "file");
   const pattern = textField(check, "pattern");
+  const product = textField(check, "eol");
   const sources = SOURCES.filter((key) => typeof check[key] === "string");
   const [source] = sources;
-  if (
-    file === undefined ||
-    pattern === undefined ||
-    source === undefined ||
-    sources.length !== 1
-  )
-    return undefined;
+  if (file === undefined || pattern === undefined) return undefined;
+  if (product !== undefined)
+    return sources.length === 0
+      ? { file, kind: "eol", pattern, product }
+      : undefined;
+  if (source === undefined || sources.length !== 1) return undefined;
   return {
     file,
     kind: "pin",
@@ -92,7 +101,7 @@ const parseJobItem = (
   const errors = [
     ...(check === undefined
       ? [
-          `${label}: a job check needs nodeFloor: true, or file, pattern and one of github, npm or pypi`,
+          `${label}: a job check needs nodeFloor: true, or file, pattern and one of github, npm, pypi or eol`,
         ]
       : []),
     ...(isPin && howToBump === undefined

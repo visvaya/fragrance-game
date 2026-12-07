@@ -11,6 +11,7 @@ import {
   readPin,
   type FetchJson,
 } from "./check-freshness";
+import { eolResult } from "./freshness-eol";
 import { parseList, type FreshnessList } from "./freshness-list";
 
 const NOW = Date.parse("2026-11-15T12:00:00Z");
@@ -164,9 +165,85 @@ const LIST = {
       mechanism: "job",
       name: "zizmor",
     },
+    {
+      check: { eol: "nodejs", file: ".nvmrc", pattern: "^ *v?([0-9]+)" },
+      howToBump: "move .nvmrc to the newest LTS line",
+      mechanism: "job",
+      name: "Node line",
+    },
   ],
   minimumReleaseAgeDays: 7,
 };
+
+// endoflife.date lists releases newest first.
+const NODE_LINES = [
+  { eolFrom: "2029-04-30", isEol: false, isLts: true, name: "26" },
+  { eolFrom: "2026-06-01", isEol: true, isLts: false, name: "25" },
+  { eolFrom: "2027-04-30", isEol: false, isLts: true, name: "24" },
+  { eolFrom: "2026-04-30", isEol: true, isLts: true, name: "22" },
+];
+const DEBIAN_LINES = [
+  { codename: "Trixie", eolFrom: null, isLts: false, name: "13" },
+  { codename: "Bookworm", eolFrom: "2026-07-11", isLts: false, name: "12" },
+];
+const CLAMAV_LINES = [
+  { eolFrom: "2028-01-01", isLts: true, name: "1.5" },
+  { eolFrom: "2027-08-15", isLts: true, name: "1.4" },
+];
+
+it("a supported line far from its end is current", () => {
+  assert.deepEqual(eolResult({ cycle: "26", lines: NODE_LINES, nowMs: NOW }), {
+    status: "ok",
+    text: "line 26 supported until 2029-04-30",
+  });
+});
+
+it("a line within a year of its end is outdated only when a newer line of its kind exists", () => {
+  const near = eolResult({ cycle: "24", lines: NODE_LINES, nowMs: NOW });
+  assert.equal(near.status, "outdated");
+  assert.match(near.text, /support ends 2027-04-30, newest supported 26/);
+  // 25 is a short regular line: no move for an LTS project, so the newest LTS line has no successor.
+  const newestLts = eolResult({
+    cycle: "26",
+    lines: NODE_LINES,
+    nowMs: Date.parse("2028-12-01T00:00:00Z"),
+  });
+  assert.equal(newestLts.status, "ok");
+  assert.match(newestLts.text, /no newer supported LTS line yet/);
+});
+
+it("a line out of support is outdated; codenames and versions inside a line are found", () => {
+  assert.equal(
+    eolResult({ cycle: "22", lines: NODE_LINES, nowMs: NOW }).status,
+    "outdated",
+  );
+  const bookworm = eolResult({
+    cycle: "bookworm",
+    lines: DEBIAN_LINES,
+    nowMs: NOW,
+  });
+  assert.equal(bookworm.status, "outdated");
+  assert.match(bookworm.text, /line 12 out of support since 2026-07-11/);
+  assert.match(
+    eolResult({ cycle: "1.4.6", lines: CLAMAV_LINES, nowMs: NOW }).text,
+    /line 1\.4 support ends 2027-08-15, newest supported 1\.5/,
+  );
+  assert.match(
+    eolResult({ cycle: "trixie", lines: DEBIAN_LINES, nowMs: NOW }).text,
+    /no announced end date/,
+  );
+});
+
+it("a line that cannot be read or is not listed is reported, not passed", () => {
+  assert.equal(
+    eolResult({ cycle: undefined, lines: NODE_LINES, nowMs: NOW }).status,
+    "unreadable",
+  );
+  assert.equal(
+    eolResult({ cycle: "19", lines: NODE_LINES, nowMs: NOW }).status,
+    "unreadable",
+  );
+});
 
 it("a valid list parses; every item needs a mechanism and every non-job item says where", () => {
   assert.equal(parseList(LIST).ok, true);
@@ -187,7 +264,7 @@ it("a valid list parses; every item needs a mechanism and every non-job item say
     "a: mechanism must be one of dependabot, check-latest, job, manual",
     "a: where must say which configuration keeps it current",
     "b: where must say which configuration keeps it current",
-    "c: a job check needs nodeFloor: true, or file, pattern and one of github, npm or pypi",
+    "c: a job check needs nodeFloor: true, or file, pattern and one of github, npm, pypi or eol",
     "c: howToBump is missing",
     "d: howToBump is missing",
   ]);
@@ -219,6 +296,9 @@ const RESPONSES: Record<string, unknown> = {
       tag_name: "v8.31.0",
     },
   ],
+  "https://endoflife.date/api/v1/products/nodejs": {
+    result: { releases: NODE_LINES },
+  },
   "https://nodejs.org/dist/index.json": NODE_INDEX,
   "https://pypi.org/pypi/zizmor/json": {
     releases: {
@@ -266,8 +346,10 @@ it("only job items are checked, with the release age applied to pins", async () 
       ["pnpm", "outdated"],
       ["gitleaks", "ok"],
       ["zizmor", "outdated"],
+      ["Node line", "ok"],
     ],
   );
+  assert.equal(results[4]?.text, "line 26 supported until 2029-04-30");
   assert.match(results[3]?.text ?? "", /pinned 1\.30\.0, latest 1\.31\.0/);
   assert.match(
     results[1]?.text ?? "",
@@ -276,9 +358,14 @@ it("only job items are checked, with the release age applied to pins", async () 
 });
 
 it("the Node floor reads .node-version when the repository has no .nvmrc", async () => {
+  const list = parsedList();
   const results = await checkItems({
     fetchJson: fetchFixture,
-    list: parsedList(),
+    // The line item reads .nvmrc by its own pattern; this test is about the floor only.
+    list: {
+      ...list,
+      items: list.items.filter((item) => item.name !== "Node line"),
+    },
     nowMs: NOW,
     readText: (file) =>
       readFixture(
