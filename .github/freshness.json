@@ -59,13 +59,23 @@
         "pattern": "^ +version: \"([0-9.]+)\"",
         "pypi": "uv"
       },
-      "howToBump": "raise the setup-uv version in ci.yml and gate-canaries.yml and required-version in pyproject.toml together"
+      "howToBump": "raise the setup-uv version in ci.yml, gate-canaries.yml and mutation.yml and required-version in pyproject.toml together"
     },
     {
       "name": "uv (gate canaries)",
       "mechanism": "job",
       "check": {
         "file": ".github/workflows/gate-canaries.yml",
+        "pattern": "^ +version: \"([0-9.]+)\"",
+        "pypi": "uv"
+      },
+      "howToBump": "raise it together with the uv entry above"
+    },
+    {
+      "name": "uv (mutation tests)",
+      "mechanism": "job",
+      "check": {
+        "file": ".github/workflows/mutation.yml",
         "pattern": "^ +version: \"([0-9.]+)\"",
         "pypi": "uv"
       },
@@ -92,9 +102,14 @@
       "howToBump": "set LYCHEE_URL to the new release and LYCHEE_SHA256 to the checksum published with it"
     },
     {
-      "name": "Node major line",
-      "mechanism": "manual",
-      "where": ".nvmrc; move to the next even line when it becomes LTS"
+      "name": "Node major line (end of support)",
+      "mechanism": "job",
+      "check": {
+        "file": ".nvmrc",
+        "pattern": "^ *v?([0-9]+)",
+        "eol": "nodejs"
+      },
+      "howToBump": "move .nvmrc, engines.node and the preinstall floor to the newest LTS line, then run the gate"
     },
     {
       "name": "Python version",

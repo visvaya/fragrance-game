@@ -1,6 +1,6 @@
 {
   "name": "eauxle",
-  "version": "0.19.27",
+  "version": "0.19.28",
   "private": true,
   "description": "A daily puzzle for perfume lovers inspired by Wordle. Guess the mystery perfume from evolving clues like bottle, notes, brand, and year.",
   "keywords": [
@@ -10,7 +10,7 @@
   ],
   "author": "visvaya",
   "license": "Apache-2.0",
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.25.1",
   "repository": {
     "type": "git",
     "url": "https://github.com/visvaya/fragrance-game.git"
