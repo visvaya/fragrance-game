@@ -237,6 +237,19 @@ describe("game state writes go through the service role", () => {
     });
   });
 
+  // A skip whose response was lost reaches a game it already ended; it must not reopen it.
+  it("reports a conflict for a skip on a finished game and writes nothing", async () => {
+    const writes = useClients({
+      session: { ...makeSession(3), status: "won" },
+    });
+
+    await expect(skipAttempt(SESSION_ID, NONCE)).resolves.toEqual({
+      error: "conflict",
+      ok: false,
+    });
+    expect(writes.filter(({ op }) => op === "update")).toHaveLength(0);
+  });
+
   it("reports a conflict when the nonce changed before the guess was written", async () => {
     useClients({
       admin: { updateMatchesNoRow: true },
@@ -581,15 +594,24 @@ describe("game state writes go through the service role", () => {
       expect(update?.eqs["last_nonce"]).toBe("n1");
     });
 
-    it("shows the last picture when the first move finds the game already finished", async () => {
-      const finished = { ...makeSession(3), status: "won" };
-      useClients({ existing: finished, session: finished });
+    // A page rendered without the session (a second tab on the first visit) must not get a
+    // made-up attempt appended to a finished board; the conflict makes the client reload it.
+    it.each([
+      ["guess", async () => initializeAndGuess(CHALLENGE_ID, GUESS_ID)],
+      ["skip", async () => initializeAndSkip(CHALLENGE_ID)],
+    ])(
+      "reports a conflict when the first %s finds the game already finished",
+      async (_move, move) => {
+        const finished = { ...makeSession(3), status: "won" };
+        const writes = useClients({ existing: finished, session: finished });
 
-      const result = await played(initializeAndGuess(CHALLENGE_ID, GUESS_ID));
-
-      expect(result.guessResult.gameStatus).toBe("won");
-      expect(result.imageUrl).toBe("https://assets.test.com/a/6.avif");
-    });
+        await expect(move()).resolves.toEqual({
+          error: "conflict",
+          ok: false,
+        });
+        expect(writes.filter(({ op }) => op === "update")).toHaveLength(0);
+      },
+    );
 
     it("fails when the conflicting session cannot be read back", async () => {
       vi.spyOn(console, "error").mockReturnValue(undefined);
