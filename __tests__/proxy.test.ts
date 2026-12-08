@@ -1,3 +1,4 @@
+import { deriveRateLimitKey, rateLimitKey } from "@/lib/rate-limit-key";
 import { NextRequest } from "next/server";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -56,6 +57,13 @@ vi.mock("@/i18n/routing-config", () => ({
 // Import proxy AFTER mocks are registered (mocks are hoisted, but the
 // explicit placement after vi.mock() calls makes the order intentional).
 import { config, proxy } from "@/proxy";
+
+/** GUEST_TICKET_SECRET of the unit tests (vitest.config.mts). */
+const TEST_GUEST_TICKET_SECRET = "t".repeat(32);
+
+/** The key Redis counts under for an identifier (an HMAC, never the raw IP or id). */
+const keyOf = (identifier: string): string =>
+  rateLimitKey(deriveRateLimitKey(TEST_GUEST_TICKET_SECRET), identifier);
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -183,7 +191,7 @@ describe("proxy middleware", () => {
         }),
       );
 
-      expect(mockRatelimitLimit).toHaveBeenCalledWith(MOCK_IP);
+      expect(mockRatelimitLimit).toHaveBeenCalledWith(keyOf(MOCK_IP));
     });
 
     it("keys the limit by the first x-forwarded-for entry, as the server actions do", async () => {
@@ -193,7 +201,7 @@ describe("proxy middleware", () => {
         }),
       );
 
-      expect(mockRatelimitLimit).toHaveBeenCalledWith(MOCK_IP);
+      expect(mockRatelimitLimit).toHaveBeenCalledWith(keyOf(MOCK_IP));
     });
 
     it("falls back to x-real-ip when x-forwarded-for is absent", async () => {
@@ -203,13 +211,13 @@ describe("proxy middleware", () => {
         }),
       );
 
-      expect(mockRatelimitLimit).toHaveBeenCalledWith(MOCK_IP);
+      expect(mockRatelimitLimit).toHaveBeenCalledWith(keyOf(MOCK_IP));
     });
 
     it("uses 'unknown' as IP identifier when x-forwarded-for is absent", async () => {
       await proxy(makeRequest("/api/game/guess"));
 
-      expect(mockRatelimitLimit).toHaveBeenCalledWith("unknown");
+      expect(mockRatelimitLimit).toHaveBeenCalledWith(keyOf("unknown"));
     });
 
     it("lets /api requests through while Redis is down", async () => {
