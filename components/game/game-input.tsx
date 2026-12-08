@@ -2,7 +2,7 @@
 
 import type React from "react";
 // eslint-disable-next-line no-restricted-imports -- autocomplete: debounced search, keyboard nav, auto-submit, rate-limit clear, safety cleanup, guess-outcome feedback (dep effects)
-import { useState, useRef, useEffect, useId, useMemo, useReducer } from "react";
+import { useState, useRef, useEffect, useId, useReducer } from "react";
 
 import { Search, Loader2, X, ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -79,6 +79,7 @@ const initialState: GameInputState = {
   suggestions: [],
 };
 
+/** Any new list drops the picked row, so Enter never plays a perfume the player did not pick. */
 function gameInputReducer(
   state: GameInputState,
   action: GameInputAction,
@@ -101,6 +102,7 @@ function gameInputReducer(
         hasSearched: true,
         hidden: action.payload,
         isLoading: false,
+        selectedIndex: -1,
         suggestions: action.payload.suggestions,
       };
     }
@@ -110,12 +112,19 @@ function gameInputReducer(
         failure: action.payload ?? "searchFailed",
         hasSearched: true,
         isLoading: false,
+        selectedIndex: -1,
         suggestions: [],
       };
     }
     case "CLEAR_SUGGESTIONS": {
       // Used when the player is rate-limited: stops the spinner even if the request never resolves.
-      return { ...state, failure: null, isLoading: false, suggestions: [] };
+      return {
+        ...state,
+        failure: null,
+        isLoading: false,
+        selectedIndex: -1,
+        suggestions: [],
+      };
     }
     case "SET_SHOW_SUGGESTIONS": {
       return { ...state, showSuggestions: action.payload };
@@ -439,6 +448,14 @@ export function GameInput() {
     setTimeout(() => inputReference.current?.focus(), 0);
   };
 
+  /** Whether the player already guessed this perfume (by id, or by name for older attempts). */
+  const isGuessed = (s: (typeof suggestions)[number]) =>
+    attempts.some(
+      (a) =>
+        (a.perfumeId && a.perfumeId === s.perfume_id) ||
+        (!a.perfumeId && a.guess.toLowerCase() === s.name.toLowerCase()),
+    );
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // Keys that confirm or move an IME composition (Japanese, Chinese, ...) belong to the input method.
     if (suggestions.length === 0 || e.nativeEvent.isComposing) return;
@@ -485,27 +502,11 @@ export function GameInput() {
 
         // eslint-disable-next-line unicorn/no-negated-condition -- guard clause; undefined means no selection, positive action only when selected
         if (perfumeToSelect !== undefined) {
-          // Check for duplicates before selecting (standard protection)
-          const isDuplicate = attempts.some(
-            (a) =>
-              (a.perfumeId && a.perfumeId === perfumeToSelect.perfume_id) ||
-              (!a.perfumeId &&
-                a.guess.toLowerCase() === perfumeToSelect.name.toLowerCase()),
-          );
-
-          if (!isDuplicate) {
-            void handleSelect(perfumeToSelect);
-          }
+          if (!isGuessed(perfumeToSelect)) void handleSelect(perfumeToSelect);
         } else {
           // Nothing selected and multiple suggestions: highlight first available
           const firstAvailableIndex = suggestions.findIndex(
-            (s) =>
-              !attempts.some(
-                (a) =>
-                  (a.perfumeId && a.perfumeId === s.perfume_id) ||
-                  (!a.perfumeId &&
-                    a.guess.toLowerCase() === s.name.toLowerCase()),
-              ),
+            (s) => !isGuessed(s),
           );
 
           if (firstAvailableIndex !== -1) {
@@ -522,20 +523,10 @@ export function GameInput() {
     }
   };
 
-  // Pre-compute duplicate checks for all suggestions
-  // IMPORTANT: This must be at top level before any conditional returns
-  const suggestionsWithDuplicates = useMemo(
-    () =>
-      suggestions.map((s) => ({
-        ...s,
-        isDuplicate: attempts.some(
-          (a) =>
-            (a.perfumeId && a.perfumeId === s.perfume_id) ||
-            (!a.perfumeId && a.guess.toLowerCase() === s.name.toLowerCase()),
-        ),
-      })),
-    [suggestions, attempts],
-  );
+  const suggestionsWithDuplicates = suggestions.map((s) => ({
+    ...s,
+    isDuplicate: isGuessed(s),
+  }));
 
   // 1. Loading State – show skeleton until SSR clue data or reset is complete.
   // A skeleton instead of a spinner keeps the layout of the real input.
