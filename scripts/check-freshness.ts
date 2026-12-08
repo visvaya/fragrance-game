@@ -9,6 +9,7 @@
 //     endoflife.date product) against its end of support, a year ahead when a newer line exists.
 // Usage: node scripts/check-freshness.ts [path/to/freshness.json]   (GITHUB_TOKEN raises the API limit)
 // Exit codes: 0 all current, 1 outdated item, unreadable pin or invalid list, 2 network or API failure.
+import { sortedCopy } from "../lib/utils/collections.ts";
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -70,7 +71,7 @@ export function compareVersions(a: Version, b: Version): number {
 const show = (version: Version): string => version.join(".");
 
 const newest = (versions: readonly Version[]): Version | undefined =>
-  versions.toSorted(compareVersions).at(-1);
+  sortedCopy(versions, compareVersions).at(-1);
 
 /**
  * The newest stable release published at least minAgeDays before now, or undefined.
@@ -128,7 +129,7 @@ export function engineFloor(range: string | undefined): Version | undefined {
   );
   const known = floors.filter((floor) => floor !== undefined);
   return known.length === floors.length
-    ? known.toSorted(compareVersions)[0]
+    ? sortedCopy(known, compareVersions)[0]
     : undefined;
 }
 

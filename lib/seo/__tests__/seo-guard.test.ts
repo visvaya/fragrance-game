@@ -1,3 +1,4 @@
+import { sortedCopy } from "@/lib/utils/collections";
 import { describe, expect, it, vi } from "vitest";
 
 import { generateMetadata as localeMetadata } from "@/app/[locale]/layout";
@@ -103,8 +104,8 @@ describe("sitemap.xml", () => {
 
   it("lists one absolute URL per locale on the public origin", () => {
     expect(
-      entries.map((entry) => new URL(entry.url).pathname).toSorted(),
-    ).toEqual(routing.locales.map((locale) => `/${locale}`).toSorted());
+      sortedCopy(entries.map((entry) => new URL(entry.url).pathname)),
+    ).toEqual(sortedCopy(routing.locales.map((locale) => `/${locale}`)));
     for (const { url } of entries) {
       expect(new URL(url).origin).toBe(SITE_ORIGIN);
     }
@@ -122,11 +123,11 @@ describe("sitemap.xml", () => {
   });
 
   it("links every locale and x-default from every entry, itself included", () => {
-    const expectedCodes = [...routing.locales, "x-default"].toSorted();
+    const expectedCodes = sortedCopy([...routing.locales, "x-default"]);
 
     for (const entry of entries) {
       const languages = entry.alternates?.languages ?? {};
-      expect(Object.keys(languages).toSorted()).toEqual(expectedCodes);
+      expect(sortedCopy(Object.keys(languages))).toEqual(expectedCodes);
       expect(Object.values(languages)).toContain(entry.url);
     }
   });
