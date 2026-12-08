@@ -6,8 +6,16 @@ import { getClientIp } from "@/lib/client-ip";
 import { COMMON_PASSWORDS } from "@/lib/constants/common-passwords";
 import { checkRateLimit } from "@/lib/redis";
 
-// Build a Set for O(1) lookups – case-sensitive, matching passwords as-is
-const COMMON_PASSWORDS_SET = new Set(COMMON_PASSWORDS);
+/**
+ * Comparable form of a password: lower case, letters and digits only. The forms require a symbol
+ * and both letter cases, which almost no list entry has, so "Password1!" must match "Password1".
+ */
+const comparable = (password: string) =>
+  password.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, "");
+
+const COMMON_PASSWORDS_SET = new Set(
+  COMMON_PASSWORDS.map((password) => comparable(password)),
+);
 
 const passwordInputSchema = z.string().min(1).max(128);
 
@@ -28,6 +36,6 @@ export async function validatePasswordSafety(
     return { isSafe: false };
   }
 
-  const isSafe = !COMMON_PASSWORDS_SET.has(parsed.data);
+  const isSafe = !COMMON_PASSWORDS_SET.has(comparable(parsed.data));
   return { isSafe };
 }
