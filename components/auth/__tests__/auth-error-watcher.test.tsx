@@ -82,6 +82,26 @@ describe("AuthErrorWatcher", () => {
     expect(mockToast.error).toHaveBeenCalledTimes(1);
   });
 
+  // Next hands out new search params after the URL changes, which runs the effect again.
+  it("shows the message once and removes the error from the address", async () => {
+    globalThis.history.replaceState(
+      null,
+      "",
+      "/pl/auth/login?error=AuthCodeError&next=/pl#error=access_denied&error_code=otp_expired",
+    );
+    mockSearch.value = new URLSearchParams(globalThis.location.search);
+    const { rerender } = render(<AuthErrorWatcher />);
+    await waitFor(() => {
+      expect(mockToast.error).toHaveBeenCalledTimes(1);
+    });
+
+    expect(globalThis.location.search).toBe("?next=%2Fpl");
+    expect(globalThis.location.hash).toBe("");
+    mockSearch.value = new URLSearchParams(globalThis.location.search);
+    rerender(<AuthErrorWatcher />);
+    expect(mockToast.error).toHaveBeenCalledTimes(1);
+  });
+
   it("shows an OAuth error from the hash and clears the hash", async () => {
     globalThis.history.replaceState(
       null,

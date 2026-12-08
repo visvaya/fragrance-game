@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { authErrorKey } from "@/lib/auth/auth-error-key";
 import { redirectPathFrom } from "@/lib/auth/redirect-path";
 import { clientIpFromHeaders } from "@/lib/client-ip";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
@@ -45,15 +46,12 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
 
-  // The login page shows the error as a message: the provider's own code (an expired or used
-  // link) when it sent one, otherwise a code that could not be exchanged.
-  const providerError = searchParams.get("error");
+  // The login page shows the error as a message: the provider's own reason (an expired or used
+  // link) when it has a message of its own, otherwise a code that could not be exchanged.
+  const providerCode = authErrorKey(searchParams.get("error_code"));
   const failure = new URLSearchParams(
-    !code && providerError
-      ? {
-          error: providerError,
-          error_code: searchParams.get("error_code") ?? "",
-        }
+    !code && providerCode !== "unknown"
+      ? { error: searchParams.get("error") ?? "", error_code: providerCode }
       : { error: "AuthCodeError" },
   );
   return NextResponse.redirect(`${origin}/auth/login?${failure.toString()}`);

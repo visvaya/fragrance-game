@@ -93,6 +93,7 @@ describe("GET /api/auth/callback", () => {
 
   it.each([
     ["the request carries neither a code nor an error", ""],
+    ["the provider's error has no message of its own", "?error=access_denied"],
     ["the code is refused", "?code=expired"],
   ])("opens the login page with an error when %s", async (_case, search) => {
     exchangeCodeForSession.mockResolvedValue({
