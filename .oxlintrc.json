@@ -1418,6 +1418,23 @@
         ]
       }
     },
+    // Shared plugin (a verbatim copy, kept equal to its source by the repository rules audit): blob
+    // URLs created during render and Intl formatters rebuilt on every call. Tests build formatters
+    // inline on purpose.
+    {
+      "files": ["**/*.ts", "**/*.tsx"],
+      "excludeFiles": [
+        "**/*.test.{ts,tsx}",
+        "**/*.spec.{ts,tsx}",
+        "**/__tests__/**",
+        "e2e/**"
+      ],
+      "jsPlugins": ["./lint/shared-plugin.mjs"],
+      "rules": {
+        "shared/no-object-url-in-render": "error",
+        "shared/intl-at-module-scope": "error"
+      }
+    },
     // Supabase and Zod guardrails and rem instead of px (no-restricted-syntax before; the local
     // plugin takes the same selectors).
     {

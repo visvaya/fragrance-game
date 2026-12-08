@@ -36,6 +36,7 @@
     "*.ico",
     "*.svg",
     ".mypy_cache",
-    "pnpm-lock.yaml"
+    "pnpm-lock.yaml",
+    "lint/shared-plugin.mjs"
   ]
 }

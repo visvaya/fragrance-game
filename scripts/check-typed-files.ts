@@ -3,10 +3,12 @@
 import { isMainModule } from "./is-main";
 import { reportProblems, trackedFiles } from "./check-runner";
 
-/** Tracked JavaScript files that stay JavaScript, each with the reason. They are checked by tsc (checkJs). */
+/** Tracked JavaScript files that stay JavaScript, each with the reason. They are checked by tsc (checkJs) unless the reason says otherwise. */
 const ALLOWED_JS: Readonly<Record<string, string>> = {
   "lint/eauxle-plugin.mjs":
     "oxlint JS plugin format; the plugin API has no usable types for TypeScript",
+  "lint/shared-plugin.mjs":
+    "verbatim copy of the shared oxlint plugin, kept equal to its source; excluded from tsc as vendored code",
   "scripts/check-node-version.mjs":
     "preinstall guard: must run on a Node release too old for TypeScript",
   "stryker.config.mjs":
