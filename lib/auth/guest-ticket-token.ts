@@ -1,12 +1,13 @@
-import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { z } from "zod";
+
+import { deriveServerKey } from "@/lib/server-key";
 
 import { GUEST_TICKET_CONFIG } from "./guest-ticket-config";
 
 const VERSION = "v1";
 const HKDF_INFO = "eauxle/guest-ticket/v1";
-const KEY_LENGTH_BYTES = 32;
 
 /**
  * Derives the ticket signing key from a server secret with HKDF-SHA256.
@@ -14,9 +15,7 @@ const KEY_LENGTH_BYTES = 32;
  * @returns 32-byte key used only for guest tickets.
  */
 export function deriveGuestTicketKey(secret: string): Buffer {
-  return Buffer.from(
-    hkdfSync("sha256", secret, "", HKDF_INFO, KEY_LENGTH_BYTES),
-  );
+  return deriveServerKey(secret, HKDF_INFO);
 }
 
 function sign(payload: string, key: Buffer): string {

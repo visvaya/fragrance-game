@@ -165,4 +165,25 @@ describe("checkRateLimit while Redis is down", () => {
     expect(reported).toContain("max requests limit exceeded");
     expect(reported).not.toContain("203.0.113.7");
   });
+
+  it("sends Redis neither the address nor the player id it counts", async () => {
+    const bodies: string[] = [];
+    const recording: RequestListener = (request, response) => {
+      const chunks: Buffer[] = [];
+      request.on("data", (chunk: Buffer) => chunks.push(chunk));
+      request.on("end", () => {
+        bodies.push(Buffer.concat(chunks).toString("utf8"));
+        limiterAnswers(5)(request, response);
+      });
+    };
+    const { checkRateLimit } = await loadWithRedis(recording);
+    const playerId = "5f0c7a52-3c1e-4a8e-9a55-0d6f2a9f4b11";
+
+    await checkRateLimit("autocomplete_anon", "203.0.113.7");
+    await checkRateLimit("submitGuess", playerId);
+
+    expect(bodies.length).toBeGreaterThan(0);
+    expect(bodies.join("\n")).not.toContain("203.0.113.7");
+    expect(bodies.join("\n")).not.toContain(playerId);
+  });
 });

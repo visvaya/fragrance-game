@@ -1,3 +1,4 @@
+import { deriveRateLimitKey, rateLimitKey } from "@/lib/rate-limit-key";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 // Mock Upstash modules before imports
@@ -34,6 +35,13 @@ vi.mock("@upstash/ratelimit", () => {
 
 // Import after mocks are set up
 import { checkRateLimit, limits } from "../redis";
+
+/** GUEST_TICKET_SECRET of the unit tests (vitest.config.mts). */
+const TEST_GUEST_TICKET_SECRET = "t".repeat(32);
+
+/** The key Redis counts under for an identifier (an HMAC, never the raw IP or id). */
+const keyOf = (identifier: string): string =>
+  rateLimitKey(deriveRateLimitKey(TEST_GUEST_TICKET_SECRET), identifier);
 
 describe("redis rate limiting", () => {
   beforeEach(() => {
@@ -74,7 +82,7 @@ describe("redis rate limiting", () => {
           checkRateLimit("autocomplete", "user-123"),
         ).resolves.not.toThrow();
 
-        expect(mockLimiter.limit).toHaveBeenCalledWith("user-123");
+        expect(mockLimiter.limit).toHaveBeenCalledWith(keyOf("user-123"));
         expect(mockLimiter.limit).toHaveBeenCalledTimes(1);
       });
 
@@ -129,8 +137,8 @@ describe("redis rate limiting", () => {
           checkRateLimit("submitGuess", "user-456"),
         ).resolves.not.toThrow();
 
-        expect(mockLimiter.limit).toHaveBeenCalledWith("user-123");
-        expect(mockLimiter.limit).toHaveBeenCalledWith("user-456");
+        expect(mockLimiter.limit).toHaveBeenCalledWith(keyOf("user-123"));
+        expect(mockLimiter.limit).toHaveBeenCalledWith(keyOf("user-456"));
       });
 
       it("does not count in memory while Redis answers", async () => {
@@ -163,7 +171,7 @@ describe("redis rate limiting", () => {
           "Rate limit exceeded for submitGuess. Please try again later.",
         );
 
-        expect(mockLimiter.limit).toHaveBeenCalledWith("user-123");
+        expect(mockLimiter.limit).toHaveBeenCalledWith(keyOf("user-123"));
       });
 
       it("throws error with correct action name in message", async () => {
@@ -221,6 +229,26 @@ describe("redis rate limiting", () => {
       });
     });
 
+    describe("server secret", () => {
+      it("treats a missing secret as an outage instead of writing weak keys", async () => {
+        vi.stubEnv("GUEST_TICKET_SECRET", "");
+        const consoleError = vi.spyOn(console, "error").mockReturnValue();
+        try {
+          const mockLimiter = limits.submitGuess.limiter;
+          await expect(
+            checkRateLimit("submitGuess", "user-123"),
+          ).resolves.not.toThrow();
+          expect(mockLimiter.limit).not.toHaveBeenCalled();
+          expect(String(consoleError.mock.calls[0]?.[1])).toContain(
+            "GUEST_TICKET_SECRET",
+          );
+        } finally {
+          vi.unstubAllEnvs();
+          consoleError.mockRestore();
+        }
+      });
+    });
+
     describe("edge cases", () => {
       it("handles empty user ID", async () => {
         const mockLimiter = limits.submitGuess.limiter;
@@ -234,7 +262,7 @@ describe("redis rate limiting", () => {
 
         await expect(checkRateLimit("submitGuess", "")).resolves.not.toThrow();
 
-        expect(mockLimiter.limit).toHaveBeenCalledWith("");
+        expect(mockLimiter.limit).toHaveBeenCalledWith(keyOf(""));
       });
 
       it("handles special characters in user ID", async () => {
@@ -253,7 +281,7 @@ describe("redis rate limiting", () => {
           checkRateLimit("autocomplete", specialUserId),
         ).resolves.not.toThrow();
 
-        expect(mockLimiter.limit).toHaveBeenCalledWith(specialUserId);
+        expect(mockLimiter.limit).toHaveBeenCalledWith(keyOf(specialUserId));
       });
     });
 

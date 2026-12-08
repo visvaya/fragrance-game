@@ -4,6 +4,7 @@ import { Redis } from "@upstash/redis";
 
 import { RATE_LIMIT_MESSAGE_PREFIX } from "@/lib/rate-limit-error";
 import { createMemoryLimiter, type MemoryRule } from "@/lib/memory-rate-limit";
+import { deriveRateLimitKey, rateLimitKey } from "@/lib/rate-limit-key";
 
 /** Longest wait for one Redis request. */
 const REDIS_TIMEOUT_MS = 1000;
@@ -25,9 +26,27 @@ export const redis = Redis.fromEnv({
   signal: () => AbortSignal.timeout(REDIS_TIMEOUT_MS),
 });
 
+/** Shortest server secret that lib/env.ts accepts. */
+const MIN_SECRET_LENGTH = 32;
+
 /**
- * What went wrong with Redis. The client's message also quotes the commands, and their keys hold
- * player ids and IP addresses, so that part is cut off.
+ * Key of the Redis counters, derived from a server secret that lib/env.ts already requires
+ * (read from process.env for the reason given at `redis`). Redis never holds a raw IP address or
+ * player id, so a leaked Redis token does not expose them. Without the secret it throws, and
+ * the caller treats that as a Redis outage: reported, limits counted in memory, no weak keys.
+ */
+const counterKey = (): Buffer => {
+  // eslint-disable-next-line no-restricted-properties -- lib/env.ts validates it; `env` would throw in jsdom tests (see `redis`)
+  const secret = process.env.GUEST_TICKET_SECRET ?? "";
+  if (secret.length < MIN_SECRET_LENGTH) {
+    throw new Error("GUEST_TICKET_SECRET is missing or too short");
+  }
+  return deriveRateLimitKey(secret);
+};
+
+/**
+ * What went wrong with Redis. The client's message also quotes the commands, so that part is cut
+ * off.
  */
 const describeRedisError = (error: unknown): string =>
   error instanceof Error
@@ -49,7 +68,7 @@ export async function limitUnlessDown(
   key: string,
 ): Promise<Awaited<ReturnType<Ratelimit["limit"]>> | null> {
   try {
-    const result = await limiter.limit(key);
+    const result = await limiter.limit(rateLimitKey(counterKey(), key));
     // A key blocked earlier is refused from memory, without asking Redis.
     if (result.reason !== "cacheBlock") {
       // eslint-disable-next-line fp/no-mutation -- module-level flag, so that an outage is reported once
