@@ -91,6 +91,14 @@ def test_row_write_that_was_saved_despite_an_error_keeps_the_new_files() -> None
     assert result.asset_id == NEW_ID
 
 
+def test_failed_first_publish_removes_the_new_files() -> None:
+    calls, io = make_io(fail_upsert=True)
+    io["read_asset_id"] = lambda: None  # no row: the write did not happen
+    with pytest.raises(RuntimeError, match="db down"):
+        publish_asset(PERFUME, IMAGES, old_asset_id=None, **io)
+    assert calls[-1] == ("delete_keys", tuple(fake_keys(NEW_ID).values()))
+
+
 def test_row_write_of_unknown_outcome_keeps_the_new_files_and_raises() -> None:
     calls, io = make_io(fail_upsert=True)
 

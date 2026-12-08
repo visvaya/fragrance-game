@@ -32,8 +32,10 @@ partial upload and keeps the old asset. A row write that reports an error is rea
 the row already holds the new asset, the publish goes on; when its state cannot be read, the new
 files stay and the script asks for another run.
 
-The perfumes of today's and tomorrow's puzzles are not replaced (the file is reported as failed):
-the server keeps serving their cached step-1 URL until the midnight cron. Replace them later.
+The perfumes of yesterday's (a game still open), today's and tomorrow's puzzles are not replaced
+(the file is reported as failed; with `--skip-existing` it is skipped): the server keeps serving
+their cached step-1 URL until the midnight cron. Replace them later. The same holds for
+`rekey_assets.py cleanup --execute`: run it only after the midnight cron that follows the swap.
 
 ## Key format
 

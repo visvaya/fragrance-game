@@ -391,8 +391,11 @@ def find_existing_asset_id(supabase: Any, perfume_id: str) -> str | None:
 
 
 def live_perfume_ids(supabase: Any, today: date) -> frozenset[str]:
-    """Perfumes of today's and tomorrow's puzzles; their cached page keeps image 1 all day."""
-    days = [today.isoformat(), (today + timedelta(days=1)).isoformat()]
+    """Perfumes of yesterday's (a game still open), today's and tomorrow's puzzles.
+
+    The cached page keeps their step-1 image until the midnight cron.
+    """
+    days = [(today + timedelta(days=offset)).isoformat() for offset in (-1, 0, 1)]
     res = (
         supabase.table("daily_challenges")
         .select("perfume_id")
@@ -443,13 +446,11 @@ def process_file(
         except Exception as e:
             logger.error(f"  DB check failed, skipping: {e}")
             return False
-        if old_asset_id and filename in live_ids:
-            logger.error(
-                "  Puzzle of today or tomorrow: replacing breaks its cached image; run it later"
-            )
-            return False
         if old_asset_id and not confirm_overwrite(filename, old_asset_id, force, skip_existing):
             return True
+        if old_asset_id and filename in live_ids:
+            logger.error("  A puzzle the game still serves: replacing breaks its cached image")
+            return False
 
     try:
         master_img = Image.open(file_path).convert("RGB")

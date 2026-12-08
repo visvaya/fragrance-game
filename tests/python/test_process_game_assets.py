@@ -4,7 +4,7 @@ import importlib
 import os
 import random
 import sys
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -338,7 +338,33 @@ def test_the_live_puzzle_keeps_its_asset(
     )
 
 
-def test_live_perfume_ids_reads_today_and_tomorrow() -> None:
+def test_skip_existing_skips_a_live_puzzle_without_failing(
+    monkeypatch: pytest.MonkeyPatch, illustration: Path, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(pga, "publish_asset", lambda *_a, **_k: pytest.fail("must not publish"))
+    supabase = FakeSupabase([{"asset_random_id": OLD_ASSET}])
+    live = frozenset({PERFUME})
+    clients = _clients(supabase)
+    assert pga.process_file(illustration, tmp_path, clients, skip_existing=True, live_ids=live)
+
+
+def test_a_live_puzzle_without_an_asset_is_published(
+    monkeypatch: pytest.MonkeyPatch, illustration: Path, tmp_path: Path
+) -> None:
+    _stub_steps(monkeypatch)
+    published: list[str] = []
+
+    def fake_publish(perfume_id: str, images: Any, **kwargs: Any) -> Any:
+        published.append(perfume_id)
+        return type("Result", (), {"asset_id": "new", "old_prefix_removed": False})()
+
+    monkeypatch.setattr(pga, "publish_asset", fake_publish)
+    clients = _clients(FakeSupabase([]))
+    assert pga.process_file(illustration, tmp_path, clients, live_ids=frozenset({PERFUME}))
+    assert published == [PERFUME]
+
+
+def test_live_perfume_ids_reads_yesterday_today_and_tomorrow() -> None:
     class DailySupabase(FakeSupabase):
         def in_(self, column: str, values: list[str]) -> "DailySupabase":
             self.asked = (column, values)
@@ -346,7 +372,7 @@ def test_live_perfume_ids_reads_today_and_tomorrow() -> None:
 
     supabase = DailySupabase([{"perfume_id": PERFUME}])
     assert pga.live_perfume_ids(supabase, date(2026, 12, 31)) == frozenset({PERFUME})
-    assert supabase.asked == ("challenge_date", ["2026-12-31", "2027-01-01"])
+    assert supabase.asked == ("challenge_date", ["2026-12-30", "2026-12-31", "2027-01-01"])
 
 
 def test_a_failed_database_check_skips_the_file(illustration: Path, tmp_path: Path) -> None:
@@ -422,9 +448,16 @@ def test_main_builds_remote_clients_without_local_flag(
     _run_main(monkeypatch, tmp_path)
     seen: list[str] = []
     monkeypatch.setattr(pga, "make_supabase", lambda: seen.append("supabase"))
-    monkeypatch.setattr(pga, "live_perfume_ids", lambda supabase, today: frozenset())
+    days: list[date] = []
+
+    def live_ids(supabase: Any, today: date) -> frozenset[str]:
+        days.append(today)
+        return frozenset()
+
+    monkeypatch.setattr(pga, "live_perfume_ids", live_ids)
     monkeypatch.setattr(pga, "make_s3_client", lambda: seen.append("s3"))
     monkeypatch.setattr(pga, "bucket_name", lambda: "bucket")
     monkeypatch.setattr(pga, "make_r2_io", lambda client, bucket: {"bucket": bucket})
     pga.main()
     assert seen == ["supabase", "s3"]
+    assert days == [datetime.now(UTC).date()]

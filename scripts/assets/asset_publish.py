@@ -76,10 +76,12 @@ def publish_asset(
             stored_id = read_asset_id()
         except Exception as read_error:
             logger.error(
-                "Row write failed for %s and its state is unknown; new files kept, run again",
+                "Row write failed for %s and its state is unknown (%s); new files kept, run again",
                 perfume_id,
+                read_error,
             )
-            raise write_error from read_error
+            write_error.add_note(f"row read-back failed: {read_error!r}")
+            raise write_error from None
         if stored_id != asset_id:
             logger.error("Row write failed for %s; removing the new files", perfume_id)
             _remove_quietly(delete_keys, [keys[step] for step in STEPS])
