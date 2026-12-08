@@ -237,6 +237,19 @@ describe("game state writes go through the service role", () => {
     });
   });
 
+  // A skip whose response was lost reaches a game it already ended; it must not reopen it.
+  it("reports a conflict for a skip on a finished game and writes nothing", async () => {
+    const writes = useClients({
+      session: { ...makeSession(3), status: "won" },
+    });
+
+    await expect(skipAttempt(SESSION_ID, NONCE)).resolves.toEqual({
+      error: "conflict",
+      ok: false,
+    });
+    expect(writes.filter(({ op }) => op === "update")).toHaveLength(0);
+  });
+
   it("reports a conflict when the nonce changed before the guess was written", async () => {
     useClients({
       admin: { updateMatchesNoRow: true },
