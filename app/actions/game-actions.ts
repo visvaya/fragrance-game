@@ -26,7 +26,6 @@ import { calculateFeedback } from "@/lib/game/guess-feedback";
 import { isSameScent } from "@/lib/game/same-scent";
 import {
   buildSessionClues,
-  SKIP_FEEDBACK,
   skipHistoryItem,
   toClueAnswer,
   type StoredGuess,
@@ -760,17 +759,9 @@ async function playGuess(
     clientNonce,
   );
 
-  if (session.status !== "active") {
-    const finishedAnswer = await requireChallengeAnswer(session.challenge_id);
-    return {
-      feedback: SKIP_FEEDBACK,
-      gameStatus: gameStatusSchema.parse(session.status),
-      hasGuessedNotes: false,
-      newNonce: String(session.last_nonce),
-      result: "incorrect",
-      revealed: buildSessionClues(finishedAnswer.clue, session, []),
-    };
-  }
+  // A finished game takes no move: a page that missed it (a tab rendered before it ended)
+  // reloads the session through the conflict instead of showing a made-up attempt.
+  if (session.status !== "active") throw new Error(MOVE_CONFLICT_MESSAGE);
 
   const adminSupabase = createAdminClient();
   const challenge = challengeOrThrow(
@@ -968,15 +959,9 @@ async function playSkip(
     clientNonce,
   );
 
-  const answer = await requireChallengeAnswer(session.challenge_id);
+  if (session.status !== "active") throw new Error(MOVE_CONFLICT_MESSAGE);
 
-  if (session.status !== "active") {
-    return {
-      gameStatus: gameStatusSchema.parse(session.status),
-      newNonce: String(session.last_nonce),
-      revealed: buildSessionClues(answer.clue, session, []),
-    };
-  }
+  const answer = await requireChallengeAnswer(session.challenge_id);
 
   const nextAttempts = session.attempts_count + 1;
   const isGameOver = nextAttempts >= MAX_GUESSES;
