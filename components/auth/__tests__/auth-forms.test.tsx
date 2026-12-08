@@ -1,3 +1,4 @@
+import { withResolvers } from "@/lib/__tests__/helpers/with-resolvers";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -168,7 +169,7 @@ describe("LoginForm", () => {
   );
 
   it("disables the submit button while the request runs", async () => {
-    const request = Promise.withResolvers<{ error: null }>();
+    const request = withResolvers<{ error: null }>();
     mockAuth.signInWithPassword.mockReturnValue(request.promise);
     render(<LoginForm onSuccess={vi.fn()} />);
     await userEvent.type(
@@ -192,7 +193,7 @@ describe("LoginForm", () => {
   });
 
   it("signs in once when the form is submitted twice before the button disables", async () => {
-    const request = Promise.withResolvers<{ error: null }>();
+    const request = withResolvers<{ error: null }>();
     mockAuth.signInWithPassword.mockReturnValue(request.promise);
     render(<LoginForm onSuccess={vi.fn()} />);
     await userEvent.type(

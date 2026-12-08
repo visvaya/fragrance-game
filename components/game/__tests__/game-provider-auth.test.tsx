@@ -1,3 +1,4 @@
+import { withResolvers } from "@/lib/__tests__/helpers/with-resolvers";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
@@ -283,7 +284,7 @@ describe("GameProvider anonymous sign-in for a new visitor", () => {
     const user = userEvent.setup();
     const reload = vi.fn();
     vi.stubGlobal("location", { reload });
-    const guestSignIn = Promise.withResolvers<{ error: null }>();
+    const guestSignIn = withResolvers<{ error: null }>();
     signInAnonymously.mockReturnValue(guestSignIn.promise);
     setSession.mockResolvedValue({ error: null });
     renderProvider();

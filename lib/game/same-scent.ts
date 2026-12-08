@@ -1,3 +1,4 @@
+import { sortedCopy } from "@/lib/utils/collections";
 import type { NoteColumns } from "@/lib/game/guess-feedback";
 
 /** The perfume columns that decide whether two catalogue rows are the same scent. */
@@ -9,8 +10,8 @@ export type ScentRow = NoteColumns & {
 
 /** Notes compared in any order: the order comes from the source listing and says nothing about the scent. */
 const sameNotes = (a: string[] | null, b: string[] | null): boolean => {
-  const left = (a ?? []).toSorted();
-  const right = (b ?? []).toSorted();
+  const left = sortedCopy(a ?? []);
+  const right = sortedCopy(b ?? []);
   return (
     left.length === right.length &&
     left.every((note, index) => note === right[index])

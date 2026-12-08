@@ -1,3 +1,4 @@
+import { groupBy, sortedCopy } from "@/lib/utils/collections";
 import { normalizeText } from "@/lib/utils";
 import { maskYear } from "@/lib/utils/brand-masking";
 
@@ -203,13 +204,14 @@ export function rankSuggestions(
   suggestions: PerfumeSuggestion[],
   normalizedQuery: string,
 ): PerfumeSuggestion[] {
-  const byRelevance = suggestions.toSorted(
+  const byRelevance = sortedCopy(
+    suggestions,
     (a, b) =>
       relevanceScore(b, normalizedQuery) - relevanceScore(a, normalizedQuery),
   );
-  const groups = Map.groupBy(byRelevance, (item) => variantKey(item));
+  const groups = groupBy(byRelevance, (item) => variantKey(item));
   return [...groups.values()].flatMap((group) =>
-    group.toSorted((a, b) => yearOrder(a.raw_year) - yearOrder(b.raw_year)),
+    sortedCopy(group, (a, b) => yearOrder(a.raw_year) - yearOrder(b.raw_year)),
   );
 }
 

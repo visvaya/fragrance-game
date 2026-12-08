@@ -1,3 +1,4 @@
+import { withResolvers } from "@/lib/__tests__/helpers/with-resolvers";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
@@ -386,7 +387,7 @@ describe("GameProvider – initialSession state restoration", () => {
     vi.resetAllMocks();
     // The restored state shows before the sign-in, which never settles here.
     vi.mocked(getClientModule.getSupabaseClient).mockReturnValue(
-      Promise.withResolvers<never>().promise,
+      withResolvers<never>().promise,
     );
   });
 

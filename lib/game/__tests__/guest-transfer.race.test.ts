@@ -7,6 +7,7 @@
  * puzzle, the guest with none, and a move either lands in the surviving session or is told that
  * no row matched. Runs on a local stack only, like the other race tests.
  */
+import { sortedCopy } from "@/lib/utils/collections";
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -114,9 +115,10 @@ describeOnLocalStack("guest transfer under concurrency", () => {
     ]);
 
     expect(results.map((r) => r.error)).toEqual([null, null]);
-    const moved = results
-      .map((r) => r.moved)
-      .toSorted((a, b) => (a ?? 0) - (b ?? 0));
+    const moved = sortedCopy(
+      results.map((r) => r.moved),
+      (a, b) => (a ?? 0) - (b ?? 0),
+    );
     expect(moved).toEqual([0, 1]);
     expect(await sessionsOf(guest)).toEqual([]);
     expect(await sessionsOf(account)).toEqual([

@@ -1,3 +1,4 @@
+import { sortedCopy } from "@/lib/utils/collections";
 import { describe, expect, it } from "vitest";
 
 import enMessages from "@/messages/en.json";
@@ -31,10 +32,10 @@ function flattenObject(
 
 describe("Translation Keys Parity", () => {
   it("should have identical key structure in all locales", () => {
-    const enKeys = Object.keys(flattenObject(enMessages)).toSorted((a, b) =>
+    const enKeys = sortedCopy(Object.keys(flattenObject(enMessages)), (a, b) =>
       a.localeCompare(b),
     );
-    const plKeys = Object.keys(flattenObject(plMessages)).toSorted((a, b) =>
+    const plKeys = sortedCopy(Object.keys(flattenObject(plMessages)), (a, b) =>
       a.localeCompare(b),
     );
 
