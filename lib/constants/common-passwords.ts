@@ -1,5 +1,6 @@
 /**
- * Refined list of common passwords that pass complexity requirements.
+ * Common passwords with letters and digits. The server check compares them without symbols and
+ * letter case, since the forms require both (security-actions.ts).
  * Generated from xato-net-10-million-passwords-dup.txt at 2026-02-15 20:28:36
  * LIMITED TO TOP 292 MATCHES.
  */
