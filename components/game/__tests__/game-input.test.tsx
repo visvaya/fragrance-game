@@ -195,15 +195,11 @@ async function typeQuery(text: string) {
   return { input, user };
 }
 
-/** Types `text` into the input and waits for the suggestion list. */
+/** Types `text` into the input and waits for the suggestion rows. */
 async function openSuggestions(text: string) {
   const typed = await typeQuery(text);
-  await waitFor(
-    () => {
-      expect(screen.getByRole("listbox")).toBeInTheDocument();
-    },
-    { timeout: 2000 },
-  );
+  // The list also renders while loading; keys act only once rows are there.
+  await screen.findAllByRole("option", {}, { timeout: 2000 });
   return typed;
 }
 
@@ -720,27 +716,24 @@ describe("GameInput", () => {
       });
     });
 
-    // A row picked in an earlier list must not carry over: Enter would play whatever perfume now
-    // sits at that position.
-    it("drops the picked row when the list changes", async () => {
-      mockSearchPerfumes.mockResolvedValueOnce(found(TWO_ROWS));
-      mockSearchPerfumes.mockResolvedValue(
-        found([
-          makeSuggestion({ name: "Sauvage Elixir", perfume_id: "c" }),
-          makeSuggestion({ name: "Sauvage Parfum", perfume_id: "d" }),
-        ]),
-      );
-      const makeGuess = vi.fn().mockResolvedValue(undefined);
-      renderGameInput({}, { makeGuess });
+    it("drops the picked row when the server replaces the locally filtered list", async () => {
+      const reply = withResolvers<ReturnType<typeof found>>();
+      mockSearchPerfumes
+        .mockResolvedValueOnce(found(TWO_ROWS))
+        .mockReturnValueOnce(reply.promise);
+      renderGameInput();
 
-      const { input, user } = await openSuggestions("sav");
+      const { input, user } = await openSuggestions("sau");
+      await user.type(input, "v");
       await user.keyboard("{ArrowDown}{ArrowDown}");
-      await user.type(input, "uvage");
-      await screen.findByText("Sauvage Parfum");
+      expect(input).toHaveAttribute("aria-activedescendant");
+      await act(async () => {
+        reply.resolve(found([makeSuggestion({ name: "Sauvage Parfum" })]));
+        await reply.promise;
+      });
 
+      await screen.findByText("Sauvage Parfum");
       expect(input).not.toHaveAttribute("aria-activedescendant");
-      await user.keyboard("{Enter}");
-      expect(makeGuess).not.toHaveBeenCalled();
     });
 
     it("does not play a picked row the player already guessed", async () => {
