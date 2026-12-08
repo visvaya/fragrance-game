@@ -717,20 +717,18 @@ describe("GameInput", () => {
     });
 
     it("drops the picked row when the server replaces the locally filtered list", async () => {
-      const reply = withResolvers<ReturnType<typeof found>>();
       mockSearchPerfumes
         .mockResolvedValueOnce(found(TWO_ROWS))
-        .mockReturnValueOnce(reply.promise);
+        .mockResolvedValueOnce(
+          found([makeSuggestion({ name: "Sauvage Parfum" })]),
+        );
       renderGameInput();
 
+      // The pick lands on the local list before the debounced server reply replaces it.
       const { input, user } = await openSuggestions("sau");
       await user.type(input, "v");
       await user.keyboard("{ArrowDown}{ArrowDown}");
       expect(input).toHaveAttribute("aria-activedescendant");
-      await act(async () => {
-        reply.resolve(found([makeSuggestion({ name: "Sauvage Parfum" })]));
-        await reply.promise;
-      });
 
       await screen.findByText("Sauvage Parfum");
       expect(input).not.toHaveAttribute("aria-activedescendant");
