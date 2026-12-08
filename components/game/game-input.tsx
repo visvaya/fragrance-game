@@ -79,6 +79,7 @@ const initialState: GameInputState = {
   suggestions: [],
 };
 
+/** A new query or list drops the picked row, so Enter never plays what now sits at its index. */
 function gameInputReducer(
   state: GameInputState,
   action: GameInputAction,
@@ -89,6 +90,7 @@ function gameInputReducer(
         ...state,
         hasSearched: false,
         query: action.payload,
+        selectedIndex: -1,
         showSuggestions: action.payload.length > 0,
       };
     }
@@ -101,6 +103,7 @@ function gameInputReducer(
         hasSearched: true,
         hidden: action.payload,
         isLoading: false,
+        selectedIndex: -1,
         suggestions: action.payload.suggestions,
       };
     }

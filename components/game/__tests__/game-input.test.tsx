@@ -164,6 +164,48 @@ const makeSuggestion = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** Two rows; the first is the one GUESSED_SAUVAGE already played. */
+const TWO_ROWS = [
+  makeSuggestion({ name: "Sauvage", perfume_id: "dup-id" }),
+  makeSuggestion({ name: "Savage Rose", perfume_id: "b" }),
+];
+
+/** An earlier attempt at the suggestion with id "dup-id". */
+const GUESSED_SAUVAGE = {
+  brand: "Dior",
+  feedback: {
+    allNotesMatch: false,
+    brandMatch: true,
+    perfumerMatch: "none" as const,
+    sharedNotes: 0,
+    yearDirection: "equal" as const,
+    yearMatch: "correct" as const,
+  },
+  guess: "Sauvage",
+  perfumeId: "dup-id",
+};
+
+/** Focuses the input and types `text`. */
+async function typeQuery(text: string) {
+  const input = screen.getByTestId("game-input");
+  const user = userEvent.setup();
+  await user.click(input);
+  await user.type(input, text);
+  return { input, user };
+}
+
+/** Types `text` into the input and waits for the suggestion list. */
+async function openSuggestions(text: string) {
+  const typed = await typeQuery(text);
+  await waitFor(
+    () => {
+      expect(screen.getByRole("listbox")).toBeInTheDocument();
+    },
+    { timeout: 2000 },
+  );
+  return typed;
+}
+
 function renderGameInput(
   stateOverrides: Record<string, unknown> = {},
   actionsOverrides: Partial<ReturnType<typeof makeDefaultActions>> = {},
@@ -477,10 +519,7 @@ describe("GameInput", () => {
       mockSearchPerfumes.mockResolvedValue(found([]));
       renderGameInput();
 
-      const input = screen.getByTestId("game-input");
-      const user = userEvent.setup();
-      await user.click(input);
-      await user.type(input, "chanel");
+      await typeQuery("chanel");
 
       await waitFor(
         () => {
@@ -510,10 +549,7 @@ describe("GameInput", () => {
     it("does not call searchPerfumes when isRateLimited", async () => {
       renderGameInput({}, { isRateLimited: true });
 
-      const input = screen.getByTestId("game-input");
-      const user = userEvent.setup();
-      await user.click(input);
-      await user.type(input, "chanel");
+      await typeQuery("chanel");
 
       await new Promise((resolve) => setTimeout(resolve, 400)); // wait for debounce
 
@@ -523,10 +559,7 @@ describe("GameInput", () => {
     /** Types a query and waits until the list shows the given message. */
     async function searchUntil(message: string, query = "chanel") {
       renderGameInput();
-      const input = screen.getByTestId("game-input");
-      const user = userEvent.setup();
-      await user.click(input);
-      await user.type(input, query);
+      await typeQuery(query);
       return screen.findByText(message, {}, { timeout: 2000 });
     }
 
@@ -630,17 +663,7 @@ describe("GameInput", () => {
       mockSearchPerfumes.mockResolvedValue(found(suggestions));
       renderGameInput({}, overrides);
 
-      const input = screen.getByTestId("game-input");
-      const user = userEvent.setup();
-      await user.click(input);
-      await user.type(input, "sau");
-
-      await waitFor(
-        () => {
-          expect(screen.getByRole("listbox")).toBeInTheDocument();
-        },
-        { timeout: 2000 },
-      );
+      const { input } = await openSuggestions("sau");
 
       return input;
     }
@@ -661,19 +684,9 @@ describe("GameInput", () => {
       const makeGuess = vi.fn().mockResolvedValue(undefined);
       renderGameInput({}, { makeGuess });
 
-      const input = screen.getByTestId("game-input");
-      const user = userEvent.setup();
-      await user.click(input);
-      await user.type(input, "sauvage");
+      const { user } = await openSuggestions("sauvage");
 
-      await waitFor(
-        () => {
-          expect(screen.getByRole("listbox")).toBeInTheDocument();
-        },
-        { timeout: 2000 },
-      );
-
-      await userEvent.setup().keyboard("{Enter}");
+      await user.keyboard("{Enter}");
 
       await waitFor(() => {
         expect(makeGuess).toHaveBeenCalledWith(
@@ -695,22 +708,60 @@ describe("GameInput", () => {
       expect(input).toHaveAttribute("spellcheck", "false");
     });
 
+    it("plays the row picked with the arrow keys", async () => {
+      mockSearchPerfumes.mockResolvedValue(found(TWO_ROWS));
+      const makeGuess = vi.fn().mockResolvedValue(undefined);
+      renderGameInput({}, { makeGuess });
+
+      const { user } = await openSuggestions("sav");
+      await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+
+      await waitFor(() => {
+        expect(makeGuess).toHaveBeenCalledWith("Savage Rose", "Dior", "b");
+      });
+    });
+
+    // A row picked in an earlier list must not carry over: Enter would play whatever perfume now
+    // sits at that position.
+    it("drops the picked row when the list changes", async () => {
+      mockSearchPerfumes.mockResolvedValueOnce(found(TWO_ROWS));
+      mockSearchPerfumes.mockResolvedValue(
+        found([
+          makeSuggestion({ name: "Sauvage Elixir", perfume_id: "c" }),
+          makeSuggestion({ name: "Sauvage Parfum", perfume_id: "d" }),
+        ]),
+      );
+      const makeGuess = vi.fn().mockResolvedValue(undefined);
+      renderGameInput({}, { makeGuess });
+
+      const { input, user } = await openSuggestions("sav");
+      await user.keyboard("{ArrowDown}{ArrowDown}");
+      await user.type(input, "uvage");
+      await screen.findByText("Sauvage Parfum");
+
+      expect(input).not.toHaveAttribute("aria-activedescendant");
+      await user.keyboard("{Enter}");
+      expect(makeGuess).not.toHaveBeenCalled();
+    });
+
+    it("does not play a picked row the player already guessed", async () => {
+      mockSearchPerfumes.mockResolvedValue(found(TWO_ROWS));
+      const makeGuess = vi.fn().mockResolvedValue(undefined);
+      renderGameInput({ attempts: [GUESSED_SAUVAGE] }, { makeGuess });
+
+      const { user } = await openSuggestions("sav");
+      await user.keyboard("{ArrowDown}{Enter}");
+
+      expect(makeGuess).not.toHaveBeenCalled();
+    });
+
     it("ignores Enter that confirms an IME composition", async () => {
       const suggestion = makeSuggestion();
       mockSearchPerfumes.mockResolvedValue(found([suggestion]));
       const makeGuess = vi.fn().mockResolvedValue(undefined);
       renderGameInput({}, { makeGuess });
 
-      const input = screen.getByTestId("game-input");
-      const user = userEvent.setup();
-      await user.click(input);
-      await user.type(input, "sauvage");
-      await waitFor(
-        () => {
-          expect(screen.getByRole("listbox")).toBeInTheDocument();
-        },
-        { timeout: 2000 },
-      );
+      const { input } = await openSuggestions("sauvage");
 
       // user-event cannot mark a key event as part of an IME composition, so the event is built here.
       act(() => {
@@ -740,10 +791,7 @@ describe("GameInput", () => {
       };
       const { rerender } = renderGameInput(pending, { makeGuess });
 
-      const input = screen.getByTestId("game-input");
-      const user = userEvent.setup();
-      await user.click(input);
-      await user.type(input, "sauvage");
+      const { user } = await typeQuery("sauvage");
       await user.click(
         await screen.findByRole("option", {}, { timeout: 2000 }),
       );
@@ -777,10 +825,7 @@ describe("GameInput", () => {
       const makeGuess = vi.fn().mockResolvedValue(undefined);
       const { rerender } = renderGameInput(pending, { makeGuess });
 
-      const input = screen.getByTestId("game-input");
-      const user = userEvent.setup();
-      await user.click(input);
-      await user.type(input, "sauvage");
+      const { user } = await typeQuery("sauvage");
       await user.click(
         await screen.findByRole("option", {}, { timeout: 2000 }),
       );
@@ -810,20 +855,10 @@ describe("GameInput", () => {
       const makeGuess = vi.fn().mockResolvedValue(undefined);
       renderGameInput({}, { makeGuess });
 
-      const input = screen.getByTestId("game-input");
-      const user = userEvent.setup();
-      await user.click(input);
-      await user.type(input, "sauvage");
-
-      await waitFor(
-        () => {
-          expect(screen.getByRole("listbox")).toBeInTheDocument();
-        },
-        { timeout: 2000 },
-      );
+      const { user } = await openSuggestions("sauvage");
 
       const optionButton = screen.getByRole("option");
-      await userEvent.setup().click(optionButton);
+      await user.click(optionButton);
 
       await waitFor(() => {
         expect(makeGuess).toHaveBeenCalledWith(
@@ -838,34 +873,10 @@ describe("GameInput", () => {
       const suggestion = makeSuggestion({ perfume_id: "dup-id" });
       mockSearchPerfumes.mockResolvedValue(found([suggestion]));
       renderGameInput({
-        attempts: [
-          {
-            brand: "Dior",
-            feedback: {
-              allNotesMatch: false,
-              brandMatch: true,
-              perfumerMatch: "none" as const,
-              sharedNotes: 0,
-              yearDirection: "equal" as const,
-              yearMatch: "correct" as const,
-            },
-            guess: "Sauvage",
-            perfumeId: "dup-id",
-          },
-        ],
+        attempts: [GUESSED_SAUVAGE],
       });
 
-      const input = screen.getByTestId("game-input");
-      const user = userEvent.setup();
-      await user.click(input);
-      await user.type(input, "sauvage");
-
-      await waitFor(
-        () => {
-          expect(screen.getByRole("listbox")).toBeInTheDocument();
-        },
-        { timeout: 2000 },
-      );
+      await openSuggestions("sauvage");
 
       const optionButton = screen.getByRole("option");
       expect(optionButton).toBeDisabled();
