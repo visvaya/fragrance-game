@@ -99,6 +99,14 @@ describe("game responses carry only the current image step", () => {
     expectStep(result, LAST_STEP);
   });
 
+  it("resuming a game won in 3 moves shows the full image", async () => {
+    const won = { ...makeSession(3), status: "won" };
+    useClients({ existing: won, session: won });
+    const result = await startGame(CHALLENGE_ID);
+    expect(result.imageUrl).toBe("https://assets.test.com/a/6.avif");
+    expectStep(result, LAST_STEP);
+  });
+
   it("resuming an active session after 3 moves shows step 4 only", async () => {
     const session = makeSession(3);
     useClients({ existing: session, session });

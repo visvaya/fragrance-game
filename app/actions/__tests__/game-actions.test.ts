@@ -1027,7 +1027,7 @@ describe("game-actions", () => {
         ).resolves.toEqual({ error: "conflict", ok: false });
       });
 
-      it("returns inactive status when game already finished", async () => {
+      it("reports a conflict when the game already finished", async () => {
         const storedSession = {
           data: {
             attempts_count: 3,
@@ -1059,12 +1059,9 @@ describe("game-actions", () => {
           ) as never,
         );
 
-        const result = await played(
+        await expect(
           submitGuess(mockSessionId, mockPerfumeId, mockClientNonce),
-        );
-
-        expect(result.gameStatus).toBe("won");
-        expect(result.result).toBe("incorrect");
+        ).resolves.toEqual({ error: "conflict", ok: false });
       });
     });
   });
@@ -1287,23 +1284,6 @@ describe("game-actions", () => {
         "Guess history unavailable",
       );
       expect(sessionUpdate).not.toHaveBeenCalled();
-    });
-
-    it("submitGuess on a finished session returns fully revealed clues", async () => {
-      mockAdmin({ ...baseSession, attempts_count: 2, status: "lost" });
-      vi.mocked(createClient).mockResolvedValue(
-        authOnlyClient(USER_ID) as never,
-      );
-
-      const result = await played(submitGuess(SESSION_ID, GUESS_ID, NONCE));
-
-      expect(result.gameStatus).toBe("lost");
-      expect(result.revealed).toMatchObject({
-        brand: "Chanel",
-        gender: "Feminine",
-        perfumer: "Jacques Polge",
-        year: "2001",
-      });
     });
 
     it("a guess of the answer in another concentration wins and keeps its own id", async () => {
