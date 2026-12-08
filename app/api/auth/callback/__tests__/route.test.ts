@@ -91,6 +91,15 @@ describe("GET /api/auth/callback", () => {
     );
   });
 
+  // The login page shows a message only when the query has an error.
+  it("names an error when the provider sent only its code", async () => {
+    const response = await callback("?error_code=otp_expired");
+
+    expect(response.headers.get("location")).toBe(
+      `${ORIGIN}/auth/login?error=auth_error&error_code=otp_expired`,
+    );
+  });
+
   it.each([
     ["the request carries neither a code nor an error", ""],
     ["the provider's error has no message of its own", "?error=access_denied"],

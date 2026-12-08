@@ -9,13 +9,13 @@ import { useTranslations } from "next-intl";
 import { authErrorKey } from "@/lib/auth/auth-error-key";
 import { toast } from "@/lib/toast";
 
+/** Query parameters of an auth error redirect, removed once the message is shown. */
+const ERROR_PARAMETERS = ["error", "error_code", "error_description"];
+
 /**
  * Component that watches for Supabase Auth errors in the URL.
  * Supabase handles errors via query params or hash fragments.
  */
-/** Query parameters of an auth error redirect, removed once the message is shown. */
-const ERROR_PARAMETERS = ["error", "error_code", "error_description"];
-
 function AuthErrorWatcherInner() {
   const searchParameters = useSearchParams();
   const t = useTranslations("Auth.errorWatcher");

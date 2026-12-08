@@ -51,7 +51,10 @@ export async function GET(request: Request): Promise<Response> {
   const providerCode = authErrorKey(searchParams.get("error_code"));
   const failure = new URLSearchParams(
     !code && providerCode !== "unknown"
-      ? { error: searchParams.get("error") ?? "", error_code: providerCode }
+      ? {
+          error: searchParams.get("error") ?? "auth_error",
+          error_code: providerCode,
+        }
       : { error: "AuthCodeError" },
   );
   return NextResponse.redirect(`${origin}/auth/login?${failure.toString()}`);
