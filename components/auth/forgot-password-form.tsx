@@ -30,7 +30,7 @@ export function ForgotPasswordForm({
     send: async (email, captchaOptions) =>
       supabase.auth.resetPasswordForEmail(email, {
         ...captchaOptions,
-        redirectTo: `${globalThis.location.origin}/auth/callback?next=/auth/reset-password`,
+        redirectTo: `${globalThis.location.origin}/api/auth/callback?next=/auth/reset-password`,
       }),
     texts: {
       captchaError: t("captchaError"),
