@@ -79,7 +79,7 @@ export async function generateMetadata({
         { type: "image/svg+xml", url: "/icon.svg" },
       ],
     },
-    keywords: ["perfume", "fragrance", "game", "wordle", "puzzle", "olfactory"], // Keywords often kept English or hybrid, but could be localized too
+    keywords: ["perfume", "fragrance", "game", "wordle", "puzzle", "olfactory"],
     metadataBase: getSiteUrl(),
     openGraph: {
       alternateLocale: [...alternateOpenGraphLocales(locale)],
