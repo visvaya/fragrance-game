@@ -87,6 +87,13 @@ describe("validatePasswordSafety", () => {
       },
     );
 
+    // Digits count: "Michael77!" is not the listed "Michael1".
+    it("keeps the digits when comparing", async () => {
+      expect(await validatePasswordSafety("Michael77!")).toEqual({
+        isSafe: true,
+      });
+    });
+
     it.each(["passw0rd", "PASSW0RD"])(
       "ignores letter case (%s)",
       async (password) => {
