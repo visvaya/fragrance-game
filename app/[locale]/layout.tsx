@@ -73,19 +73,10 @@ export async function generateMetadata({
     description: t("description"),
     icons: {
       apple: "/apple-icon.png",
+      // One mark for both browser themes: the opaque tile reads on light and dark tabs alike.
       icon: [
-        {
-          media: "(prefers-color-scheme: light)",
-          url: "/icon-light-32x32.png",
-        },
-        {
-          media: "(prefers-color-scheme: dark)",
-          url: "/icon-dark-32x32.png",
-        },
-        {
-          type: "image/svg+xml",
-          url: "/icon.svg",
-        },
+        { sizes: "32x32", type: "image/png", url: "/icon-32x32.png" },
+        { type: "image/svg+xml", url: "/icon.svg" },
       ],
     },
     keywords: ["perfume", "fragrance", "game", "wordle", "puzzle", "olfactory"], // Keywords often kept English or hybrid, but could be localized too
