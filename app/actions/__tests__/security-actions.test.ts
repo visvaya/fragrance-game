@@ -77,16 +77,24 @@ describe("validatePasswordSafety", () => {
       expect(result).toEqual({ isSafe: false });
     });
 
-    it("is case-sensitive: lowercase variant of common password is allowed", async () => {
-      // COMMON_PASSWORDS stores "Passw0rd" (capital P) – lowercase should pass
-      const result = await validatePasswordSafety("passw0rd");
-      expect(result).toEqual({ isSafe: true });
-    });
+    // The forms require a symbol, which almost no list entry has: the check must see past it.
+    it.each(["Password1!", "Pass-word1", "!Password1?"])(
+      "returns isSafe: false for a common password with symbols added (%s)",
+      async (password) => {
+        expect(await validatePasswordSafety(password)).toEqual({
+          isSafe: false,
+        });
+      },
+    );
 
-    it("is case-sensitive: uppercase variant of common password is allowed", async () => {
-      const result = await validatePasswordSafety("PASSW0RD");
-      expect(result).toEqual({ isSafe: true });
-    });
+    it.each(["passw0rd", "PASSW0RD"])(
+      "ignores letter case (%s)",
+      async (password) => {
+        expect(await validatePasswordSafety(password)).toEqual({
+          isSafe: false,
+        });
+      },
+    );
   });
 
   describe("invalid input (schema rejection)", () => {
