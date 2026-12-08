@@ -39,7 +39,7 @@ export function commentsOf(
     ...Array.from(source.matchAll(/\n/g), (match) => match.index + 1),
   ];
   const lineOf = (index: number) =>
-    lineStarts.findLastIndex((start) => start <= index) + 1;
+    lineStarts.filter((start) => start <= index).length;
   const { comments, errors } = parseSync(file, source);
   const found = comments.map(({ start, value }) => ({
     line: lineOf(start),

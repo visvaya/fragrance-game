@@ -44,9 +44,9 @@ export async function GET(request: NextRequest): Promise<Response> {
       await ensureChallenge(adminSupabase, utcDate(now, 0), now),
       await ensureChallenge(adminSupabase, utcDate(now, 1), now),
     ];
+    // The newest count wins: tomorrow's pick, else today's.
     reportLowStock(
-      results.findLast((result) => result.unused_for_a_year !== undefined)
-        ?.unused_for_a_year,
+      results[1]?.unused_for_a_year ?? results[0]?.unused_for_a_year,
     );
 
     return NextResponse.json({

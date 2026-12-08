@@ -22,12 +22,17 @@ const POSTHOG_SEND_BUDGET_MS = 4500;
 async function withinSendBudget(
   send: Promise<unknown> | undefined,
 ): Promise<void> {
-  const { promise: deadline, resolve } = Promise.withResolvers<null>();
-  const timer = setTimeout(() => resolve(null), POSTHOG_SEND_BUDGET_MS);
+  const cancel = new AbortController();
+  const deadline = new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, POSTHOG_SEND_BUDGET_MS);
+    cancel.signal.addEventListener("abort", () => clearTimeout(timer), {
+      once: true,
+    });
+  });
   try {
     await Promise.race([send, deadline]);
   } finally {
-    clearTimeout(timer);
+    cancel.abort();
   }
 }
 
