@@ -622,7 +622,7 @@ describe("ForgotPasswordForm", () => {
       "a@b.co",
       expect.objectContaining({
         redirectTo: expect.stringContaining(
-          "/auth/callback?next=/auth/reset-password",
+          "/api/auth/callback?next=/auth/reset-password",
         ),
       }),
     );

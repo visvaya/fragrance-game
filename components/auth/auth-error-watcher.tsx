@@ -19,40 +19,34 @@ function AuthErrorWatcherInner() {
   const tErrors = useTranslations("Auth.errors");
 
   useEffect(() => {
-    // 1. Check query parameters (standard error redirects)
-    const error = searchParameters.get("error");
+    // 1. The hash (OAuth and e-mail link errors) carries the provider's reason, so it wins over a
+    // failed exchange the callback reported in the query for the same visit.
+    const hashParameters = new URLSearchParams(
+      globalThis.location.hash.slice(1),
+    );
+    if (hashParameters.get("error")) {
+      toast.error(t("authError"), {
+        description: tErrors(authErrorKey(hashParameters.get("error_code"))),
+      });
+      globalThis.history.replaceState(
+        null,
+        "",
+        globalThis.location.pathname + globalThis.location.search,
+      );
+      return;
+    }
 
+    // 2. Query: the callback's redirect. AuthCodeError means the code could not be exchanged: most
+    // often a link opened in another browser (or a mail app's built-in one), which lacks the PKCE
+    // verifier.
+    const error = searchParameters.get("error");
     if (error) {
-      // Set by the auth callback when the code cannot be exchanged: most often a link opened in
-      // another browser (or a mail app's built-in one), which lacks the PKCE verifier.
       toast.error(t("authError"), {
         description:
           error === "AuthCodeError"
             ? t("linkNotExchanged")
             : tErrors(authErrorKey(searchParameters.get("error_code"))),
       });
-      return;
-    }
-
-    // 2. Check hash fragment (OAuth errors)
-    if (globalThis.location.hash) {
-      const hashParameters = new URLSearchParams(
-        globalThis.location.hash.slice(1),
-      );
-      const hashError = hashParameters.get("error");
-
-      if (hashError) {
-        toast.error(t("authError"), {
-          description: tErrors(authErrorKey(hashParameters.get("error_code"))),
-        });
-
-        // Clear hash
-        globalThis.history.replaceState(
-          null,
-          "",
-          globalThis.location.pathname + globalThis.location.search,
-        );
-      }
     }
   }, [searchParameters, t, tErrors]);
 

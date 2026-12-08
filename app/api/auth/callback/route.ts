@@ -4,7 +4,7 @@ import { redirectPathFrom } from "@/lib/auth/redirect-path";
 import { clientIpFromHeaders } from "@/lib/client-ip";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
-/** Handles the Supabase OAuth callback: exchanges the code for a session and patches session metadata. */
+/** Handles every Supabase auth redirect (OAuth, sign-up and reset links): exchanges the code for a session and patches session metadata. */
 export async function GET(request: Request): Promise<Response> {
   const { origin, searchParams } = new URL(request.url);
   const code = searchParams.get("code");
@@ -45,6 +45,16 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
 
-  // A cancelled or expired sign-in: the login page shows the error as a message.
-  return NextResponse.redirect(`${origin}/auth/login?error=AuthCodeError`);
+  // The login page shows the error as a message: the provider's own code (an expired or used
+  // link) when it sent one, otherwise a code that could not be exchanged.
+  const providerError = searchParams.get("error");
+  const failure = new URLSearchParams(
+    !code && providerError
+      ? {
+          error: providerError,
+          error_code: searchParams.get("error_code") ?? "",
+        }
+      : { error: "AuthCodeError" },
+  );
+  return NextResponse.redirect(`${origin}/auth/login?${failure.toString()}`);
 }

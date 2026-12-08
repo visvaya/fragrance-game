@@ -79,8 +79,20 @@ describe("GET /api/auth/callback", () => {
     });
   });
 
+  // An expired or used e-mail link arrives with the provider's code instead of a sign-in code.
+  it("passes the provider's error code on to the login page", async () => {
+    const response = await callback(
+      "?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid",
+    );
+
+    expect(exchangeCodeForSession).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe(
+      `${ORIGIN}/auth/login?error=access_denied&error_code=otp_expired`,
+    );
+  });
+
   it.each([
-    ["the provider sent no code", "?error=access_denied"],
+    ["the request carries neither a code nor an error", ""],
     ["the code is refused", "?code=expired"],
   ])("opens the login page with an error when %s", async (_case, search) => {
     exchangeCodeForSession.mockResolvedValue({
