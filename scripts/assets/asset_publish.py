@@ -2,7 +2,8 @@
 
 New files are uploaded first, then the database row is switched to them, and only then is the
 old asset directory removed. A failure before the switch removes the partial new upload and
-leaves the old asset in place, so the game never points at missing files.
+leaves the old asset in place, so the game never points at missing files. A row write that
+reports an error is read back first, since its response can be lost after the commit.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ def publish_asset(
     delete_keys: Callable[[Sequence[str]], None],
     delete_prefix: Callable[[str], None],
     upsert_row: Callable[[Mapping[str, str]], None],
+    read_asset_id: Callable[[], str | None],
     new_id: Callable[[], str] = new_asset_id,
     new_keys: Callable[[str], dict[int, str]] = new_step_keys,
 ) -> PublishResult:
@@ -68,10 +70,21 @@ def publish_asset(
     }
     try:
         upsert_row(row)
-    except Exception:
-        logger.error("Row write failed for %s; removing the new files", perfume_id)
-        _remove_quietly(delete_keys, [keys[step] for step in STEPS])
-        raise
+    except Exception as write_error:
+        # A lost response can follow a commit: the files go only when the row does not use them.
+        try:
+            stored_id = read_asset_id()
+        except Exception as read_error:
+            logger.error(
+                "Row write failed for %s and its state is unknown; new files kept, run again",
+                perfume_id,
+            )
+            raise write_error from read_error
+        if stored_id != asset_id:
+            logger.error("Row write failed for %s; removing the new files", perfume_id)
+            _remove_quietly(delete_keys, [keys[step] for step in STEPS])
+            raise
+        logger.warning("Row write for %s reported an error but was saved", perfume_id)
 
     old_prefix_removed = False
     if old_asset_id and old_asset_id != asset_id:

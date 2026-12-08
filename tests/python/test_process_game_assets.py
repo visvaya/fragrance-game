@@ -4,6 +4,7 @@ import importlib
 import os
 import random
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -325,6 +326,29 @@ def test_an_existing_asset_is_kept_when_skip_existing_is_set(
     assert pga.process_file(illustration, tmp_path, _clients(supabase), skip_existing=True) is True
 
 
+def test_the_live_puzzle_keeps_its_asset(
+    monkeypatch: pytest.MonkeyPatch, illustration: Path, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(pga, "publish_asset", lambda *_a, **_k: pytest.fail("must not publish"))
+    supabase = FakeSupabase([{"asset_random_id": OLD_ASSET}])
+    clients = _clients(supabase)
+    assert (
+        pga.process_file(illustration, tmp_path, clients, force=True, live_ids=frozenset({PERFUME}))
+        is False
+    )
+
+
+def test_live_perfume_ids_reads_today_and_tomorrow() -> None:
+    class DailySupabase(FakeSupabase):
+        def in_(self, column: str, values: list[str]) -> "DailySupabase":
+            self.asked = (column, values)
+            return self
+
+    supabase = DailySupabase([{"perfume_id": PERFUME}])
+    assert pga.live_perfume_ids(supabase, date(2026, 12, 31)) == frozenset({PERFUME})
+    assert supabase.asked == ("challenge_date", ["2026-12-31", "2027-01-01"])
+
+
 def test_a_failed_database_check_skips_the_file(illustration: Path, tmp_path: Path) -> None:
     class BrokenSupabase(FakeSupabase):
         def execute(self) -> Any:
@@ -398,6 +422,7 @@ def test_main_builds_remote_clients_without_local_flag(
     _run_main(monkeypatch, tmp_path)
     seen: list[str] = []
     monkeypatch.setattr(pga, "make_supabase", lambda: seen.append("supabase"))
+    monkeypatch.setattr(pga, "live_perfume_ids", lambda supabase, today: frozenset())
     monkeypatch.setattr(pga, "make_s3_client", lambda: seen.append("s3"))
     monkeypatch.setattr(pga, "bucket_name", lambda: "bucket")
     monkeypatch.setattr(pga, "make_r2_io", lambda client, bucket: {"bucket": bucket})

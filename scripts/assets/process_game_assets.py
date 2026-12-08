@@ -13,11 +13,12 @@ import logging
 import random
 import re
 from collections.abc import Mapping
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-from asset_config import load_env, local_dirs
+from asset_config import ILLUSTRATION_EXTENSIONS, load_env, local_dirs
 from asset_keys import shuffled
 from asset_publish import publish_asset
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
@@ -389,6 +390,19 @@ def find_existing_asset_id(supabase: Any, perfume_id: str) -> str | None:
     return res.data[0].get("asset_random_id") if res.data else None
 
 
+def live_perfume_ids(supabase: Any, today: date) -> frozenset[str]:
+    """Perfumes of today's and tomorrow's puzzles; their cached page keeps image 1 all day."""
+    days = [today.isoformat(), (today + timedelta(days=1)).isoformat()]
+    res = (
+        supabase.table("daily_challenges")
+        .select("perfume_id")
+        .in_("challenge_date", days)
+        .limit(len(days))
+        .execute()
+    )
+    return frozenset(row["perfume_id"] for row in res.data)
+
+
 def confirm_overwrite(perfume_id: str, old_asset_id: str, force: bool, skip_existing: bool) -> bool:
     """Decide whether existing assets are replaced (flags first, then an interactive prompt)."""
     if skip_existing:
@@ -412,6 +426,7 @@ def process_file(
     no_compression: bool = False,
     force: bool = False,
     skip_existing: bool = False,
+    live_ids: frozenset[str] = frozenset(),
 ) -> bool:
     """Process one illustration; clients is None in local mode. False when it failed."""
     filename = file_path.stem
@@ -427,6 +442,11 @@ def process_file(
             old_asset_id = find_existing_asset_id(clients["supabase"], filename)
         except Exception as e:
             logger.error(f"  DB check failed, skipping: {e}")
+            return False
+        if old_asset_id and filename in live_ids:
+            logger.error(
+                "  Puzzle of today or tomorrow: replacing breaks its cached image; run it later"
+            )
             return False
         if old_asset_id and not confirm_overwrite(filename, old_asset_id, force, skip_existing):
             return True
@@ -453,10 +473,11 @@ def process_file(
             images,
             old_asset_id=old_asset_id,
             upsert_row=upsert_row,
+            read_asset_id=lambda: find_existing_asset_id(clients["supabase"], filename),
             **clients["r2_io"],
         )
     except Exception as e:
-        logger.error(f"  Publish failed, previous asset kept: {e}")
+        logger.error(f"  Publish failed: {e}")
         return False
     removed = f" (old directory removed: {result.old_prefix_removed})" if old_asset_id else ""
     logger.info(f"  Published asset {result.asset_id}{removed}")
@@ -490,10 +511,13 @@ def main(rng: random.Random | None = None) -> None:
         logger.error(f"Input dir not found: {input_dir}")
         return
 
-    files = shuffled(sorted([*input_dir.glob("*.png"), *input_dir.glob("*.avif")]), rng)
+    files = shuffled(
+        sorted(f for ext in ILLUSTRATION_EXTENSIONS for f in input_dir.glob(f"*{ext}")), rng
+    )
     logger.info(f"Found {len(files)} files in {input_dir}")
 
     clients: dict[str, Any] | None = None
+    live_ids: frozenset[str] = frozenset()
     if args.local:
         logger.info(f"Running in LOCAL MODE. Output: {output_dir}")
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -502,6 +526,7 @@ def main(rng: random.Random | None = None) -> None:
             "supabase": make_supabase(),
             "r2_io": make_r2_io(make_s3_client(), bucket_name()),
         }
+        live_ids = live_perfume_ids(clients["supabase"], datetime.now(UTC).date())
 
     failed = [
         f.name
@@ -513,6 +538,7 @@ def main(rng: random.Random | None = None) -> None:
             no_compression=args.no_compression,
             force=args.force,
             skip_existing=args.skip_existing,
+            live_ids=live_ids,
         )
     ]
     if failed:

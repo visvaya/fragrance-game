@@ -10,12 +10,11 @@ import sys
 from collections.abc import Callable
 from typing import Any
 
-from asset_config import load_env, local_dirs
+from asset_config import ILLUSTRATION_EXTENSIONS, load_env, local_dirs
 from r2_client import make_supabase
 
 # PostgREST caps a response at 1000 rows; a larger page would end the loop after the first one.
 PAGE_SIZE = 1000
-IMAGE_EXTENSIONS = (".avif", ".png", ".jpg", ".jpeg", ".webp")
 
 
 # jscpd:ignore-start -- separate entry points that share no module
@@ -73,7 +72,7 @@ def main() -> None:
     existing_files = set()
     if assets_dir.exists():
         for fname in os.listdir(assets_dir):
-            if fname.lower().endswith(IMAGE_EXTENSIONS):
+            if fname.lower().endswith(ILLUSTRATION_EXTENSIONS):
                 existing_files.add(os.path.splitext(fname)[0])
 
     # Perfume ids that already have published assets. A failed fetch stops the script: an empty

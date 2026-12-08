@@ -35,6 +35,10 @@ ASSET_CONFIG: Final[AssetConfig] = AssetConfig(
 )
 
 
+# Illustration files the publisher reads, <perfume uuid><extension>; the asset list counts the same.
+ILLUSTRATION_EXTENSIONS: Final[tuple[str, ...]] = (".png", ".avif")
+
+
 @dataclass(frozen=True)
 class LocalDirs:
     originals: Path
