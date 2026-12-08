@@ -1,3 +1,4 @@
+import { sortedCopy } from "@/lib/utils/collections";
 import { memo, useMemo } from "react";
 
 import { normalizeText } from "@/lib/utils";
@@ -69,7 +70,7 @@ export const HighlightedText = memo(
         });
       });
 
-      const [firstMatch, ...otherMatches] = allMatches.toSorted((a, b) =>
+      const [firstMatch, ...otherMatches] = sortedCopy(allMatches, (a, b) =>
         a.start === b.start ? b.end - a.end : a.start - b.start,
       );
       if (firstMatch === undefined) return [text];

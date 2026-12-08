@@ -87,6 +87,18 @@ describe("analytics-server", () => {
     );
   });
 
+  it("clears the budget timer when the send settles first", async () => {
+    vi.useFakeTimers();
+    try {
+      mockCaptureImmediate.mockResolvedValue(undefined);
+      trackEvent("game_started");
+      await runAfterCallbacks();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("stops waiting for a send after 4.5 s, so a throttled PostHog cannot hold the function", async () => {
     vi.useFakeTimers();
     try {
