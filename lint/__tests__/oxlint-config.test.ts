@@ -210,12 +210,15 @@ function probeConfig(): string {
     options: Record<string, unknown>;
     overrides: { jsPlugins?: unknown[] }[];
   };
-  const localPlugin = path.join(ROOT, "lint/eauxle-plugin.mjs");
+
   const overrides = config.overrides.map((override) => ({
     ...override,
     ...(override.jsPlugins && {
       jsPlugins: override.jsPlugins.map((plugin) =>
-        plugin === "./lint/eauxle-plugin.mjs" ? localPlugin : plugin,
+        // The probe runs in a temporary directory, so a local plugin needs its absolute path.
+        typeof plugin === "string" && plugin.startsWith("./lint/")
+          ? path.join(ROOT, plugin)
+          : plugin,
       ),
     }),
   }));
