@@ -13,6 +13,15 @@ import { checkRateLimit } from "@/lib/redis";
 import { getRequestUser } from "@/lib/supabase/request-user";
 import { createAdminClient } from "@/lib/supabase/server";
 
+/** Whether the auth server answers that the user does not exist (not merely an error). */
+async function isGone(
+  admin: ReturnType<typeof createAdminClient>["auth"]["admin"],
+  userId: string,
+): Promise<boolean> {
+  const { error } = await admin.getUserById(userId);
+  return error?.status === 404;
+}
+
 /** The word the player typed to confirm; anything else is refused. */
 const confirmationSchema = z.string().refine(isDeleteConfirmation);
 
@@ -49,8 +58,11 @@ export async function deleteAccount(confirmation: unknown): Promise<
   }
 
   // Hard delete: nothing of the player is kept.
-  const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
-  if (error) {
+  const admin = createAdminClient().auth.admin;
+  const { error } = await admin.deleteUser(user.id);
+  // A lost response can hide a deletion that happened; a retry would then find no player, so
+  // the account counts as deleted when the auth server no longer knows it.
+  if (error && !(await isGone(admin, user.id))) {
     Sentry.captureException(new Error("Account deletion failed"), {
       extra: { code: error.code, status: error.status },
     });

@@ -19,6 +19,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const mockDeleteUser = vi.fn();
+const mockGetUserById = vi.fn();
 
 type Setup = {
   amr?: unknown;
@@ -37,7 +38,9 @@ function setUp({
     },
   } as never);
   vi.mocked(createAdminClient).mockReturnValue({
-    auth: { admin: { deleteUser: mockDeleteUser } },
+    auth: {
+      admin: { deleteUser: mockDeleteUser, getUserById: mockGetUserById },
+    },
   } as never);
 }
 
@@ -45,6 +48,10 @@ describe("deleteAccount", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockDeleteUser.mockResolvedValue({ error: null });
+    mockGetUserById.mockResolvedValue({
+      data: { user: { id: "user-1" } },
+      error: null,
+    });
     vi.mocked(checkRateLimit).mockResolvedValue(undefined);
   });
 
@@ -117,6 +124,23 @@ describe("deleteAccount", () => {
 
     await expect(deleteAccount("delete")).rejects.toThrow("Rate limit");
     expect(mockDeleteUser).not.toHaveBeenCalled();
+  });
+
+  it("finishes the deletion when the account is gone although the delete call failed", async () => {
+    setUp();
+    mockDeleteUser.mockResolvedValue({
+      error: { message: "timeout", status: 504 },
+    });
+    mockGetUserById.mockResolvedValue({
+      data: { user: null },
+      error: { code: "user_not_found", message: "User not found", status: 404 },
+    });
+
+    expect(await deleteAccount("delete")).toEqual({ ok: true });
+
+    expect(mockGetUserById).toHaveBeenCalledExactlyOnceWith("user-1");
+    expect(deleteAnalyticsPerson).toHaveBeenCalledExactlyOnceWith("user-1");
+    expect(Sentry.captureException).not.toHaveBeenCalled();
   });
 
   it("reports a failed deletion to Sentry without user data and keeps the analytics person", async () => {
