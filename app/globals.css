@@ -40,6 +40,8 @@ html.large-text {
 
   --destructive: oklch(0.55 0.2 25);
   --destructive-foreground: oklch(0.98 0.005 85);
+  /* Red for text and icons on the page's own background, where --destructive is a fill. */
+  --destructive-text: var(--destructive);
 
   --success: oklch(0.85 0.1 140);
   --success-foreground: oklch(0.25 0.03 55);
@@ -131,6 +133,8 @@ html.large-text {
 
   --destructive: oklch(0.45 0.15 25);
   --destructive-foreground: oklch(0.98 0.005 85);
+  /* The dark fill red reads at about 2:1 as text on the dark background; this one at 4.5:1 or more. */
+  --destructive-text: oklch(0.72 0.17 25);
 
   --success: oklch(0.65 0.1 140);
   --success-foreground: oklch(0.98 0.005 85);
@@ -192,6 +196,7 @@ html.large-text {
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-text: var(--destructive-text);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);

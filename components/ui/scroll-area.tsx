@@ -18,8 +18,11 @@ function ScrollArea({
       data-slot="scroll-area"
       {...props}
     >
+      {/* Radix wraps the children in a `display: table` box that grows to the content's natural
+          width; `block` keeps them at the viewport's width so long lines wrap instead of
+          spilling past the edge. */}
       <ScrollAreaPrimitive.Viewport
-        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50 focus-visible:outline-1"
+        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[0.1875rem] focus-visible:ring-ring/50 focus-visible:outline-1 [&>div]:block!"
         data-slot="scroll-area-viewport"
       >
         {children}

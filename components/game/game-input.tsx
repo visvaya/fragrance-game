@@ -684,7 +684,7 @@ export function GameInput() {
                     : "scale-50 rotate-90 opacity-0",
                 )}
               >
-                <X className="size-5 text-destructive" />
+                <X className="size-5 text-destructive-text" />
               </div>
 
               {/* Wrong / Skip feedback */}
@@ -696,7 +696,7 @@ export function GameInput() {
                     : "scale-50 rotate-90 opacity-0",
                 )}
               >
-                <X className="size-5 text-destructive" />
+                <X className="size-5 text-destructive-text" />
               </div>
             </div>
           </div>

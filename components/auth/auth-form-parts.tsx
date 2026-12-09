@@ -67,7 +67,7 @@ export function useCaptcha() {
   const [attempt, setAttempt] = useState(0);
   const hasCaptcha = Boolean(publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
   const reason = failure ? (
-    <p className="text-sm text-destructive" role="alert">
+    <p className="text-sm text-destructive-text" role="alert">
       {t(failure)}
     </p>
   ) : null;
@@ -107,11 +107,11 @@ export function useCaptcha() {
 type AuthCardProperties = {
   readonly children: ReactNode;
   readonly className?: string | undefined;
-  readonly description: string;
-  readonly title: string;
+  readonly description?: string | undefined;
+  readonly title?: string | undefined;
 };
 
-/** Card with the heading shared by the sign-in, registration and password forms. */
+/** Card with the heading shared by the sign-in, registration and password forms; no heading without a title. */
 export function AuthCard({
   children,
   className,
@@ -125,12 +125,14 @@ export function AuthCard({
         className,
       )}
     >
-      <div className="space-y-2 text-center">
-        <h1 className="font-[family-name:var(--font-playfair)] text-2xl font-bold">
-          {title}
-        </h1>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
+      {title ? (
+        <div className="space-y-2 text-center">
+          <h1 className="font-[family-name:var(--font-playfair)] text-2xl font-bold">
+            {title}
+          </h1>
+          <p className="text-sm text-muted-foreground">{description}</p>
+        </div>
+      ) : null}
       {children}
     </div>
   );
@@ -151,15 +153,12 @@ export function GoogleSignIn({
     <div className="grid gap-6">
       <GoogleAuthButton nextPath={nextPath} />
 
-      <div className="relative">
-        <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-card px-2 text-muted-foreground">
-            {tCommon("or")}
-          </span>
-        </div>
+      {/* Lines on both sides instead of a label painted over one line: no background to match,
+          so it reads the same on a card and inside a dialog. */}
+      <div className="flex items-center gap-2 text-xs text-muted-foreground uppercase">
+        <span className="h-px flex-1 bg-border" />
+        {tCommon("or")}
+        <span className="h-px flex-1 bg-border" />
       </div>
     </div>
   );

@@ -106,7 +106,7 @@ export function SessionCard({
             {loading ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
-              <Trash2 className="size-4 text-muted-foreground hover:text-destructive" />
+              <Trash2 className="size-4 text-muted-foreground hover:text-destructive-text" />
             )}
           </Button>
         )}

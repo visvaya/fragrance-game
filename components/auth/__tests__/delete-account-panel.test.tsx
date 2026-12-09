@@ -1,10 +1,11 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deleteAccount } from "@/app/actions/account-actions";
 
-import { DeleteAccountPanel } from "../delete-account-panel";
+import { DeleteAccountPanel, type DeleteStep } from "../delete-account-panel";
 import { reloadAfterSignOut } from "../signed-out-notice";
 
 const { mockSignOut, mockToast } = vi.hoisted(() => ({
@@ -37,16 +38,32 @@ vi.mock("../login-form", () => ({
   ),
 }));
 
-const renderPanel = (initialStep: "confirm" | "signIn" = "signIn") => {
-  const onCancel = vi.fn();
-  render(
-    <DeleteAccountPanel
-      email="ann@example.com"
-      initialStep={initialStep}
-      onCancel={onCancel}
-    />,
+/** The panel under a parent that owns the step, as the sessions dialog does. */
+function Harness({
+  initialStep,
+  onBack,
+}: {
+  readonly initialStep: DeleteStep;
+  readonly onBack: () => void;
+}) {
+  const [step, setStep] = useState<DeleteStep>(initialStep);
+  return (
+    <>
+      <p>step {step}</p>
+      <DeleteAccountPanel
+        email="ann@example.com"
+        onBack={onBack}
+        onStepChange={setStep}
+        step={step}
+      />
+    </>
   );
-  return { onCancel };
+}
+
+const renderPanel = (initialStep: DeleteStep = "signIn") => {
+  const onBack = vi.fn();
+  render(<Harness initialStep={initialStep} onBack={onBack} />);
+  return { onBack };
 };
 
 describe("DeleteAccountPanel", () => {
@@ -58,7 +75,6 @@ describe("DeleteAccountPanel", () => {
   it("asks to sign in again first, and sends Google back to the confirm step", () => {
     renderPanel();
 
-    expect(screen.getByText("signInDescription")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "sign in" })).toHaveAttribute(
       "data-next",
       "/?account=delete",
@@ -109,7 +125,7 @@ describe("DeleteAccountPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "submit" }));
 
     expect(mockToast.error).toHaveBeenCalledWith("reauthNeeded");
-    expect(screen.getByText("signInDescription")).toBeInTheDocument();
+    expect(screen.getByText("step signIn")).toBeInTheDocument();
     expect(mockSignOut).not.toHaveBeenCalled();
   });
 
@@ -124,7 +140,7 @@ describe("DeleteAccountPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "submit" }));
 
     expect(mockToast.error).toHaveBeenCalledWith("reauthNeeded");
-    expect(screen.getByText("signInDescription")).toBeInTheDocument();
+    expect(screen.getByText("step signIn")).toBeInTheDocument();
   });
 
   it("shows an error and stays on the step when the deletion fails", async () => {
@@ -166,10 +182,30 @@ describe("DeleteAccountPanel", () => {
   });
 
   it("returns to the session list on cancel", async () => {
-    const { onCancel } = renderPanel("confirm");
+    const { onBack } = renderPanel("confirm");
 
     await userEvent.click(screen.getByRole("button", { name: "cancel" }));
 
-    expect(onCancel).toHaveBeenCalledOnce();
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it.each(["signIn", "confirm"] as const)(
+    "offers the way back to the session list above the %s step",
+    async (step) => {
+      const { onBack } = renderPanel(step);
+
+      const back = screen.getByRole("button", { name: "back" });
+      const first = screen.getAllByRole("button")[0];
+      await userEvent.click(back);
+
+      expect(first).toBe(back);
+      expect(onBack).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("has no cancel button at the sign-in step, where the back link leads out", () => {
+    renderPanel();
+
+    expect(screen.queryByRole("button", { name: "cancel" })).toBeNull();
   });
 });

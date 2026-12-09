@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Captcha } from "../captcha";
 
@@ -19,11 +19,14 @@ vi.mock("@marsidev/react-turnstile", () => ({
   Turnstile: ({
     onError,
     onWidgetLoad,
+    options,
   }: {
     onError?: (code: string) => void;
     onWidgetLoad?: () => void;
+    options?: { size?: string };
   }) => (
     <>
+      <p>size {options?.size}</p>
       <button onClick={() => onWidgetLoad?.()} type="button">
         widget-loaded
       </button>
@@ -35,6 +38,10 @@ vi.mock("@marsidev/react-turnstile", () => ({
 }));
 
 describe("Captcha", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("keeps the placeholder under the widget, which covers it once painted", async () => {
     const onWidgetLoad = vi.fn();
     render(<Captcha onVerify={vi.fn()} onWidgetLoad={onWidgetLoad} />);
@@ -54,6 +61,23 @@ describe("Captcha", () => {
     ).toBeInTheDocument();
     expect(onWidgetLoad).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    [true, "normal"],
+    [false, "compact"],
+  ])(
+    "picks the widget size by the screen width (wide enough: %s)",
+    (wide, size) => {
+      const matchMedia = vi
+        .spyOn(globalThis, "matchMedia")
+        .mockReturnValue({ matches: wide } as MediaQueryList);
+
+      render(<Captcha onVerify={vi.fn()} />);
+
+      expect(screen.getByText(`size ${size}`)).toBeInTheDocument();
+      expect(matchMedia).toHaveBeenCalledWith("(min-width: 22.5rem)");
+    },
+  );
 
   it("shows no placeholder for the invisible widget", () => {
     render(<Captcha appearance="interaction-only" onVerify={vi.fn()} />);

@@ -214,18 +214,102 @@ test("Revoking a session signs that device out at once", async ({
   const menuButton = page.locator('button[aria-label="Menu"]');
   await expectHydrated(menuButton);
   await menuButton.click();
-  await page.getByRole("button", { name: "Active Sessions" }).click();
-  const dialog = page.getByRole("dialog", { name: "Active Sessions" });
+  await page.getByRole("button", { name: "Active sessions" }).click();
+  const dialog = page.getByRole("dialog", { name: "Active sessions" });
   await expect(
-    dialog.getByRole("button", { name: "Revoke Session" }),
+    dialog.getByRole("button", { exact: true, name: "Sign out" }),
   ).toHaveCount(1);
 
   await dialog
     .locator("div.rounded-lg.border", { hasText: "Safari on iOS" })
-    .getByRole("button", { name: "Revoke Session" })
+    .getByRole("button", { exact: true, name: "Sign out" })
     .click();
-  await expect(page.getByText("Session revoked successfully")).toBeVisible();
+  await expect(page.getByText("Signed out of that device")).toBeVisible();
 
   expect(await isAccepted(phone)).toBe(false);
   expect(await isAccepted(thisDevice)).toBe(true);
 });
+
+// 320 px: the narrowest phones still sold; 360 px: common Android; 390 px: current iPhones.
+for (const width of [320, 360, 390]) {
+  test(`The sessions dialog fits a ${width} px screen, also at the deletion sign-in step`, async ({
+    context,
+    page,
+  }) => {
+    await page.setViewportSize({ height: 800, width });
+    const thisDevice = await signedInSession();
+    await signedInSession(PHONE_USER_AGENT);
+    await context.addCookies(cookiesOf(thisDevice));
+
+    await page.goto("/en");
+    const menuButton = page.locator('button[aria-label="Menu"]');
+    await expectHydrated(menuButton);
+    await menuButton.click();
+    await page.getByRole("button", { name: "Active sessions" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByRole("button", { exact: true, name: "Sign out" }),
+    ).toHaveCount(1);
+
+    // The header and the scroll area's content against the dialog's inner (padding) edges: content
+    // past the right one touches the border or is cut off, and both margins must be equal. The
+    // scroll area itself spans the padding, so its bar sits there.
+    const layout = async () =>
+      dialog.evaluate((root) => {
+        const box = root.getBoundingClientRect();
+        const style = getComputedStyle(root);
+        const left =
+          box.left +
+          Number.parseFloat(style.borderLeftWidth) +
+          Number.parseFloat(style.paddingLeft);
+        const right =
+          box.right -
+          Number.parseFloat(style.borderRightWidth) -
+          Number.parseFloat(style.paddingRight);
+        const content = root.querySelector(
+          "[data-slot=scroll-area-viewport] > div > div",
+        );
+        if (!content) return { error: "no scroll area content" };
+        const contentBox = content.getBoundingClientRect();
+        const contentStyle = getComputedStyle(content);
+        return {
+          leftMargin: Math.round(
+            contentBox.left +
+              Number.parseFloat(contentStyle.paddingLeft) -
+              left,
+          ),
+          rightMargin: Math.round(
+            right -
+              (contentBox.right - Number.parseFloat(contentStyle.paddingRight)),
+          ),
+          spilling: [
+            ...root.querySelectorAll("[data-slot=dialog-header] *"),
+            ...content.querySelectorAll("*"),
+          ]
+            .filter(
+              (element) => element.getBoundingClientRect().right > right + 0.5,
+            )
+            .map((element) => element.outerHTML.slice(0, 80)),
+        };
+      });
+
+    expect(await layout()).toEqual({
+      leftMargin: 0,
+      rightMargin: 0,
+      spilling: [],
+    });
+
+    await dialog.getByRole("button", { name: "Delete account" }).click();
+    await expect(
+      dialog.getByRole("heading", { name: "Delete account" }),
+    ).toBeVisible();
+    await expect(dialog.getByText(/^Step 1 of 2:/)).toBeFocused();
+    // The captcha placeholder leaves the accessibility tree once Turnstile's frame exists.
+    await expect(dialog.getByRole("status")).toHaveCount(0);
+    expect(await layout()).toEqual({
+      leftMargin: 0,
+      rightMargin: 0,
+      spilling: [],
+    });
+  });
+}

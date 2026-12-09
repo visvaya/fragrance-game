@@ -126,7 +126,7 @@ export function GameBoard() {
             animate={animateGameOver}
             heading={gameState === "won" ? t("magnifique") : t("answerWas")}
             headingClassName={
-              gameState === "won" ? "text-success" : "text-destructive"
+              gameState === "won" ? "text-success" : "text-destructive-text"
             }
           />
         </div>

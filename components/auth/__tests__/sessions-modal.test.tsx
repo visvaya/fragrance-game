@@ -31,18 +31,25 @@ vi.mock("@/components/ui/scroll-area", () => ({
   ),
 }));
 
-// The panel has its own tests; here it shows the step it was opened at.
+// The panel has its own tests; here it shows its step, goes back, or moves on to confirming.
 vi.mock("@/components/auth/delete-account-panel", () => ({
   DeleteAccountPanel: ({
-    initialStep,
-    onCancel,
+    onBack,
+    onStepChange,
+    step,
   }: {
-    initialStep: string;
-    onCancel: () => void;
+    onBack: () => void;
+    onStepChange: (step: string) => void;
+    step: string;
   }) => (
-    <button onClick={onCancel} type="button">
-      panel {initialStep}
-    </button>
+    <>
+      <button onClick={onBack} type="button">
+        panel {step}
+      </button>
+      <button onClick={() => onStepChange("confirm")} type="button">
+        signed in
+      </button>
+    </>
   ),
 }));
 
@@ -126,7 +133,7 @@ describe("SessionsModal", () => {
       expect(screen.queryByText("openButton")).not.toBeInTheDocument();
     });
 
-    it("starts at the sign-in step and returns to the list on cancel", async () => {
+    it("starts at the sign-in step and returns to the list, focus on its button", async () => {
       vi.mocked(getSessions).mockResolvedValue([row("phone", false)]);
       render(<SessionsModal onClose={vi.fn()} open user={user} />);
 
@@ -135,6 +142,20 @@ describe("SessionsModal", () => {
       await userEvent.click(screen.getByText("panel signIn"));
 
       expect(await screen.findByText("revoke")).toBeInTheDocument();
+      expect(screen.getByText("openButton")).toHaveFocus();
+    });
+
+    it("names the step in the dialog's description and focuses it", async () => {
+      vi.mocked(getSessions).mockResolvedValue([]);
+      render(<SessionsModal onClose={vi.fn()} open user={user} />);
+      expect(await screen.findByText("description")).toBeInTheDocument();
+
+      await userEvent.click(await screen.findByText("openButton"));
+      expect(screen.getByText("signInStep")).toHaveFocus();
+
+      await userEvent.click(screen.getByText("signed in"));
+      expect(screen.getByText("confirmStep")).toHaveFocus();
+      expect(screen.getByText("panel confirm")).toBeInTheDocument();
     });
 
     it("opens at the confirm step for a player back from Google", async () => {
@@ -144,6 +165,7 @@ describe("SessionsModal", () => {
       );
 
       expect(await screen.findByText("panel confirm")).toBeInTheDocument();
+      expect(screen.getByText("confirmStep")).toHaveFocus();
       await waitFor(() => {
         expect(getSessions).toHaveBeenCalled();
       });

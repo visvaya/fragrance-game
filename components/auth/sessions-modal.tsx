@@ -31,6 +31,7 @@ import {
   userAgentOf,
 } from "@/lib/auth/user-agent";
 import { getDateLocale } from "@/lib/i18n/date-fns";
+import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 
 import { reloadAfterSignOut } from "./signed-out-notice";
@@ -65,6 +66,18 @@ type SessionsModalProperties = {
   /** Opens the account deletion flow at its confirm step, for a player back from Google. */
   readonly resumeDeletion?: boolean;
   readonly user: User;
+};
+
+/**
+ * Outlined red for the list's actions: they sign devices out or open the deletion flow, while a
+ * filled red button stays reserved for the one irreversible step, deleting the account for good.
+ */
+const QUIET_DESTRUCTIVE =
+  "border-destructive/40 text-destructive-text hover:bg-destructive/10 hover:text-destructive-text dark:border-destructive/50";
+
+/** Moves the keyboard and screen reader to an element that has just appeared. */
+const focusOnMount = (node: HTMLElement | null) => {
+  node?.focus();
 };
 
 /** Phone icon for mobile and tablet user agents, laptop icon otherwise. */
@@ -102,6 +115,8 @@ export function SessionsModal({
   const [deleteStep, setDeleteStep] = useState<DeleteStep | null>(
     resumeDeletion ? "confirm" : null,
   );
+  // Set when the player leaves the deletion flow, so the button that opened it gets the focus back.
+  const [isBackFromDeletion, setIsBackFromDeletion] = useState(false);
   const t = useTranslations("Sessions");
   const tDelete = useTranslations("DeleteAccount");
   const tLocale = useTranslations("Locale");
@@ -164,9 +179,11 @@ export function SessionsModal({
   const deleteSection = (
     <div className="mt-6 border-t pt-4">
       <Button
+        className={QUIET_DESTRUCTIVE}
         onClick={() => setDeleteStep("signIn")}
+        ref={isBackFromDeletion ? focusOnMount : undefined}
         size="sm"
-        variant="destructive"
+        variant="outline"
       >
         {tDelete("openButton")}
       </Button>
@@ -185,6 +202,20 @@ export function SessionsModal({
             {t("anonymousClose")}
           </Button>
         </div>
+      );
+    }
+
+    if (deleteStep) {
+      return (
+        <DeleteAccountPanel
+          email={user.email}
+          onBack={() => {
+            setIsBackFromDeletion(true);
+            setDeleteStep(null);
+          }}
+          onStepChange={setDeleteStep}
+          step={deleteStep}
+        />
       );
     }
 
@@ -211,6 +242,7 @@ export function SessionsModal({
       <div className="space-y-4 pt-1">
         <div className="mb-4 flex justify-end">
           <Button
+            className={QUIET_DESTRUCTIVE}
             onClick={async () => {
               if (globalThis.confirm(t("revokeAllConfirm"))) {
                 const supabase = createClient();
@@ -219,7 +251,7 @@ export function SessionsModal({
               }
             }}
             size="sm"
-            variant="destructive"
+            variant="outline"
           >
             {t("revokeAll")}
           </Button>
@@ -243,16 +275,16 @@ export function SessionsModal({
                     {deviceLabel(session.device_info)}
                   </p>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <span className="flex shrink-0 items-center gap-1">
+                    <span className="flex min-w-0 flex-wrap items-center gap-1 wrap-anywhere">
                       <Globe className="size-3" />
                       {String(session.ip_address)}
                       {session.is_current && (
-                        <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                        <span className="ml-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs font-medium text-foreground">
                           {t("currentDevice")}
                         </span>
                       )}
                     </span>
-                    <span className="shrink-0">
+                    <span>
                       {lastActiveAt
                         ? t("lastActive", {
                             time: formatDistanceToNow(lastActiveAt, {
@@ -268,11 +300,14 @@ export function SessionsModal({
 
               {!session.is_current && (
                 <Button
-                  className="mt-2 w-full shrink-0 sm:mt-0 sm:w-auto"
+                  className={cn(
+                    QUIET_DESTRUCTIVE,
+                    "mt-2 w-full shrink-0 sm:mt-0 sm:w-auto",
+                  )}
                   disabled={!!revokingId}
                   onClick={async () => handleRevoke(session.id)}
                   size="sm"
-                  variant="destructive"
+                  variant="outline"
                 >
                   {revokingId === session.id ? (
                     <Loader2 className="size-4 animate-spin" />
@@ -289,37 +324,55 @@ export function SessionsModal({
     );
   };
 
+  const stepDescriptions = {
+    confirm: tDelete("confirmStep"),
+    signIn: tDelete("signInStep"),
+  } as const;
+  const listDescription = isAnonymous
+    ? t("anonymousHistory")
+    : t("description");
+  const description = deleteStep
+    ? stepDescriptions[deleteStep]
+    : listDescription;
+
   return (
     <Dialog
       onOpenChange={() => {
         setDeleteStep(null);
+        setIsBackFromDeletion(false);
         onClose();
       }}
       open={open}
     >
-      <DialogContent className="w-[95vw] rounded-lg sm:max-w-[37.5rem]">
+      {/* Full width and less padding on phones: the sign-in step holds the Turnstile widget, a fixed
+          300 px frame that a narrower body would cut off. */}
+      <DialogContent className="max-w-none p-4 sm:max-w-[37.5rem] sm:p-6">
         <DialogHeader>
-          <DialogTitle>{t("title")}</DialogTitle>
-          <DialogDescription>
-            {isAnonymous ? t("anonymousHistory") : t("description")}
+          <DialogTitle>
+            {deleteStep ? tDelete("title") : t("title")}
+          </DialogTitle>
+          {/* During deletion the description names the step and takes the focus at each one, so a
+              screen reader reads what to do; the key mounts it anew for that. */}
+          <DialogDescription
+            className="outline-none"
+            key={deleteStep ?? "sessions"}
+            ref={deleteStep ? focusOnMount : undefined}
+            tabIndex={deleteStep ? -1 : undefined}
+          >
+            {description}
           </DialogDescription>
         </DialogHeader>
 
-        {deleteStep && !isAnonymous ? (
-          // Not inside ScrollArea: its viewport grows to the content's natural width, which pushed
-          // the sign-in form past the dialog on phones.
-          <div className="max-h-[60vh] min-w-0 overflow-y-auto pr-2">
-            <DeleteAccountPanel
-              email={user.email}
-              initialStep={deleteStep}
-              onCancel={() => setDeleteStep(null)}
-            />
-          </div>
-        ) : (
-          <ScrollArea className="max-h-[50vh] rounded-md bg-background/50 pr-4 sm:max-h-[60vh]">
-            {renderContent()}
-          </ScrollArea>
-        )}
+        {/* Spans the dialog's padding, so the scroll bar sits in it and the content keeps equal
+            margins (and room for focus rings). `min-w-0` stops a fixed-width child from widening
+            the dialog's grid column; the height leaves room for the header on a phone's visible
+            screen. */}
+        <ScrollArea
+          className="-mx-4 max-h-[calc(100dvh-11rem)] min-w-0 sm:-mx-6 sm:max-h-[60vh]"
+          type="auto"
+        >
+          <div className="px-4 sm:px-6">{renderContent()}</div>
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   );
