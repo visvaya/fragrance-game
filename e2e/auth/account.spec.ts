@@ -258,8 +258,14 @@ for (const width of [320, 360, 390]) {
       dialog.evaluate((root) => {
         const box = root.getBoundingClientRect();
         const style = getComputedStyle(root);
-        const left = box.left + Number.parseFloat(style.paddingLeft);
-        const right = box.right - Number.parseFloat(style.paddingRight);
+        const left =
+          box.left +
+          Number.parseFloat(style.borderLeftWidth) +
+          Number.parseFloat(style.paddingLeft);
+        const right =
+          box.right -
+          Number.parseFloat(style.borderRightWidth) -
+          Number.parseFloat(style.paddingRight);
         const content = root.querySelector(
           "[data-slot=scroll-area-viewport] > div > div",
         );
