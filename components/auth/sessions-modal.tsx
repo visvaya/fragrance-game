@@ -307,7 +307,10 @@ export function SessionsModal({
       }}
       open={open}
     >
-      <DialogContent className="w-[95vw] rounded-lg sm:max-w-[37.5rem]">
+      {/* Full width and less padding on phones: the sign-in step holds the Turnstile widget, a fixed
+          300 px frame that a narrower body would cut off. `min-w-0` on the scroll area stops that
+          frame from widening the dialog's grid column past the screen. */}
+      <DialogContent className="max-w-none p-4 sm:max-w-[37.5rem] sm:p-6">
         <DialogHeader>
           <DialogTitle>{t("title")}</DialogTitle>
           <DialogDescription>
@@ -315,7 +318,7 @@ export function SessionsModal({
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="max-h-[50vh] rounded-md bg-background/50 pr-4 sm:max-h-[60vh]">
+        <ScrollArea className="max-h-[50vh] min-w-0 rounded-md bg-background/50 pr-3 sm:max-h-[60vh] sm:pr-4">
           {renderContent()}
         </ScrollArea>
       </DialogContent>
