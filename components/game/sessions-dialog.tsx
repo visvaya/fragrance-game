@@ -4,6 +4,10 @@ import { useState } from "react";
 
 import dynamic from "next/dynamic";
 
+import {
+  ACCOUNT_DELETION_QUERY_KEY,
+  ACCOUNT_DELETION_QUERY_VALUE,
+} from "@/lib/constants";
 import { useMountEffect } from "@/lib/hooks/use-mount-effect";
 
 import type { User } from "@supabase/supabase-js";
@@ -40,8 +44,9 @@ export function SessionsDialog({
 
   useMountEffect(() => {
     const query = new URLSearchParams(globalThis.location.search);
-    if (query.get("account") !== "delete") return;
-    query.delete("account");
+    if (query.get(ACCOUNT_DELETION_QUERY_KEY) !== ACCOUNT_DELETION_QUERY_VALUE)
+      return;
+    query.delete(ACCOUNT_DELETION_QUERY_KEY);
     const search = query.size > 0 ? `?${query.toString()}` : "";
     globalThis.history.replaceState(
       null,

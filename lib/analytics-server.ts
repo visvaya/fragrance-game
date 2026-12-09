@@ -11,6 +11,8 @@ import { isPreviewDeployment } from "@/lib/public-env";
 
 /** What PostHog answers to a bulk person deletion; other fields are ignored. */
 const bulkDeleteResponseSchema = z.looseObject({
+  // PostHog answers 202 even when it could not delete some persons.
+  deletion_errors: z.array(z.unknown()).max(0).optional(),
   persons_found: z.number(),
   persons_queued_for_deletion: z.number(),
 });
@@ -177,9 +179,7 @@ export function deleteAnalyticsPerson(distinctId: string): void {
       return;
     }
     try {
-      await withinSendBudget(
-        requestPersonDeletion(distinctId, projectId, apiKey),
-      );
+      await requestPersonDeletion(distinctId, projectId, apiKey);
     } catch (error) {
       Sentry.captureException(error, { extra: { distinctId } });
     }

@@ -13,8 +13,12 @@ export const SUPABASE_REQUEST_TIMEOUT_MS = 10_000;
 export const MAX_LISTED_SESSIONS = 50;
 /** Longest age of the last sign-in for a sensitive action such as deleting the account. */
 export const RECENT_SIGN_IN_MAX_AGE_MS = 10 * 60 * 1000;
+/** Query parameter that marks the return from the sign-in that deleting an account needs. */
+export const ACCOUNT_DELETION_QUERY_KEY = "account";
+/** Value of {@link ACCOUNT_DELETION_QUERY_KEY} for that return. */
+export const ACCOUNT_DELETION_QUERY_VALUE = "delete";
 /**
- * Where Google sends a player back after the sign-in that deleting an account needs; the game
- * header reopens the confirmation step when it finds this query on load.
+ * Where Google sends a player back after that sign-in; the sessions dialog of the header
+ * reopens the confirmation step when it finds the query on load.
  */
-export const RESUME_ACCOUNT_DELETION_PATH = "/?account=delete";
+export const RESUME_ACCOUNT_DELETION_PATH = `/?${ACCOUNT_DELETION_QUERY_KEY}=${ACCOUNT_DELETION_QUERY_VALUE}`;

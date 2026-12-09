@@ -392,6 +392,45 @@ describe("analytics-server", () => {
       expect(mockCaptureException).toHaveBeenCalledOnce();
     });
 
+    it("reports persons PostHog could not delete, though it answered 202", async () => {
+      mockFetch.mockResolvedValue(
+        Response.json(
+          {
+            deletion_errors: [{ distinct_id: "user-1" }],
+            persons_found: 1,
+            persons_queued_for_deletion: 0,
+          },
+          { status: 202 },
+        ),
+      );
+      deleteAnalyticsPerson("user-1");
+      await runAfterCallbacks();
+
+      expect(mockCaptureException).toHaveBeenCalledOnce();
+      const [error, context] = mockCaptureException.mock.calls[0] as [
+        Error,
+        { extra: unknown },
+      ];
+      expect(context.extra).toEqual({ distinctId: "user-1", status: 202 });
+      expect(JSON.stringify([error.message, context])).not.toContain(
+        "phx_secret",
+      );
+    });
+
+    it("reports a request that timed out", async () => {
+      const timeout = new DOMException(
+        "The operation timed out.",
+        "TimeoutError",
+      );
+      mockFetch.mockRejectedValue(timeout);
+      deleteAnalyticsPerson("user-1");
+      await runAfterCallbacks();
+
+      expect(mockCaptureException).toHaveBeenCalledExactlyOnceWith(timeout, {
+        extra: { distinctId: "user-1" },
+      });
+    });
+
     it("reports a failed request to Sentry instead of throwing", async () => {
       mockFetch.mockRejectedValue(new Error("network down"));
       deleteAnalyticsPerson("user-1");

@@ -96,7 +96,7 @@ export function LoginForm({
       description={t("description")}
       title={t("title")}
     >
-      <GoogleSignIn {...(nextPath ? { nextPath } : {})} />
+      <GoogleSignIn nextPath={nextPath} />
 
       <AuthForm form={form} onSubmit={onSubmit}>
         <TextField

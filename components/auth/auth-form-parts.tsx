@@ -141,11 +141,15 @@ export function AuthCard({
  * @param props - Component properties.
  * @param props.nextPath - Same-site path to open after the Google sign-in.
  */
-export function GoogleSignIn({ nextPath }: { readonly nextPath?: string }) {
+export function GoogleSignIn({
+  nextPath,
+}: {
+  readonly nextPath?: string | undefined;
+}) {
   const tCommon = useTranslations("Auth.common");
   return (
     <div className="grid gap-6">
-      <GoogleAuthButton {...(nextPath ? { nextPath } : {})} />
+      <GoogleAuthButton nextPath={nextPath} />
 
       <div className="relative">
         <div className="absolute inset-0 flex items-center">

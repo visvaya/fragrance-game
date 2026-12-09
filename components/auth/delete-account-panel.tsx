@@ -52,20 +52,24 @@ export function DeleteAccountPanel({
   const handleSubmit = async (event: React.SyntheticEvent) => {
     event.preventDefault();
     setIsDeleting(true);
-    try {
-      const result = await deleteAccount(typed);
-      if (result.ok) {
-        reloadAfterSignOut(
-          await createClient().auth.signOut({ scope: "local" }),
-          "accountDeleted",
-        );
-        return;
-      }
-      toast.error(t(result.error === "reauth" ? "reauthNeeded" : "failed"));
-      if (result.error === "reauth") setStep("signIn");
-    } catch {
-      toast.error(t("failed"));
+    // A throw (the rate limit, a network failure) is a failed deletion; the sign-out below is not.
+    const result = await deleteAccount(typed).catch(
+      (): Awaited<ReturnType<typeof deleteAccount>> => ({
+        error: "failed",
+        ok: false,
+      }),
+    );
+    if (result.ok) {
+      reloadAfterSignOut(
+        await createClient().auth.signOut({ scope: "local" }),
+        "accountDeleted",
+      );
+      return;
     }
+    const needsSignIn =
+      result.error === "reauth" || result.error === "unauthenticated";
+    toast.error(t(needsSignIn ? "reauthNeeded" : "failed"));
+    if (needsSignIn) setStep("signIn");
     setIsDeleting(false);
   };
 

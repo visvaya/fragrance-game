@@ -113,6 +113,20 @@ describe("DeleteAccountPanel", () => {
     expect(mockSignOut).not.toHaveBeenCalled();
   });
 
+  it("goes back to signing in when the session is gone", async () => {
+    vi.mocked(deleteAccount).mockResolvedValue({
+      error: "unauthenticated",
+      ok: false,
+    });
+    renderPanel("confirm");
+
+    await userEvent.type(screen.getByLabelText("inputLabel"), "delete");
+    await userEvent.click(screen.getByRole("button", { name: "submit" }));
+
+    expect(mockToast.error).toHaveBeenCalledWith("reauthNeeded");
+    expect(screen.getByText("signInDescription")).toBeInTheDocument();
+  });
+
   it("shows an error and stays on the step when the deletion fails", async () => {
     vi.mocked(deleteAccount).mockResolvedValue({ error: "failed", ok: false });
     renderPanel("confirm");

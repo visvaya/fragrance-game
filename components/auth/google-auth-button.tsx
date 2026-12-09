@@ -25,7 +25,11 @@ const handleGoogleSignIn = async (nextPath?: string) => {
  * @param props - Component properties.
  * @param props.nextPath - Same-site path to open after the sign-in; the home page by default.
  */
-export function GoogleAuthButton({ nextPath }: { readonly nextPath?: string }) {
+export function GoogleAuthButton({
+  nextPath,
+}: {
+  readonly nextPath?: string | undefined;
+}) {
   const t = useTranslations("Auth.common");
 
   return (
