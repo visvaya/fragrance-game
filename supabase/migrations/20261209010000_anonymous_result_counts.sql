@@ -57,6 +57,7 @@ BEGIN
   -- touched would share one transaction id and list the player's games together. Rewriting every
   -- row gives them all the same one. The table holds a few rows per puzzle and accounts are
   -- deleted rarely; revisit if either grows.
+  UPDATE public.anonymous_result_counts SET games = games;
   RETURN OLD;
 END;
 $$;
