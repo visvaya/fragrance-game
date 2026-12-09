@@ -253,7 +253,7 @@ export function SessionsModal({
                     {deviceLabel(session.device_info)}
                   </p>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <span className="flex shrink-0 items-center gap-1">
+                    <span className="flex min-w-0 flex-wrap items-center gap-1 wrap-anywhere">
                       <Globe className="size-3" />
                       {String(session.ip_address)}
                       {session.is_current && (
@@ -262,7 +262,7 @@ export function SessionsModal({
                         </span>
                       )}
                     </span>
-                    <span className="shrink-0">
+                    <span>
                       {lastActiveAt
                         ? t("lastActive", {
                             time: formatDistanceToNow(lastActiveAt, {
