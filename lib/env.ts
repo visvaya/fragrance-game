@@ -64,8 +64,11 @@ export const env = createEnv({
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
-    POSTHOG_PERSONAL_API_KEY: z.string().min(1).optional(),
-    POSTHOG_PROJECT_ID: z.string().regex(/^\d+$/).optional(),
+    // Both optional; an empty value counts as unset, as it does for SITE_URL.
+    POSTHOG_PERSONAL_API_KEY: z.string().optional(),
+    POSTHOG_PROJECT_ID: z
+      .union([z.string().regex(/^\d+$/), z.literal("")])
+      .optional(),
     SITE_URL: z.union([z.url(), z.literal("")]).optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
     UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
