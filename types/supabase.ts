@@ -9,49 +9,6 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      anonymous_result_counts: {
-        Row: {
-          attempts: number;
-          challenge_id: string;
-          games: number;
-          is_ranked: boolean;
-          scoring_version: number;
-          status: string;
-        };
-        ComputedFields: never;
-        Insert: {
-          attempts: number;
-          challenge_id: string;
-          games: number;
-          is_ranked: boolean;
-          scoring_version: number;
-          status: string;
-        };
-        Update: {
-          attempts?: number;
-          challenge_id?: string;
-          games?: number;
-          is_ranked?: boolean;
-          scoring_version?: number;
-          status?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "anonymous_result_counts_challenge_id_fkey";
-            columns: ["challenge_id"];
-            isOneToOne: false;
-            referencedRelation: "daily_challenges";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "anonymous_result_counts_challenge_id_fkey";
-            columns: ["challenge_id"];
-            isOneToOne: false;
-            referencedRelation: "daily_challenges_public";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       app_admins: {
         Row: {
           created_at: string | null;
@@ -177,6 +134,40 @@ export type Database = {
             columns: ["perfume_id"];
             isOneToOne: false;
             referencedRelation: "perfumes_public";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      frozen_puzzles: {
+        Row: {
+          challenge_id: string;
+          frozen_at: string;
+          games: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          challenge_id: string;
+          frozen_at?: string;
+          games: number;
+        };
+        Update: {
+          challenge_id?: string;
+          frozen_at?: string;
+          games?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "frozen_puzzles_challenge_id_fkey";
+            columns: ["challenge_id"];
+            isOneToOne: true;
+            referencedRelation: "daily_challenges";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "frozen_puzzles_challenge_id_fkey";
+            columns: ["challenge_id"];
+            isOneToOne: true;
+            referencedRelation: "daily_challenges_public";
             referencedColumns: ["id"];
           },
         ];
@@ -742,6 +733,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      puzzle_result_counts: {
+        Row: {
+          attempts: number;
+          challenge_id: string;
+          games: number;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts: number;
+          challenge_id: string;
+          games: number;
+          status: string;
+        };
+        Update: {
+          attempts?: number;
+          challenge_id?: string;
+          games?: number;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "puzzle_result_counts_challenge_id_fkey";
+            columns: ["challenge_id"];
+            isOneToOne: false;
+            referencedRelation: "frozen_puzzles";
+            referencedColumns: ["challenge_id"];
+          },
+        ];
+      };
       raw_import_rows: {
         Row: {
           brand_raw: string | null;
@@ -959,6 +980,10 @@ export type Database = {
           last_nonce: string;
           status: string;
         }[];
+      };
+      freeze_closed_puzzle_stats: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
       };
       guest_merge_preview: {
         Args: { p_account_id: string; p_guest_id: string };

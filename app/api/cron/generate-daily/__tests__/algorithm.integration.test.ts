@@ -152,7 +152,8 @@ describe.skipIf(!TEST_URL || !TEST_KEY)(
       supabase = localClient();
       db.client = supabase;
       for (const table of [
-        "anonymous_result_counts",
+        "puzzle_result_counts",
+        "frozen_puzzles",
         "daily_challenges",
         "perfume_assets",
         "perfumes",
@@ -161,7 +162,7 @@ describe.skipIf(!TEST_URL || !TEST_KEY)(
         const column =
           table === "perfume_assets"
             ? "perfume_id"
-            : table === "anonymous_result_counts"
+            : table === "puzzle_result_counts" || table === "frozen_puzzles"
               ? "challenge_id"
               : "id";
         const { error } = await supabase

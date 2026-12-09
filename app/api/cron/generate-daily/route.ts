@@ -48,8 +48,10 @@ export async function GET(request: NextRequest): Promise<Response> {
     reportLowStock(
       results[1]?.unused_for_a_year ?? results[0]?.unused_for_a_year,
     );
+    const frozenPuzzles = await freezeClosedPuzzleStats(adminSupabase);
 
     return NextResponse.json({
+      frozenPuzzles,
       results,
       status: "success",
     });
@@ -80,6 +82,28 @@ function utcDate(now: Date, days: number): string {
 }
 
 const seedHash = (now: Date): string => `auto-${now.getTime()}`;
+
+/**
+ * Freezes the statistics of every closed puzzle not frozen yet (`freeze_closed_puzzle_stats`), so a
+ * later account deletion leaves them unchanged. A failure goes to Sentry without failing the run:
+ * the puzzles come first, and the next night catches up. Returns how many puzzles were frozen, or
+ * null after a failure.
+ * @param supabase - Service client; the function is callable by service_role only.
+ */
+async function freezeClosedPuzzleStats(
+  supabase: ReturnType<typeof createAdminClient>,
+): Promise<number | null> {
+  try {
+    const { data, error } = await supabase.rpc("freeze_closed_puzzle_stats");
+    if (error) {
+      throw new Error(`Freezing puzzle statistics failed: ${error.message}`);
+    }
+    return z.number().int().nonnegative().parse(data);
+  } catch (error) {
+    Sentry.captureException(error, { tags: { cron: "generate-daily" } });
+    return null;
+  }
+}
 
 /** Warns Sentry when puzzles will soon repeat within a year; one issue, whatever the count. */
 function reportLowStock(unusedForAYear: number | undefined): void {

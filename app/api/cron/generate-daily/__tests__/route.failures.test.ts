@@ -62,6 +62,7 @@ import { GET } from "../route";
 
 const PERFUME_ID = "11111111-1111-4111-8111-111111111111";
 const PICK = "choose_daily_perfume";
+const FREEZE = "freeze_closed_puzzle_stats";
 const PICKED = {
   perfume_id: PERFUME_ID,
   unused_for_a_year: 30,
@@ -76,6 +77,7 @@ const isInsert = (calls: unknown[][]): boolean =>
 /** Responses of a healthy database where no challenge exists yet. */
 function healthyResponse(table: string, calls: unknown[][]): unknown {
   if (table === PICK) return { data: PICKED, error: null };
+  if (table === FREEZE) return { data: 3, error: null };
   if (isInsert(calls)) return { data: { id: "new-challenge" }, error: null };
   return firstSelect(calls) === "id, challenge_number, perfume_id"
     ? { data: null, error: null }
@@ -115,6 +117,28 @@ describe("generate-daily cron failures", () => {
     expect(response.status).toBe(200);
     expect(inserted()).toEqual(["daily_challenges", "daily_challenges"]);
     expect(captureException).not.toHaveBeenCalled();
+  });
+
+  it("freezes the statistics of closed puzzles after creating the challenges", async () => {
+    const response = await callCron();
+
+    expect(await response.json()).toMatchObject({ frozenPuzzles: 3 });
+    expect(queries.filter((query) => query.table === FREEZE)).toHaveLength(1);
+  });
+
+  it("reports a failed freeze without failing the run or the puzzles", async () => {
+    resolveQuery.mockImplementation((table: string, calls: unknown[][]) =>
+      table === FREEZE
+        ? { data: null, error: { message: "lock timeout" } }
+        : healthyResponse(table, calls),
+    );
+
+    const response = await callCron();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ frozenPuzzles: null });
+    expect(inserted()).toEqual(["daily_challenges", "daily_challenges"]);
+    expect(captureException).toHaveBeenCalledOnce();
   });
 
   it("stores the difficulty the puzzle was published with", async () => {

@@ -10,7 +10,7 @@ import type { FullConfig } from "@playwright/test";
  *
  * Reads user IDs saved by globalSetup and calls DELETE /auth/v1/admin/users/{id}
  * for each one, so test accounts do not stay among the players. A game a test user
- * finished stays in the anonymous per-puzzle counts that an account deletion leaves.
+ * finished stays in the puzzle's statistics once the nightly cron has frozen them.
  * Test users are also flagged with user_metadata.is_test_user=true as a secondary
  * guard – statistics queries can filter on that field even if teardown was skipped.
  */

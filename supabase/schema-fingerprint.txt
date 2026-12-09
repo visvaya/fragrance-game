@@ -2,7 +2,6 @@
 01 extension | pg_trgm schema=extensions
 01 extension | unaccent schema=extensions
 01 extension | uuid-ossp schema=extensions
-02 relation | anonymous_result_counts kind=r owner=postgres rls=true force=false options=-
 02 relation | app_admins kind=r owner=postgres rls=true force=false options=-
 02 relation | brands kind=r owner=postgres rls=true force=false options=-
 02 relation | concentrations kind=r owner=postgres rls=true force=false options=-
@@ -26,12 +25,6 @@
 02 relation | players kind=r owner=postgres rls=true force=false options=-
 02 relation | raw_import_rows kind=r owner=postgres rls=true force=false options=-
 02 relation | user_sessions kind=r owner=postgres rls=true force=false options=-
-03 column | anonymous_result_counts.001 challenge_id uuid not null
-03 column | anonymous_result_counts.002 status text not null
-03 column | anonymous_result_counts.003 attempts integer not null
-03 column | anonymous_result_counts.004 scoring_version integer not null
-03 column | anonymous_result_counts.005 is_ranked boolean not null
-03 column | anonymous_result_counts.006 games bigint not null
 03 column | app_admins.001 user_id uuid not null
 03 column | app_admins.002 created_at timestamp with time zone default now()
 03 column | brands.001 id uuid not null default extensions.uuid_generate_v4()
@@ -200,11 +193,6 @@
 03 column | user_sessions.006 last_active_at timestamp with time zone default now()
 03 column | user_sessions.007 created_at timestamp with time zone default now()
 03 column | user_sessions.008 revoked_at timestamp with time zone
-04 constraint | anonymous_result_counts anonymous_result_counts_attempts_check CHECK (((attempts >= 1) AND (attempts <= 6)))
-04 constraint | anonymous_result_counts anonymous_result_counts_challenge_id_fkey FOREIGN KEY (challenge_id) REFERENCES public.daily_challenges(id)
-04 constraint | anonymous_result_counts anonymous_result_counts_games_check CHECK ((games >= 1))
-04 constraint | anonymous_result_counts anonymous_result_counts_pkey PRIMARY KEY (challenge_id, status, attempts, scoring_version, is_ranked)
-04 constraint | anonymous_result_counts anonymous_result_counts_status_check CHECK ((status = ANY (ARRAY['won'::text, 'lost'::text, 'abandoned'::text])))
 04 constraint | app_admins app_admins_pkey PRIMARY KEY (user_id)
 04 constraint | app_admins app_admins_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
 04 constraint | brands brands_name_key UNIQUE (name)
@@ -295,7 +283,6 @@
 05 index | CREATE INDEX idx_sessions_player ON public.game_sessions USING btree (player_id)
 05 index | CREATE INDEX idx_user_sessions_last_active ON public.user_sessions USING btree (last_active_at)
 05 index | CREATE INDEX idx_user_sessions_user_id ON public.user_sessions USING btree (user_id)
-05 index | CREATE UNIQUE INDEX anonymous_result_counts_pkey ON public.anonymous_result_counts USING btree (challenge_id, status, attempts, scoring_version, is_ranked)
 05 index | CREATE UNIQUE INDEX app_admins_pkey ON public.app_admins USING btree (user_id)
 05 index | CREATE UNIQUE INDEX brands_name_key ON public.brands USING btree (name)
 05 index | CREATE UNIQUE INDEX brands_pkey ON public.brands USING btree (id)
@@ -334,7 +321,6 @@
 06 view | perfumes_public md5=dc156a929c1480b3a78f9de912b6cbcb
 07 function | public.auto_create_player() returns trigger lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, auth"} owner=postgres rows=0 cost=100 leakproof=false args= md5=974900a0128a409524edbe0a8a46b3d8
 07 function | public.choose_daily_perfume(date,integer) returns TABLE(perfume_id uuid, xsolve_score double precision, unused_for_a_year bigint) lang=sql secdef=false vol=v strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=1000 cost=100 leakproof=false args=puzzle_date date, brand_gap_days integer DEFAULT 7 md5=2c3c1256985dd2f24f75bc2ce9d6b70b
-07 function | public.count_deleted_player_results() returns trigger lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=0 cost=100 leakproof=false args= md5=693c119007125ef091753d6141a0c11e
 07 function | public.delete_auth_session(uuid) returns void lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args=session_id uuid md5=a4f37582e257754288395d448ead7a6a
 07 function | public.f_unaccent(text) returns text lang=sql secdef=true vol=i strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args=text md5=5755b3ccb0752ce5bde5a8d6dda00431
 07 function | public.finish_game_session(uuid,uuid,text,text,jsonb,timestamp with time zone,jsonb) returns TABLE(attempts_count integer, id uuid, last_nonce text, status text) lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=1000 cost=100 leakproof=false args=p_player_id uuid, p_session_id uuid, p_expected_nonce text, p_new_nonce text, p_guesses jsonb, p_last_guess timestamp with time zone, p_result jsonb md5=c692d245ca512cb9cf287840bc88ce33
@@ -350,7 +336,6 @@
 07 function | public.search_words(text) returns text[] lang=sql secdef=false vol=i strict=false parallel=u config={search_path=pg_catalog} owner=postgres rows=0 cost=100 leakproof=false args=search_norm text md5=039961fc90e5c500023cd0a0676b75d1
 07 function | public.slugify(text) returns text lang=plpgsql secdef=false vol=i strict=false parallel=u config={search_path=public} owner=postgres rows=0 cost=100 leakproof=false args=text_input text md5=ec22e60abd3ce3e493c66da46b7feda8
 07 function | public.transfer_guest_games(uuid,uuid,text) returns jsonb lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=0 cost=100 leakproof=false args=p_guest_id uuid, p_account_id uuid, p_mode text md5=57b340ed21a55116e505da2fb632a2d1
-08 trigger | CREATE TRIGGER count_results_before_player_delete BEFORE DELETE ON public.players FOR EACH ROW EXECUTE FUNCTION public.count_deleted_player_results() enabled=O
 08 trigger | CREATE TRIGGER on_auth_session_created AFTER INSERT ON auth.sessions FOR EACH ROW EXECUTE FUNCTION public.handle_new_session() enabled=O
 08 trigger | CREATE TRIGGER on_auth_session_deleted AFTER DELETE ON auth.sessions FOR EACH ROW EXECUTE FUNCTION public.handle_session_delete() enabled=O
 08 trigger | CREATE TRIGGER on_auth_session_updated AFTER UPDATE ON auth.sessions FOR EACH ROW EXECUTE FUNCTION public.handle_session_update() enabled=O
@@ -364,7 +349,6 @@
 09 policy | raw_import_rows "Enable service_role access" PERMISSIVE ALL to=service_role using=true check=true
 10 acl | function public.auto_create_player() service_role=EXECUTE
 10 acl | function public.choose_daily_perfume(date,integer) service_role=EXECUTE
-10 acl | function public.count_deleted_player_results() service_role=EXECUTE
 10 acl | function public.delete_auth_session(uuid) service_role=EXECUTE
 10 acl | function public.f_unaccent(text) service_role=EXECUTE
 10 acl | function public.finish_game_session(uuid,uuid,text,text,jsonb,timestamp with time zone,jsonb) service_role=EXECUTE
@@ -391,7 +375,6 @@
 10 acl | function public.slugify(text) authenticated=EXECUTE
 10 acl | function public.slugify(text) service_role=EXECUTE
 10 acl | function public.transfer_guest_games(uuid,uuid,text) service_role=EXECUTE
-10 acl | relation anonymous_result_counts service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation app_admins service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation brands service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation concentrations service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
