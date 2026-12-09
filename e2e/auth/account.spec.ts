@@ -214,17 +214,17 @@ test("Revoking a session signs that device out at once", async ({
   const menuButton = page.locator('button[aria-label="Menu"]');
   await expectHydrated(menuButton);
   await menuButton.click();
-  await page.getByRole("button", { name: "Active Sessions" }).click();
-  const dialog = page.getByRole("dialog", { name: "Active Sessions" });
+  await page.getByRole("button", { name: "Active sessions" }).click();
+  const dialog = page.getByRole("dialog", { name: "Active sessions" });
   await expect(
-    dialog.getByRole("button", { name: "Revoke Session" }),
+    dialog.getByRole("button", { exact: true, name: "Sign out" }),
   ).toHaveCount(1);
 
   await dialog
     .locator("div.rounded-lg.border", { hasText: "Safari on iOS" })
-    .getByRole("button", { name: "Revoke Session" })
+    .getByRole("button", { exact: true, name: "Sign out" })
     .click();
-  await expect(page.getByText("Session revoked successfully")).toBeVisible();
+  await expect(page.getByText("Signed out of that device")).toBeVisible();
 
   expect(await isAccepted(phone)).toBe(false);
   expect(await isAccepted(thisDevice)).toBe(true);
@@ -245,10 +245,10 @@ for (const width of [320, 360, 390]) {
     const menuButton = page.locator('button[aria-label="Menu"]');
     await expectHydrated(menuButton);
     await menuButton.click();
-    await page.getByRole("button", { name: "Active Sessions" }).click();
+    await page.getByRole("button", { name: "Active sessions" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("button", { name: "Revoke Session" }),
+      dialog.getByRole("button", { exact: true, name: "Sign out" }),
     ).toHaveCount(1);
 
     // The header and the scroll area's content against the dialog's inner (padding) edges: content

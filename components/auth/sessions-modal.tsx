@@ -31,6 +31,7 @@ import {
   userAgentOf,
 } from "@/lib/auth/user-agent";
 import { getDateLocale } from "@/lib/i18n/date-fns";
+import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 
 import { reloadAfterSignOut } from "./signed-out-notice";
@@ -68,6 +69,13 @@ type SessionsModalProperties = {
 };
 
 /** Phone icon for mobile and tablet user agents, laptop icon otherwise. */
+/**
+ * Outlined red for the list's actions: they sign devices out or open the deletion flow, while a
+ * filled red button stays reserved for the one irreversible step, deleting the account for good.
+ */
+const QUIET_DESTRUCTIVE =
+  "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive dark:border-destructive/50";
+
 /** Moves the keyboard and screen reader to an element that has just appeared. */
 const focusOnMount = (node: HTMLElement | null) => {
   node?.focus();
@@ -171,10 +179,11 @@ export function SessionsModal({
   const deleteSection = (
     <div className="mt-6 border-t pt-4">
       <Button
+        className={QUIET_DESTRUCTIVE}
         onClick={() => setDeleteStep("signIn")}
         ref={isBackFromDeletion ? focusOnMount : undefined}
         size="sm"
-        variant="destructive"
+        variant="outline"
       >
         {tDelete("openButton")}
       </Button>
@@ -233,6 +242,7 @@ export function SessionsModal({
       <div className="space-y-4 pt-1">
         <div className="mb-4 flex justify-end">
           <Button
+            className={QUIET_DESTRUCTIVE}
             onClick={async () => {
               if (globalThis.confirm(t("revokeAllConfirm"))) {
                 const supabase = createClient();
@@ -241,7 +251,7 @@ export function SessionsModal({
               }
             }}
             size="sm"
-            variant="destructive"
+            variant="outline"
           >
             {t("revokeAll")}
           </Button>
@@ -290,11 +300,14 @@ export function SessionsModal({
 
               {!session.is_current && (
                 <Button
-                  className="mt-2 w-full shrink-0 sm:mt-0 sm:w-auto"
+                  className={cn(
+                    QUIET_DESTRUCTIVE,
+                    "mt-2 w-full shrink-0 sm:mt-0 sm:w-auto",
+                  )}
                   disabled={!!revokingId}
                   onClick={async () => handleRevoke(session.id)}
                   size="sm"
-                  variant="destructive"
+                  variant="outline"
                 >
                   {revokingId === session.id ? (
                     <Loader2 className="size-4 animate-spin" />
