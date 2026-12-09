@@ -308,7 +308,7 @@ export function SessionsModal({
         {deleteStep && !isAnonymous ? (
           // Not inside ScrollArea: its viewport grows to the content's natural width, which pushed
           // the sign-in form past the dialog on phones.
-          <div className="max-h-[60vh] min-w-0 overflow-y-auto">
+          <div className="max-h-[60vh] min-w-0 overflow-y-auto pr-2">
             <DeleteAccountPanel
               email={user.email}
               initialStep={deleteStep}

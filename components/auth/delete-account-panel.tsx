@@ -109,7 +109,7 @@ export function DeleteAccountPanel({
       >
         {t("confirmTitle")}
       </h2>
-      <p className="text-sm font-medium break-all">
+      <p className="text-sm font-medium wrap-anywhere">
         {t("account", { email: email ?? "" })}
       </p>
       <p className="text-sm text-muted-foreground">{t("warning")}</p>
