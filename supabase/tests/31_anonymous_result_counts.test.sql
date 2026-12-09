@@ -44,16 +44,24 @@ CREATE TEMP VIEW sample_count AS
       AND c.is_ranked), 0) AS games;
 CREATE TEMP TABLE count_before AS SELECT games FROM sample_count;
 
+-- A count written earlier, in its own subtransaction, so it carries another transaction id.
+SAVEPOINT earlier_count;
+INSERT INTO public.anonymous_result_counts (challenge_id, status, attempts, scoring_version, is_ranked, games)
+SELECT s.id, 'lost', 6, 1, true, 1 FROM sample_puzzle s ON CONFLICT DO NOTHING;
+RELEASE SAVEPOINT earlier_count;
+
 DELETE FROM auth.users WHERE id = 'a0000000-0000-4000-8000-000000000031';
 SELECT is((SELECT games FROM sample_count) - (SELECT games FROM count_before), 1::bigint,
   'a deleted player''s game is counted');
 
+SAVEPOINT second_deletion;
 DELETE FROM auth.users WHERE id = 'a0000000-0000-4000-8000-000000000032';
+RELEASE SAVEPOINT second_deletion;
 SELECT is((SELECT games FROM sample_count) - (SELECT games FROM count_before), 2::bigint,
   'a second deleted player''s game adds to the same count');
 
 SELECT is((SELECT count(DISTINCT xmin::text) FROM public.anonymous_result_counts), 1::bigint,
-  'after a deletion every count row was last written by the same transaction');
+  'after a deletion every count row was last written by that deletion''s transaction');
 
 SELECT is((SELECT count(*) FROM public.game_results WHERE player_id IN
     ('a0000000-0000-4000-8000-000000000031', 'a0000000-0000-4000-8000-000000000032')),
