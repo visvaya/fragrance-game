@@ -9,6 +9,7 @@
 02 relation | daily_challenges_challenge_number_seq kind=S owner=postgres rls=false force=false options=-
 02 relation | daily_challenges_public kind=v owner=postgres rls=false force=false options={security_invoker=true}
 02 relation | eligible_puzzle_perfumes kind=v owner=postgres rls=false force=false options={security_invoker=true}
+02 relation | frozen_puzzles kind=r owner=postgres rls=true force=false options=-
 02 relation | game_results kind=r owner=postgres rls=true force=false options=-
 02 relation | game_sessions kind=r owner=postgres rls=true force=false options=-
 02 relation | game_settings kind=r owner=postgres rls=true force=false options=-
@@ -23,6 +24,7 @@
 02 relation | player_auth_links kind=r owner=postgres rls=true force=false options=-
 02 relation | player_streaks kind=r owner=postgres rls=true force=false options=-
 02 relation | players kind=r owner=postgres rls=true force=false options=-
+02 relation | puzzle_result_counts kind=r owner=postgres rls=true force=false options=-
 02 relation | raw_import_rows kind=r owner=postgres rls=true force=false options=-
 02 relation | user_sessions kind=r owner=postgres rls=true force=false options=-
 03 column | app_admins.001 user_id uuid not null
@@ -55,6 +57,9 @@
 03 column | eligible_puzzle_perfumes.003 xsolve_score double precision
 03 column | eligible_puzzle_perfumes.004 last_used date
 03 column | eligible_puzzle_perfumes.005 has_image boolean
+03 column | frozen_puzzles.001 challenge_id uuid not null
+03 column | frozen_puzzles.002 games bigint not null
+03 column | frozen_puzzles.003 frozen_at timestamp with time zone not null default now()
 03 column | game_results.001 id uuid not null default gen_random_uuid()
 03 column | game_results.002 challenge_id uuid not null
 03 column | game_results.003 player_id uuid not null
@@ -175,6 +180,10 @@
 03 column | players.001 id uuid not null default gen_random_uuid()
 03 column | players.002 created_at timestamp with time zone not null default now()
 03 column | players.003 last_seen_at timestamp with time zone
+03 column | puzzle_result_counts.001 challenge_id uuid not null
+03 column | puzzle_result_counts.002 status text not null
+03 column | puzzle_result_counts.003 attempts integer not null
+03 column | puzzle_result_counts.004 games bigint not null
 03 column | raw_import_rows.001 id uuid not null default gen_random_uuid()
 03 column | raw_import_rows.002 import_run_id uuid not null
 03 column | raw_import_rows.003 brand_raw text
@@ -205,6 +214,9 @@
 04 constraint | daily_challenges daily_challenges_mode_check CHECK ((mode = 'standard'::text))
 04 constraint | daily_challenges daily_challenges_perfume_id_fkey FOREIGN KEY (perfume_id) REFERENCES public.perfumes(id)
 04 constraint | daily_challenges daily_challenges_pkey PRIMARY KEY (id)
+04 constraint | frozen_puzzles frozen_puzzles_challenge_id_fkey FOREIGN KEY (challenge_id) REFERENCES public.daily_challenges(id)
+04 constraint | frozen_puzzles frozen_puzzles_games_check CHECK ((games >= 0))
+04 constraint | frozen_puzzles frozen_puzzles_pkey PRIMARY KEY (challenge_id)
 04 constraint | game_results game_results_attempts_check CHECK (((attempts >= 1) AND (attempts <= 6)))
 04 constraint | game_results game_results_challenge_id_fkey FOREIGN KEY (challenge_id) REFERENCES public.daily_challenges(id)
 04 constraint | game_results game_results_pkey PRIMARY KEY (id)
@@ -251,6 +263,11 @@
 04 constraint | player_streaks player_streaks_player_id_fkey FOREIGN KEY (player_id) REFERENCES public.players(id) ON DELETE CASCADE
 04 constraint | players players_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE
 04 constraint | players players_pkey PRIMARY KEY (id)
+04 constraint | puzzle_result_counts puzzle_result_counts_attempts_check CHECK (((attempts >= 1) AND (attempts <= 6)))
+04 constraint | puzzle_result_counts puzzle_result_counts_challenge_id_fkey FOREIGN KEY (challenge_id) REFERENCES public.frozen_puzzles(challenge_id)
+04 constraint | puzzle_result_counts puzzle_result_counts_games_check CHECK ((games >= 1))
+04 constraint | puzzle_result_counts puzzle_result_counts_pkey PRIMARY KEY (challenge_id, status, attempts)
+04 constraint | puzzle_result_counts puzzle_result_counts_status_check CHECK ((status = ANY (ARRAY['won'::text, 'lost'::text, 'abandoned'::text])))
 04 constraint | raw_import_rows raw_import_rows_import_run_id_fkey FOREIGN KEY (import_run_id) REFERENCES public.import_runs(id) ON DELETE CASCADE
 04 constraint | raw_import_rows raw_import_rows_pkey PRIMARY KEY (id)
 04 constraint | user_sessions user_sessions_pkey PRIMARY KEY (id)
@@ -292,6 +309,7 @@
 05 index | CREATE UNIQUE INDEX concentrations_slug_key ON public.concentrations USING btree (slug)
 05 index | CREATE UNIQUE INDEX daily_challenges_challenge_date_key ON public.daily_challenges USING btree (challenge_date)
 05 index | CREATE UNIQUE INDEX daily_challenges_pkey ON public.daily_challenges USING btree (id)
+05 index | CREATE UNIQUE INDEX frozen_puzzles_pkey ON public.frozen_puzzles USING btree (challenge_id)
 05 index | CREATE UNIQUE INDEX game_results_pkey ON public.game_results USING btree (id)
 05 index | CREATE UNIQUE INDEX game_sessions_pkey ON public.game_sessions USING btree (id)
 05 index | CREATE UNIQUE INDEX game_sessions_player_id_challenge_id_key ON public.game_sessions USING btree (player_id, challenge_id)
@@ -312,6 +330,7 @@
 05 index | CREATE UNIQUE INDEX player_auth_links_pkey ON public.player_auth_links USING btree (auth_user_id)
 05 index | CREATE UNIQUE INDEX player_streaks_pkey ON public.player_streaks USING btree (player_id)
 05 index | CREATE UNIQUE INDEX players_pkey ON public.players USING btree (id)
+05 index | CREATE UNIQUE INDEX puzzle_result_counts_pkey ON public.puzzle_result_counts USING btree (challenge_id, status, attempts)
 05 index | CREATE UNIQUE INDEX raw_import_rows_pkey ON public.raw_import_rows USING btree (id)
 05 index | CREATE UNIQUE INDEX unique_perfume ON public.perfumes USING btree (brand_id, name, concentration_id, release_year) NULLS NOT DISTINCT
 05 index | CREATE UNIQUE INDEX user_sessions_pkey ON public.user_sessions USING btree (id)
@@ -324,6 +343,7 @@
 07 function | public.delete_auth_session(uuid) returns void lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args=session_id uuid md5=a4f37582e257754288395d448ead7a6a
 07 function | public.f_unaccent(text) returns text lang=sql secdef=true vol=i strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args=text md5=5755b3ccb0752ce5bde5a8d6dda00431
 07 function | public.finish_game_session(uuid,uuid,text,text,jsonb,timestamp with time zone,jsonb) returns TABLE(attempts_count integer, id uuid, last_nonce text, status text) lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=1000 cost=100 leakproof=false args=p_player_id uuid, p_session_id uuid, p_expected_nonce text, p_new_nonce text, p_guesses jsonb, p_last_guess timestamp with time zone, p_result jsonb md5=c692d245ca512cb9cf287840bc88ce33
+07 function | public.freeze_closed_puzzle_stats() returns integer lang=sql secdef=true vol=v strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=0 cost=100 leakproof=false args= md5=1d14d5eafdcd44f9f71740eb6303905d
 07 function | public.generate_unique_slug() returns trigger lang=plpgsql secdef=false vol=v strict=false parallel=u config={search_path=public} owner=postgres rows=0 cost=100 leakproof=false args= md5=4b7ddbfc59e13183ff207d614dc3a69f
 07 function | public.guest_merge_preview(uuid,uuid) returns jsonb lang=sql secdef=true vol=s strict=false parallel=u config={"search_path=\"\""} owner=postgres rows=0 cost=100 leakproof=false args=p_guest_id uuid, p_account_id uuid md5=0596f10cdcef38c3bcc43a52b6a26c4f
 07 function | public.handle_new_session() returns trigger lang=plpgsql secdef=true vol=v strict=false parallel=u config={"search_path=public, extensions, pg_catalog"} owner=postgres rows=0 cost=100 leakproof=false args= md5=b70ba6a731ad85815ac4dd26c9a6777c
@@ -352,6 +372,7 @@
 10 acl | function public.delete_auth_session(uuid) service_role=EXECUTE
 10 acl | function public.f_unaccent(text) service_role=EXECUTE
 10 acl | function public.finish_game_session(uuid,uuid,text,text,jsonb,timestamp with time zone,jsonb) service_role=EXECUTE
+10 acl | function public.freeze_closed_puzzle_stats() service_role=EXECUTE
 10 acl | function public.generate_unique_slug() PUBLIC=EXECUTE
 10 acl | function public.generate_unique_slug() anon=EXECUTE
 10 acl | function public.generate_unique_slug() authenticated=EXECUTE
@@ -382,6 +403,7 @@
 10 acl | relation daily_challenges_challenge_number_seq service_role=SELECT,UPDATE,USAGE
 10 acl | relation daily_challenges_public service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation eligible_puzzle_perfumes service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+10 acl | relation frozen_puzzles service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation game_results service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation game_sessions service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation game_settings service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
@@ -396,6 +418,7 @@
 10 acl | relation player_auth_links service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation player_streaks service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation players service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
+10 acl | relation puzzle_result_counts service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation raw_import_rows service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 10 acl | relation user_sessions service_role=DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE
 11 sequence | daily_challenges_challenge_number_seq type=integer start=1 inc=1 cycle=false
