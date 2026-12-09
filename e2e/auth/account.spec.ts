@@ -302,7 +302,8 @@ for (const width of [320, 360, 390]) {
     await dialog.getByRole("button", { name: "Delete account" }).click();
     await expect(
       dialog.getByRole("heading", { name: "Delete account" }),
-    ).toBeFocused();
+    ).toBeVisible();
+    await expect(dialog.getByText(/^Step 1 of 2:/)).toBeFocused();
     // The captcha placeholder leaves the accessibility tree once Turnstile's frame exists.
     await expect(dialog.getByRole("status")).toHaveCount(0);
     expect(await layout()).toEqual({

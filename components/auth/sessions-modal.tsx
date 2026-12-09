@@ -68,7 +68,6 @@ type SessionsModalProperties = {
   readonly user: User;
 };
 
-/** Phone icon for mobile and tablet user agents, laptop icon otherwise. */
 /**
  * Outlined red for the list's actions: they sign devices out or open the deletion flow, while a
  * filled red button stays reserved for the one irreversible step, deleting the account for good.
@@ -81,6 +80,7 @@ const focusOnMount = (node: HTMLElement | null) => {
   node?.focus();
 };
 
+/** Phone icon for mobile and tablet user agents, laptop icon otherwise. */
 const getDeviceIcon = (deviceInfo: Json | null) => {
   const userAgent = userAgentOf(deviceInfo);
   if (isServerAgent(userAgent)) {
@@ -348,17 +348,19 @@ export function SessionsModal({
           300 px frame that a narrower body would cut off. */}
       <DialogContent className="max-w-none p-4 sm:max-w-[37.5rem] sm:p-6">
         <DialogHeader>
-          {/* During deletion the title names the flow and takes the focus at each step, so the
-              step is announced; the key mounts it anew for that. */}
-          <DialogTitle
+          <DialogTitle>
+            {deleteStep ? tDelete("title") : t("title")}
+          </DialogTitle>
+          {/* During deletion the description names the step and takes the focus at each one, so a
+              screen reader reads what to do; the key mounts it anew for that. */}
+          <DialogDescription
             className="outline-none"
             key={deleteStep ?? "sessions"}
             ref={deleteStep ? focusOnMount : undefined}
             tabIndex={deleteStep ? -1 : undefined}
           >
-            {deleteStep ? tDelete("title") : t("title")}
-          </DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+            {description}
+          </DialogDescription>
         </DialogHeader>
 
         {/* Spans the dialog's padding, so the scroll bar sits in it and the content keeps equal

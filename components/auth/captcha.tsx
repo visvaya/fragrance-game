@@ -85,7 +85,7 @@ export function Captcha({
         // Under the widget: Cloudflare's opaque frame covers it once painted. Hidden from
         // assistive technology once the widget exists, which then speaks for itself.
         <div aria-hidden={isLoaded} className="absolute inset-x-0 top-2">
-          <CaptchaLoader />
+          <CaptchaLoader size={size} />
         </div>
       ) : null}
       <Turnstile

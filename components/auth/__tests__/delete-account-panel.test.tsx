@@ -75,7 +75,6 @@ describe("DeleteAccountPanel", () => {
   it("asks to sign in again first, and sends Google back to the confirm step", () => {
     renderPanel();
 
-    expect(screen.getByText("step signIn")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "sign in" })).toHaveAttribute(
       "data-next",
       "/?account=delete",

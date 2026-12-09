@@ -145,19 +145,17 @@ describe("SessionsModal", () => {
       expect(screen.getByText("openButton")).toHaveFocus();
     });
 
-    it("names the step in the dialog's description and focuses its title", async () => {
+    it("names the step in the dialog's description and focuses it", async () => {
       vi.mocked(getSessions).mockResolvedValue([]);
       render(<SessionsModal onClose={vi.fn()} open user={user} />);
       expect(await screen.findByText("description")).toBeInTheDocument();
 
       await userEvent.click(await screen.findByText("openButton"));
-      expect(screen.getByText("signInStep")).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "title" })).toHaveFocus();
+      expect(screen.getByText("signInStep")).toHaveFocus();
 
       await userEvent.click(screen.getByText("signed in"));
-      expect(screen.getByText("confirmStep")).toBeInTheDocument();
+      expect(screen.getByText("confirmStep")).toHaveFocus();
       expect(screen.getByText("panel confirm")).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "title" })).toHaveFocus();
     });
 
     it("opens at the confirm step for a player back from Google", async () => {
@@ -167,6 +165,7 @@ describe("SessionsModal", () => {
       );
 
       expect(await screen.findByText("panel confirm")).toBeInTheDocument();
+      expect(screen.getByText("confirmStep")).toHaveFocus();
       await waitFor(() => {
         expect(getSessions).toHaveBeenCalled();
       });

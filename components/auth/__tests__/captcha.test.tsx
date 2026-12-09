@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Captcha } from "../captcha";
 
@@ -38,6 +38,10 @@ vi.mock("@marsidev/react-turnstile", () => ({
 }));
 
 describe("Captcha", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("keeps the placeholder under the widget, which covers it once painted", async () => {
     const onWidgetLoad = vi.fn();
     render(<Captcha onVerify={vi.fn()} onWidgetLoad={onWidgetLoad} />);
@@ -72,7 +76,6 @@ describe("Captcha", () => {
 
       expect(screen.getByText(`size ${size}`)).toBeInTheDocument();
       expect(matchMedia).toHaveBeenCalledWith("(min-width: 22.5rem)");
-      matchMedia.mockRestore();
     },
   );
 
