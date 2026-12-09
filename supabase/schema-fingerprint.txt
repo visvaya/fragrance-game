@@ -58,8 +58,6 @@
 03 column | eligible_puzzle_perfumes.004 last_used date
 03 column | eligible_puzzle_perfumes.005 has_image boolean
 03 column | frozen_puzzles.001 challenge_id uuid not null
-03 column | frozen_puzzles.002 games bigint not null
-03 column | frozen_puzzles.003 frozen_at timestamp with time zone not null default now()
 03 column | game_results.001 id uuid not null default gen_random_uuid()
 03 column | game_results.002 challenge_id uuid not null
 03 column | game_results.003 player_id uuid not null
@@ -215,7 +213,6 @@
 04 constraint | daily_challenges daily_challenges_perfume_id_fkey FOREIGN KEY (perfume_id) REFERENCES public.perfumes(id)
 04 constraint | daily_challenges daily_challenges_pkey PRIMARY KEY (id)
 04 constraint | frozen_puzzles frozen_puzzles_challenge_id_fkey FOREIGN KEY (challenge_id) REFERENCES public.daily_challenges(id)
-04 constraint | frozen_puzzles frozen_puzzles_games_check CHECK ((games >= 0))
 04 constraint | frozen_puzzles frozen_puzzles_pkey PRIMARY KEY (challenge_id)
 04 constraint | game_results game_results_attempts_check CHECK (((attempts >= 1) AND (attempts <= 6)))
 04 constraint | game_results game_results_challenge_id_fkey FOREIGN KEY (challenge_id) REFERENCES public.daily_challenges(id)

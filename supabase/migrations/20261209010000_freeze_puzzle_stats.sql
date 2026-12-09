@@ -14,14 +14,11 @@ SET statement_timeout = '60s';
 -- squawk-ignore adding-not-nullable-field
 ALTER TABLE public.game_results ALTER COLUMN status SET NOT NULL;
 
--- One row per frozen puzzle: the marker that it is done, and how many games it counted (the
--- statistics view marks small samples).
+-- One row per frozen puzzle, also one without games: the marker that it is done. The number of
+-- games is the sum of its counts.
 CREATE TABLE public.frozen_puzzles (
   challenge_id uuid NOT NULL,
-  games bigint NOT NULL,
-  frozen_at timestamptz DEFAULT now() NOT NULL,
   CONSTRAINT frozen_puzzles_pkey PRIMARY KEY (challenge_id),
-  CONSTRAINT frozen_puzzles_games_check CHECK (games >= 0),
   CONSTRAINT frozen_puzzles_challenge_id_fkey
     FOREIGN KEY (challenge_id) REFERENCES public.daily_challenges(id)
 );
@@ -55,10 +52,8 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
   WITH frozen AS (
-    INSERT INTO public.frozen_puzzles (challenge_id, games)
-    SELECT dc.id,
-      (SELECT count(*) FROM public.game_results r
-        WHERE r.challenge_id = dc.id AND r.completed_at <= dc.grace_deadline_at_utc)
+    INSERT INTO public.frozen_puzzles (challenge_id)
+    SELECT dc.id
     FROM public.daily_challenges dc
     WHERE dc.grace_deadline_at_utc < now()
       AND NOT EXISTS (SELECT 1 FROM public.frozen_puzzles f WHERE f.challenge_id = dc.id)

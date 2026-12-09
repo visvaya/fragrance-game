@@ -141,19 +141,13 @@ export type Database = {
       frozen_puzzles: {
         Row: {
           challenge_id: string;
-          frozen_at: string;
-          games: number;
         };
         ComputedFields: never;
         Insert: {
           challenge_id: string;
-          frozen_at?: string;
-          games: number;
         };
         Update: {
           challenge_id?: string;
-          frozen_at?: string;
-          games?: number;
         };
         Relationships: [
           {
