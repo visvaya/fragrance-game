@@ -194,7 +194,7 @@ export type Database = {
           score_raw: number;
           scoring_version: number;
           session_id: string | null;
-          status: string | null;
+          status: string;
           time_seconds: number;
         };
         ComputedFields: never;
@@ -210,7 +210,7 @@ export type Database = {
           score_raw?: number;
           scoring_version?: number;
           session_id?: string | null;
-          status?: string | null;
+          status?: string;
           time_seconds: number;
         };
         Update: {
@@ -225,7 +225,7 @@ export type Database = {
           score_raw?: number;
           scoring_version?: number;
           session_id?: string | null;
-          status?: string | null;
+          status?: string;
           time_seconds?: number;
         };
         Relationships: [

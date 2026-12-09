@@ -3,12 +3,14 @@
 BEGIN;
 SET LOCAL ROLE postgres;
 SET LOCAL search_path = public, extensions;
-SELECT plan(9);
+SELECT plan(11);
 
 SELECT has_table('public', 'anonymous_result_counts', 'anonymous_result_counts exists');
 SELECT columns_are('public', 'anonymous_result_counts',
   ARRAY['challenge_id', 'status', 'attempts', 'scoring_version', 'is_ranked', 'games'],
   'the counts keep no player, session, time or score');
+
+SELECT col_not_null('public', 'game_results', 'status', 'every result has an outcome to be counted under');
 
 SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid = 'public.count_deleted_player_results()'::regprocedure),
   'count_deleted_player_results is SECURITY DEFINER');
@@ -49,6 +51,9 @@ SELECT is((SELECT games FROM sample_count) - (SELECT games FROM count_before), 1
 DELETE FROM auth.users WHERE id = 'a0000000-0000-4000-8000-000000000032';
 SELECT is((SELECT games FROM sample_count) - (SELECT games FROM count_before), 2::bigint,
   'a second deleted player''s game adds to the same count');
+
+SELECT is((SELECT count(DISTINCT xmin::text) FROM public.anonymous_result_counts), 1::bigint,
+  'after a deletion every count row was last written by the same transaction');
 
 SELECT is((SELECT count(*) FROM public.game_results WHERE player_id IN
     ('a0000000-0000-4000-8000-000000000031', 'a0000000-0000-4000-8000-000000000032')),
