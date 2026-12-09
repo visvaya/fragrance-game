@@ -246,7 +246,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expectHydrated(menuButton);
     await menuButton.click();
     await page.getByRole("button", { name: "Active sessions" }).click();
-    const dialog = page.getByRole("dialog", { name: "Active sessions" });
+    // Unnamed: the dialog's name changes to "Delete account" at the deletion step.
+    const dialog = page.getByRole("dialog");
     await expect(
       dialog.getByRole("button", { exact: true, name: "Sign out" }),
     ).toHaveCount(1);
