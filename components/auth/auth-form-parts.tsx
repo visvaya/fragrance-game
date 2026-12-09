@@ -136,12 +136,20 @@ export function AuthCard({
   );
 }
 
-/** Google sign-in button above an "or" divider that leads to the email form. */
-export function GoogleSignIn() {
+/**
+ * Google sign-in button above an "or" divider that leads to the email form.
+ * @param props - Component properties.
+ * @param props.nextPath - Same-site path to open after the Google sign-in.
+ */
+export function GoogleSignIn({
+  nextPath,
+}: {
+  readonly nextPath?: string | undefined;
+}) {
   const tCommon = useTranslations("Auth.common");
   return (
     <div className="grid gap-6">
-      <GoogleAuthButton />
+      <GoogleAuthButton nextPath={nextPath} />
 
       <div className="relative">
         <div className="absolute inset-0 flex items-center">

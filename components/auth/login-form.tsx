@@ -23,6 +23,7 @@ import {
 
 export type LoginFormProperties = {
   readonly className?: string;
+  readonly nextPath?: string;
   readonly onForgotPasswordClick?: () => void;
   readonly onRegisterClick?: () => void;
   readonly onSuccess?: () => void;
@@ -34,6 +35,7 @@ export type LoginFormProperties = {
  */
 export function LoginForm({
   className,
+  nextPath,
   onForgotPasswordClick,
   onRegisterClick,
   onSuccess,
@@ -94,7 +96,7 @@ export function LoginForm({
       description={t("description")}
       title={t("title")}
     >
-      <GoogleSignIn />
+      <GoogleSignIn nextPath={nextPath} />
 
       <AuthForm form={form} onSubmit={onSubmit}>
         <TextField

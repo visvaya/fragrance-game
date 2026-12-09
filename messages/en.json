@@ -64,6 +64,7 @@
     "createAccount": "Create Account",
     "signOut": "Sign Out",
     "signedOut": "Signed out",
+    "accountDeleted": "Account deleted.",
     "manageSessions": "Active Sessions",
     "signOutGlobal": "Sign Out (All Devices)",
     "profile": "Your Profile",
@@ -426,6 +427,19 @@
     "revokeAll": "Revoke All",
     "revokeAllConfirm": "Are you sure you want to log out from all devices?",
     "anonymousHistory": "Anonymous players do not have session history."
+  },
+  "DeleteAccount": {
+    "openButton": "Delete account",
+    "signInTitle": "Sign in again",
+    "signInDescription": "Sign in again to confirm it's you.",
+    "confirmTitle": "Delete your account",
+    "account": "Account to delete: {email}",
+    "warning": "Deleting your account cannot be undone. Your account, sessions, game history and streaks will be gone. Puzzle statistics keep only anonymous totals.",
+    "inputLabel": "Type “delete” to confirm",
+    "submit": "Delete account forever",
+    "cancel": "Cancel",
+    "reauthNeeded": "Sign in again and try once more.",
+    "failed": "Could not delete the account. Try again."
   },
   "Profile": {
     "title": "User Profile",

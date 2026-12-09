@@ -39,6 +39,17 @@ describe("signed-out notice", () => {
     expect(mockToast.success).toHaveBeenCalledOnce();
   });
 
+  it("says the account is deleted after an account deletion", async () => {
+    vi.stubGlobal("location", { reload: vi.fn() });
+
+    reloadAfterSignOut({ error: null }, "accountDeleted");
+
+    render(<SignedOutNotice />);
+    await waitFor(() => {
+      expect(mockToast.success).toHaveBeenCalledWith("Header.accountDeleted");
+    });
+  });
+
   it("says nothing after a sign-out that failed, which keeps the session", () => {
     vi.stubGlobal("location", { reload: vi.fn() });
     reloadAfterSignOut({ error: new Error("network") });

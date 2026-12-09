@@ -29,11 +29,32 @@ vi.mock("next/server", () => ({
 const runAfterCallbacks = async () =>
   Promise.all(afterCallbacks.splice(0).map(async (callback) => callback()));
 
-vi.mock("@/lib/env", () => ({
-  env: {
-    NEXT_PUBLIC_POSTHOG_HOST: "https://app.posthog.com",
-    NEXT_PUBLIC_POSTHOG_KEY: "phc_test_key",
-  },
+type MockEnv = {
+  NEXT_PUBLIC_POSTHOG_HOST: string;
+  NEXT_PUBLIC_POSTHOG_KEY: string;
+  NEXT_PUBLIC_POSTHOG_UI_HOST?: string;
+  POSTHOG_PERSONAL_API_KEY?: string;
+  POSTHOG_PROJECT_ID?: string;
+};
+
+const mockEnv = vi.hoisted((): MockEnv => ({
+  NEXT_PUBLIC_POSTHOG_HOST: "https://app.posthog.com",
+  NEXT_PUBLIC_POSTHOG_KEY: "phc_test_key",
+  NEXT_PUBLIC_POSTHOG_UI_HOST: "https://eu.posthog.com",
+  POSTHOG_PERSONAL_API_KEY: "phx_secret",
+  POSTHOG_PROJECT_ID: "12345",
+}));
+
+vi.mock("@/lib/env", () => ({ env: mockEnv }));
+
+const { mockCaptureException, mockCaptureMessage } = vi.hoisted(() => ({
+  mockCaptureException: vi.fn(),
+  mockCaptureMessage: vi.fn(),
+}));
+
+vi.mock("@sentry/nextjs", () => ({
+  captureException: mockCaptureException,
+  captureMessage: mockCaptureMessage,
 }));
 
 const deployment = vi.hoisted(() => ({ preview: false }));
@@ -43,7 +64,11 @@ vi.mock("@/lib/public-env", () => ({
 }));
 
 // Import after mocks are in place
-import { identifyUser, trackEvent } from "../analytics-server";
+import {
+  deleteAnalyticsPerson,
+  identifyUser,
+  trackEvent,
+} from "../analytics-server";
 
 describe("analytics-server", () => {
   beforeEach(() => {
@@ -269,6 +294,158 @@ describe("analytics-server", () => {
 
       // No additional constructor calls after the singleton was created
       expect(MockPostHog.mock.calls).toHaveLength(callsBefore);
+    });
+  });
+
+  describe("deleteAnalyticsPerson", () => {
+    const mockFetch = vi.fn();
+
+    beforeEach(() => {
+      mockEnv.POSTHOG_PERSONAL_API_KEY = "phx_secret";
+      mockEnv.POSTHOG_PROJECT_ID = "12345";
+      mockEnv.NEXT_PUBLIC_POSTHOG_UI_HOST = "https://eu.posthog.com";
+      mockFetch.mockReset();
+      mockFetch.mockResolvedValue(
+        Response.json(
+          { persons_found: 1, persons_queued_for_deletion: 1 },
+          { status: 202 },
+        ),
+      );
+      vi.stubGlobal("fetch", mockFetch);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("asks PostHog to delete the person with their events and recordings, after the response", async () => {
+      deleteAnalyticsPerson("user-1");
+      expect(mockFetch).not.toHaveBeenCalled();
+      await runAfterCallbacks();
+
+      expect(mockFetch).toHaveBeenCalledOnce();
+      const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe(
+        "https://eu.posthog.com/api/projects/12345/persons/bulk_delete/",
+      );
+      expect(init.method).toBe("POST");
+      expect(init.headers).toMatchObject({
+        Authorization: "Bearer phx_secret",
+        "Content-Type": "application/json",
+      });
+      expect(JSON.parse(init.body as string)).toEqual({
+        delete_events: true,
+        delete_recordings: true,
+        distinct_ids: ["user-1"],
+      });
+      expect(mockCaptureException).not.toHaveBeenCalled();
+    });
+
+    it("uses the EU app host when none is configured", async () => {
+      delete mockEnv.NEXT_PUBLIC_POSTHOG_UI_HOST;
+      deleteAnalyticsPerson("user-1");
+      await runAfterCallbacks();
+
+      expect(mockFetch.mock.calls[0]?.[0]).toBe(
+        "https://eu.posthog.com/api/projects/12345/persons/bulk_delete/",
+      );
+    });
+
+    it.each(["POSTHOG_PERSONAL_API_KEY", "POSTHOG_PROJECT_ID"])(
+      "reports the skipped deletion to Sentry, with the id to finish it by hand, when %s is missing",
+      async (name) => {
+        Reflect.deleteProperty(mockEnv, name);
+        deleteAnalyticsPerson("user-1");
+        await runAfterCallbacks();
+
+        expect(mockFetch).not.toHaveBeenCalled();
+        expect(mockCaptureMessage).toHaveBeenCalledWith(
+          "PostHog person deletion skipped: no API key",
+          { extra: { distinctId: "user-1" }, level: "warning" },
+        );
+      },
+    );
+
+    it("reports an error response to Sentry without the key", async () => {
+      mockFetch.mockResolvedValue(new Response("denied", { status: 403 }));
+      deleteAnalyticsPerson("user-1");
+      await runAfterCallbacks();
+
+      expect(mockCaptureException).toHaveBeenCalledOnce();
+      const [error, context] = mockCaptureException.mock.calls[0] as [
+        Error,
+        { extra: unknown },
+      ];
+      expect(context.extra).toEqual({ distinctId: "user-1", status: 403 });
+      expect(JSON.stringify([error.message, context])).not.toContain(
+        "phx_secret",
+      );
+    });
+
+    it("reports a response of an unexpected shape to Sentry", async () => {
+      mockFetch.mockResolvedValue(
+        Response.json({ persons_found: "many" }, { status: 202 }),
+      );
+      deleteAnalyticsPerson("user-1");
+      await runAfterCallbacks();
+
+      expect(mockCaptureException).toHaveBeenCalledOnce();
+    });
+
+    it("reports persons PostHog could not delete, though it answered 202", async () => {
+      mockFetch.mockResolvedValue(
+        Response.json(
+          {
+            deletion_errors: [{ distinct_id: "user-1" }],
+            persons_found: 1,
+            persons_queued_for_deletion: 0,
+          },
+          { status: 202 },
+        ),
+      );
+      deleteAnalyticsPerson("user-1");
+      await runAfterCallbacks();
+
+      expect(mockCaptureException).toHaveBeenCalledOnce();
+      const [error, context] = mockCaptureException.mock.calls[0] as [
+        Error,
+        { extra: unknown },
+      ];
+      expect(context.extra).toEqual({ distinctId: "user-1", status: 202 });
+      expect(JSON.stringify([error.message, context])).not.toContain(
+        "phx_secret",
+      );
+    });
+
+    it("reports a request that timed out", async () => {
+      const timeout = new DOMException(
+        "The operation timed out.",
+        "TimeoutError",
+      );
+      mockFetch.mockRejectedValue(timeout);
+      deleteAnalyticsPerson("user-1");
+      await runAfterCallbacks();
+
+      expect(mockCaptureException).toHaveBeenCalledExactlyOnceWith(timeout, {
+        extra: { distinctId: "user-1" },
+      });
+    });
+
+    it("reports a failed request to Sentry instead of throwing", async () => {
+      mockFetch.mockRejectedValue(new Error("network down"));
+      deleteAnalyticsPerson("user-1");
+      await expect(runAfterCallbacks()).resolves.toEqual([undefined]);
+
+      expect(mockCaptureException).toHaveBeenCalledOnce();
+    });
+
+    it("does nothing on a preview deployment", async () => {
+      deployment.preview = true;
+      deleteAnalyticsPerson("user-1");
+      await runAfterCallbacks();
+
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockCaptureMessage).not.toHaveBeenCalled();
     });
   });
 });

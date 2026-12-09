@@ -126,6 +126,8 @@ export const limits = {
   autocomplete: limitOf("autocomplete", 60, MINUTE_MS),
   // unauthenticated searches on cache miss, stricter to deter scraping
   autocomplete_anon: limitOf("autocomplete_anon", 20, MINUTE_MS),
+  // rare and irreversible; a few retries after a failed re-auth
+  deleteAccount: limitOf("deleteAccount", 3, 10 * MINUTE_MS),
   // game loading and refreshing
   getDailyChallenge: limitOf("getDailyChallenge", 30, MINUTE_MS),
   // per IP, for callers without any session (direct action calls); an anonymous player is a

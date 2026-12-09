@@ -64,6 +64,7 @@
     "createAccount": "Załóż konto",
     "signOut": "Wyloguj się",
     "signedOut": "Wylogowano",
+    "accountDeleted": "Konto usunięte.",
     "manageSessions": "Aktywne sesje",
     "signOutGlobal": "Wyloguj (Wszystkie urządzenia)",
     "profile": "Twój profil",
@@ -426,6 +427,19 @@
     "revokeAll": "Wyloguj wszystkie",
     "revokeAllConfirm": "Czy na pewno chcesz wylogować wszystkie urządzenia?",
     "anonymousHistory": "Anonimowi gracze nie mają historii sesji."
+  },
+  "DeleteAccount": {
+    "openButton": "Usuń konto",
+    "signInTitle": "Zaloguj się ponownie",
+    "signInDescription": "Zaloguj się ponownie, żeby potwierdzić, że to ty.",
+    "confirmTitle": "Usuń swoje konto",
+    "account": "Konto do usunięcia: {email}",
+    "warning": "Usunięcie konta jest nieodwracalne. Znikną konto, sesje, historia gier i serie. Statystyki zagadek zachowują tylko anonimowe sumy.",
+    "inputLabel": "Wpisz „usuń”, żeby potwierdzić",
+    "submit": "Usuń konto na zawsze",
+    "cancel": "Anuluj",
+    "reauthNeeded": "Zaloguj się ponownie i spróbuj jeszcze raz.",
+    "failed": "Nie udało się usunąć konta. Spróbuj ponownie."
   },
   "Profile": {
     "title": "Profil użytkownika",
