@@ -229,3 +229,48 @@ test("Revoking a session signs that device out at once", async ({
   expect(await isAccepted(phone)).toBe(false);
   expect(await isAccepted(thisDevice)).toBe(true);
 });
+
+test("The sessions dialog fits a phone screen, also at the deletion sign-in step", async ({
+  context,
+  page,
+}) => {
+  await page.setViewportSize({ height: 844, width: 390 });
+  const thisDevice = await signedInSession();
+  await signedInSession(PHONE_USER_AGENT);
+  await context.addCookies(cookiesOf(thisDevice));
+
+  await page.goto("/en");
+  const menuButton = page.locator('button[aria-label="Menu"]');
+  await expectHydrated(menuButton);
+  await menuButton.click();
+  await page.getByRole("button", { name: "Active Sessions" }).click();
+  const dialog = page.getByRole("dialog", { name: "Active Sessions" });
+  await expect(
+    dialog.getByRole("button", { name: "Revoke Session" }),
+  ).toHaveCount(1);
+
+  // Content ending past the dialog's inner edge (its padding): text that touches the border or
+  // is cut off. The close button sits in the padding by design.
+  const spilling = async () =>
+    dialog.evaluate((root) => {
+      const edge =
+        root.getBoundingClientRect().right -
+        Number.parseFloat(getComputedStyle(root).paddingRight) +
+        0.5;
+      return [
+        ...root.querySelectorAll(
+          "[data-slot=dialog-header] *, [data-slot=scroll-area] *",
+        ),
+      ]
+        .filter((element) => element.getBoundingClientRect().right > edge)
+        .map((element) => element.outerHTML.slice(0, 80));
+    });
+
+  expect(await spilling()).toEqual([]);
+
+  await dialog.getByRole("button", { name: "Delete account" }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "Sign in again" }),
+  ).toBeVisible();
+  expect(await spilling()).toEqual([]);
+});
