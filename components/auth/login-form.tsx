@@ -8,6 +8,7 @@ import * as z from "zod";
 
 import { useRouter } from "@/i18n/routing";
 import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 
 import {
   AuthCard,
@@ -23,6 +24,8 @@ import {
 
 export type LoginFormProperties = {
   readonly className?: string;
+  /** Inside another screen that has its own heading: no card, heading or sign-up link. */
+  readonly embedded?: boolean;
   readonly nextPath?: string;
   readonly onForgotPasswordClick?: () => void;
   readonly onRegisterClick?: () => void;
@@ -35,6 +38,7 @@ export type LoginFormProperties = {
  */
 export function LoginForm({
   className,
+  embedded = false,
   nextPath,
   onForgotPasswordClick,
   onRegisterClick,
@@ -92,9 +96,12 @@ export function LoginForm({
   // jscpd:ignore-start -- each auth screen has its own fields and texts; a shared shell would only pass them through
   return (
     <AuthCard
-      className={className}
-      description={t("description")}
-      title={t("title")}
+      className={cn(
+        embedded && "max-w-none border-0 bg-transparent p-0 shadow-none",
+        className,
+      )}
+      description={embedded ? undefined : t("description")}
+      title={embedded ? undefined : t("title")}
     >
       <GoogleSignIn nextPath={nextPath} />
 
@@ -130,11 +137,13 @@ export function LoginForm({
         <SubmitButton isLoading={isLoading}>{t("submit")}</SubmitButton>
       </AuthForm>
 
-      <SwitchScreenLink
-        label={t("signUpLink")}
-        onClick={onRegisterClick ?? (() => router.push("/auth/register"))}
-        prompt={t("noAccount")}
-      />
+      {embedded ? null : (
+        <SwitchScreenLink
+          label={t("signUpLink")}
+          onClick={onRegisterClick ?? (() => router.push("/auth/register"))}
+          prompt={t("noAccount")}
+        />
+      )}
     </AuthCard>
   );
   // jscpd:ignore-end

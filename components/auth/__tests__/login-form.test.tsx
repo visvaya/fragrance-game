@@ -54,3 +54,24 @@ describe("LoginForm Google sign-in", () => {
     );
   });
 });
+
+describe("LoginForm embedded in another screen", () => {
+  it("leaves out its heading and the sign-up link", () => {
+    render(<LoginForm embedded />);
+
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByText("Auth.login.signUpLink")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Auth.login.forgotPassword" }),
+    ).toBeTruthy();
+  });
+
+  it("keeps them on its own page", () => {
+    render(<LoginForm />);
+
+    expect(
+      screen.getByRole("heading", { name: "Auth.login.title" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Auth.login.signUpLink")).toBeTruthy();
+  });
+});

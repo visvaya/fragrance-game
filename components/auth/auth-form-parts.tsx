@@ -107,11 +107,11 @@ export function useCaptcha() {
 type AuthCardProperties = {
   readonly children: ReactNode;
   readonly className?: string | undefined;
-  readonly description: string;
-  readonly title: string;
+  readonly description?: string | undefined;
+  readonly title?: string | undefined;
 };
 
-/** Card with the heading shared by the sign-in, registration and password forms. */
+/** Card with the heading shared by the sign-in, registration and password forms; no heading without a title. */
 export function AuthCard({
   children,
   className,
@@ -125,12 +125,14 @@ export function AuthCard({
         className,
       )}
     >
-      <div className="space-y-2 text-center">
-        <h1 className="font-[family-name:var(--font-playfair)] text-2xl font-bold">
-          {title}
-        </h1>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
+      {title ? (
+        <div className="space-y-2 text-center">
+          <h1 className="font-[family-name:var(--font-playfair)] text-2xl font-bold">
+            {title}
+          </h1>
+          <p className="text-sm text-muted-foreground">{description}</p>
+        </div>
+      ) : null}
       {children}
     </div>
   );
