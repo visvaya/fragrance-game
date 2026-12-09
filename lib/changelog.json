@@ -1,6 +1,16 @@
 [
   {
     "date": "2026-12-09",
+    "notes": [
+      {
+        "en": "You can now delete your account in the Active Sessions window. You sign in again and type “delete” to confirm; your account, sessions, game history and streaks are removed.",
+        "pl": "Konto możesz teraz usunąć w oknie aktywnych sesji. Zaloguj się ponownie i wpisz „usuń”, żeby potwierdzić; znikną konto, sesje, historia gier i serie."
+      }
+    ],
+    "version": "0.20.0"
+  },
+  {
+    "date": "2026-12-09",
     "notes": [],
     "version": "0.19.44"
   },
