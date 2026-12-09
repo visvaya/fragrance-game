@@ -24,6 +24,8 @@ declare namespace NodeJS {
     NEXT_PUBLIC_VERCEL_ENV?: string;
     NEXT_RUNTIME?: string;
     PLAYWRIGHT_TRACE?: string;
+    POSTHOG_PERSONAL_API_KEY?: string;
+    POSTHOG_PROJECT_ID?: string;
     SENTRY_ORG?: string;
     SENTRY_PROJECT?: string;
     SITE_URL?: string;

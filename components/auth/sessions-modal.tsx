@@ -3,6 +3,8 @@
 // eslint-disable-next-line no-restricted-imports -- data fetch: fetches user sessions when modal opens
 import { useEffect, useState } from "react";
 
+import dynamic from "next/dynamic";
+
 import { formatDistanceToNow } from "date-fns";
 import { Laptop, Phone, Globe, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -33,8 +35,18 @@ import { createClient } from "@/lib/supabase/client";
 
 import { reloadAfterSignOut } from "./signed-out-notice";
 
+import type { DeleteStep } from "@/components/auth/delete-account-panel";
 import type { Json } from "@/types/supabase";
 import type { User } from "@supabase/supabase-js";
+
+// Opened by few players, and it brings the whole sign-in form, so it stays out of this chunk.
+const DeleteAccountPanel = dynamic(
+  async () =>
+    import("@/components/auth/delete-account-panel").then(
+      (module_) => module_.DeleteAccountPanel,
+    ),
+  { ssr: false },
+);
 
 type Session = {
   created_at: string | null;
@@ -50,6 +62,8 @@ type Session = {
 type SessionsModalProperties = {
   readonly onClose: () => void;
   readonly open: boolean;
+  /** Opens the account deletion flow at its confirm step, for a player back from Google. */
+  readonly resumeDeletion?: boolean;
   readonly user: User;
 };
 
@@ -65,10 +79,14 @@ const getDeviceIcon = (deviceInfo: Json | null) => {
   return <Laptop className="size-4" />;
 };
 
-/** Modal listing all active sessions for the current user, with per-session revoke controls. */
+/**
+ * Modal listing all active sessions for the current user, with per-session revoke controls and
+ * the way to delete the account. Read `resumeDeletion` only at mount: change the `key` to apply it.
+ */
 export function SessionsModal({
   onClose,
   open,
+  resumeDeletion = false,
   user,
 }: SessionsModalProperties) {
   const [state, setState] = useState<{
@@ -80,7 +98,12 @@ export function SessionsModal({
   });
 
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  // Step of the account deletion flow shown instead of the session list; null outside it.
+  const [deleteStep, setDeleteStep] = useState<DeleteStep | null>(
+    resumeDeletion ? "confirm" : null,
+  );
   const t = useTranslations("Sessions");
+  const tDelete = useTranslations("DeleteAccount");
   const tLocale = useTranslations("Locale");
   const currentLocaleCode = tLocale("code");
   const deviceLabel = useDeviceLabel();
@@ -138,6 +161,18 @@ export function SessionsModal({
     }
   };
 
+  const deleteSection = (
+    <div className="mt-6 border-t pt-4">
+      <Button
+        onClick={() => setDeleteStep("signIn")}
+        size="sm"
+        variant="destructive"
+      >
+        {tDelete("openButton")}
+      </Button>
+    </div>
+  );
+
   /**
    * Render internal content of the scroll area
    */
@@ -153,6 +188,16 @@ export function SessionsModal({
       );
     }
 
+    if (deleteStep) {
+      return (
+        <DeleteAccountPanel
+          email={user.email}
+          initialStep={deleteStep}
+          onCancel={() => setDeleteStep(null)}
+        />
+      );
+    }
+
     if (state.isLoading) {
       return (
         <div className="flex justify-center py-8">
@@ -163,9 +208,12 @@ export function SessionsModal({
 
     if (state.sessions.length === 0) {
       return (
-        <div className="py-8 text-center text-muted-foreground">
-          {t("noSessions")}
-        </div>
+        <>
+          <div className="py-8 text-center text-muted-foreground">
+            {t("noSessions")}
+          </div>
+          {deleteSection}
+        </>
       );
     }
 
@@ -246,12 +294,19 @@ export function SessionsModal({
             </div>
           );
         })}
+        {deleteSection}
       </div>
     );
   };
 
   return (
-    <Dialog onOpenChange={onClose} open={open}>
+    <Dialog
+      onOpenChange={() => {
+        setDeleteStep(null);
+        onClose();
+      }}
+      open={open}
+    >
       <DialogContent className="w-[95vw] rounded-lg sm:max-w-[37.5rem]">
         <DialogHeader>
           <DialogTitle>{t("title")}</DialogTitle>

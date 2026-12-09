@@ -5,13 +5,14 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 
-const handleGoogleSignIn = async () => {
+const handleGoogleSignIn = async (nextPath?: string) => {
   const supabase = createClient();
   const origin = globalThis.location.origin;
+  const next = nextPath ? `?next=${encodeURIComponent(nextPath)}` : "";
 
   await supabase.auth.signInWithOAuth({
     options: {
-      redirectTo: `${origin}/api/auth/callback`,
+      redirectTo: `${origin}/api/auth/callback${next}`,
     },
     provider: "google",
   });
@@ -21,14 +22,16 @@ const handleGoogleSignIn = async () => {
  * GoogleAuthButton component that handles OAuth login.
  * Performed locally on client to ensure User-Agent and IP are correctly
  * captured in Supabase Auth sessions.
+ * @param props - Component properties.
+ * @param props.nextPath - Same-site path to open after the sign-in; the home page by default.
  */
-export function GoogleAuthButton() {
+export function GoogleAuthButton({ nextPath }: { readonly nextPath?: string }) {
   const t = useTranslations("Auth.common");
 
   return (
     <Button
       className="w-full"
-      onClick={handleGoogleSignIn}
+      onClick={async () => handleGoogleSignIn(nextPath)}
       type="button"
       variant="outline"
     >

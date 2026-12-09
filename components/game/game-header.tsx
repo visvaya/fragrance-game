@@ -29,15 +29,9 @@ import { cn } from "@/lib/utils";
 import { useGameState, useUIPreferences } from "./contexts";
 import { GameTooltip } from "./game-tooltip";
 import { AppearanceToggle, MenuItem } from "./header-menu-parts";
+import { SessionsDialog } from "./sessions-dialog";
 import { MobileResetItem, ResetButton } from "./reset-controls";
 
-const SessionsModal = dynamic(
-  async () =>
-    import("@/components/auth/sessions-modal").then(
-      (module_) => module_.SessionsModal,
-    ),
-  { ssr: false },
-);
 const ProfileModal = dynamic(
   async () =>
     import("@/components/profile/profile-modal").then(
@@ -584,7 +578,7 @@ export function GameHeader() {
 
       {user ? (
         <>
-          <SessionsModal
+          <SessionsDialog
             onClose={() =>
               setModals((previous) => ({ ...previous, sessionsOpen: false }))
             }

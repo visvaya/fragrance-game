@@ -1,10 +1,19 @@
 import "server-only";
 
 import { after } from "next/server";
+
+import * as Sentry from "@sentry/nextjs";
 import { PostHog } from "posthog-node";
+import * as z from "zod";
 
 import { env } from "@/lib/env";
 import { isPreviewDeployment } from "@/lib/public-env";
+
+/** What PostHog answers to a bulk person deletion; other fields are ignored. */
+const bulkDeleteResponseSchema = z.looseObject({
+  persons_found: z.number(),
+  persons_queued_for_deletion: z.number(),
+});
 
 // Initialize PostHog client
 // Leveraging singleton pattern by module caching in Node.js
@@ -109,6 +118,70 @@ export function identifyUser(
         "Failed to identify user (sanitized):",
         errorMessage.replaceAll("\n", " "),
       );
+    }
+  });
+}
+
+/** Asks PostHog's private API to delete the person; reports a refusal or an odd answer to Sentry. */
+async function requestPersonDeletion(
+  distinctId: string,
+  projectId: string,
+  apiKey: string,
+): Promise<void> {
+  // The private API lives on the app host, not on the ingestion host.
+  const host = env.NEXT_PUBLIC_POSTHOG_UI_HOST ?? "https://eu.posthog.com";
+  // eslint-disable-next-line no-restricted-globals -- PostHog's private REST API; posthog-node has no call for it
+  const response = await fetch(
+    `${host}/api/projects/${projectId}/persons/bulk_delete/`,
+    {
+      body: JSON.stringify({
+        delete_events: true,
+        delete_recordings: true,
+        distinct_ids: [distinctId],
+      }),
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      method: "POST",
+      signal: AbortSignal.timeout(POSTHOG_SEND_BUDGET_MS),
+    },
+  );
+  const answer = response.ok
+    ? bulkDeleteResponseSchema.safeParse(await response.json())
+    : null;
+  if (!answer?.success) {
+    Sentry.captureException(new Error("PostHog person deletion failed"), {
+      extra: { distinctId, status: response.status },
+    });
+  }
+}
+
+/**
+ * Deletes a player's person, events and recordings from PostHog, after the response is sent.
+ * Needs a personal API key and the project id; without them the deletion is reported to Sentry
+ * (the id is the pseudonymous user id Sentry already holds) so it can be finished by hand.
+ * Preview deployments send no analytics, so they have nothing to delete.
+ * @param distinctId - The PostHog distinct id of the player, their user id.
+ */
+export function deleteAnalyticsPerson(distinctId: string): void {
+  if (isPreviewDeployment()) return;
+  after(async () => {
+    const apiKey = env.POSTHOG_PERSONAL_API_KEY;
+    const projectId = env.POSTHOG_PROJECT_ID;
+    if (!apiKey || !projectId) {
+      Sentry.captureMessage("PostHog person deletion skipped: no API key", {
+        extra: { distinctId },
+        level: "warning",
+      });
+      return;
+    }
+    try {
+      await withinSendBudget(
+        requestPersonDeletion(distinctId, projectId, apiKey),
+      );
+    } catch (error) {
+      Sentry.captureException(error, { extra: { distinctId } });
     }
   });
 }

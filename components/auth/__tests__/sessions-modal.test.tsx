@@ -31,6 +31,21 @@ vi.mock("@/components/ui/scroll-area", () => ({
   ),
 }));
 
+// The panel has its own tests; here it shows the step it was opened at.
+vi.mock("@/components/auth/delete-account-panel", () => ({
+  DeleteAccountPanel: ({
+    initialStep,
+    onCancel,
+  }: {
+    initialStep: string;
+    onCancel: () => void;
+  }) => (
+    <button onClick={onCancel} type="button">
+      panel {initialStep}
+    </button>
+  ),
+}));
+
 vi.mock("@/components/auth/use-device-label", () => ({
   useDeviceLabel: () => () => "device",
 }));
@@ -82,5 +97,56 @@ describe("SessionsModal", () => {
       expect(mockToast.success).toHaveBeenCalledWith("revokeSuccess");
     });
     expect(mockSignOut).not.toHaveBeenCalled();
+  });
+
+  describe("account deletion", () => {
+    it("offers it below the sessions, also when there are none", async () => {
+      vi.mocked(getSessions).mockResolvedValue([row("phone", false)]);
+      const { unmount } = render(
+        <SessionsModal onClose={vi.fn()} open user={user} />,
+      );
+      expect(await screen.findByText("openButton")).toBeInTheDocument();
+      unmount();
+
+      vi.mocked(getSessions).mockResolvedValue([]);
+      render(<SessionsModal onClose={vi.fn()} open user={user} />);
+      expect(await screen.findByText("openButton")).toBeInTheDocument();
+    });
+
+    it("does not offer it to a guest", async () => {
+      render(
+        <SessionsModal
+          onClose={vi.fn()}
+          open
+          user={{ id: "guest", is_anonymous: true } as User}
+        />,
+      );
+
+      expect(await screen.findByText("anonymousDescription")).toBeVisible();
+      expect(screen.queryByText("openButton")).not.toBeInTheDocument();
+    });
+
+    it("starts at the sign-in step and returns to the list on cancel", async () => {
+      vi.mocked(getSessions).mockResolvedValue([row("phone", false)]);
+      render(<SessionsModal onClose={vi.fn()} open user={user} />);
+
+      await userEvent.click(await screen.findByText("openButton"));
+      expect(screen.queryByText("revoke")).not.toBeInTheDocument();
+      await userEvent.click(screen.getByText("panel signIn"));
+
+      expect(await screen.findByText("revoke")).toBeInTheDocument();
+    });
+
+    it("opens at the confirm step for a player back from Google", async () => {
+      vi.mocked(getSessions).mockResolvedValue([]);
+      render(
+        <SessionsModal onClose={vi.fn()} open resumeDeletion user={user} />,
+      );
+
+      expect(await screen.findByText("panel confirm")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(getSessions).toHaveBeenCalled();
+      });
+    });
   });
 });
