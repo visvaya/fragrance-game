@@ -1,6 +1,11 @@
 [
   {
     "date": "2026-12-09",
+    "notes": [],
+    "version": "0.20.1"
+  },
+  {
+    "date": "2026-12-09",
     "notes": [
       {
         "en": "You can now delete your account in the Active Sessions window. You sign in again and type “delete” to confirm; your account, sessions, game history and streaks are removed.",

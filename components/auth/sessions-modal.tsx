@@ -188,16 +188,6 @@ export function SessionsModal({
       );
     }
 
-    if (deleteStep) {
-      return (
-        <DeleteAccountPanel
-          email={user.email}
-          initialStep={deleteStep}
-          onCancel={() => setDeleteStep(null)}
-        />
-      );
-    }
-
     if (state.isLoading) {
       return (
         <div className="flex justify-center py-8">
@@ -315,9 +305,21 @@ export function SessionsModal({
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="max-h-[50vh] rounded-md bg-background/50 pr-4 sm:max-h-[60vh]">
-          {renderContent()}
-        </ScrollArea>
+        {deleteStep && !isAnonymous ? (
+          // Not inside ScrollArea: its viewport grows to the content's natural width, which pushed
+          // the sign-in form past the dialog on phones.
+          <div className="max-h-[60vh] min-w-0 overflow-y-auto pr-2">
+            <DeleteAccountPanel
+              email={user.email}
+              initialStep={deleteStep}
+              onCancel={() => setDeleteStep(null)}
+            />
+          </div>
+        ) : (
+          <ScrollArea className="max-h-[50vh] rounded-md bg-background/50 pr-4 sm:max-h-[60vh]">
+            {renderContent()}
+          </ScrollArea>
+        )}
       </DialogContent>
     </Dialog>
   );

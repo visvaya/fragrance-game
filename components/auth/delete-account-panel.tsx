@@ -86,7 +86,10 @@ export function DeleteAccountPanel({
         <p className="text-sm text-muted-foreground">
           {t("signInDescription")}
         </p>
+        {/* No card of its own inside the dialog: no border, padding or width cap, and its
+            heading (the card's first child) hidden, since this step has its own. */}
         <LoginForm
+          className="max-w-none border-0 bg-transparent p-0 shadow-none [&>div:first-child]:hidden"
           nextPath={RESUME_ACCOUNT_DELETION_PATH}
           onSuccess={() => setStep("confirm")}
         />
@@ -106,7 +109,7 @@ export function DeleteAccountPanel({
       >
         {t("confirmTitle")}
       </h2>
-      <p className="text-sm font-medium break-all">
+      <p className="text-sm font-medium wrap-anywhere">
         {t("account", { email: email ?? "" })}
       </p>
       <p className="text-sm text-muted-foreground">{t("warning")}</p>
