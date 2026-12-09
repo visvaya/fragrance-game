@@ -68,6 +68,11 @@ type SessionsModalProperties = {
 };
 
 /** Phone icon for mobile and tablet user agents, laptop icon otherwise. */
+/** Moves the keyboard and screen reader to an element that has just appeared. */
+const focusOnMount = (node: HTMLElement | null) => {
+  node?.focus();
+};
+
 const getDeviceIcon = (deviceInfo: Json | null) => {
   const userAgent = userAgentOf(deviceInfo);
   if (isServerAgent(userAgent)) {
@@ -102,6 +107,8 @@ export function SessionsModal({
   const [deleteStep, setDeleteStep] = useState<DeleteStep | null>(
     resumeDeletion ? "confirm" : null,
   );
+  // Set when the player leaves the deletion flow, so the button that opened it gets the focus back.
+  const [isBackFromDeletion, setIsBackFromDeletion] = useState(false);
   const t = useTranslations("Sessions");
   const tDelete = useTranslations("DeleteAccount");
   const tLocale = useTranslations("Locale");
@@ -165,6 +172,7 @@ export function SessionsModal({
     <div className="mt-6 border-t pt-4">
       <Button
         onClick={() => setDeleteStep("signIn")}
+        ref={isBackFromDeletion ? focusOnMount : undefined}
         size="sm"
         variant="destructive"
       >
@@ -192,8 +200,12 @@ export function SessionsModal({
       return (
         <DeleteAccountPanel
           email={user.email}
-          initialStep={deleteStep}
-          onCancel={() => setDeleteStep(null)}
+          onBack={() => {
+            setIsBackFromDeletion(true);
+            setDeleteStep(null);
+          }}
+          onStepChange={setDeleteStep}
+          step={deleteStep}
         />
       );
     }
@@ -257,7 +269,7 @@ export function SessionsModal({
                       <Globe className="size-3" />
                       {String(session.ip_address)}
                       {session.is_current && (
-                        <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                        <span className="ml-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs font-medium text-foreground">
                           {t("currentDevice")}
                         </span>
                       )}
@@ -299,27 +311,52 @@ export function SessionsModal({
     );
   };
 
+  const stepDescriptions = {
+    confirm: tDelete("confirmStep"),
+    signIn: tDelete("signInStep"),
+  } as const;
+  const listDescription = isAnonymous
+    ? t("anonymousHistory")
+    : t("description");
+  const description = deleteStep
+    ? stepDescriptions[deleteStep]
+    : listDescription;
+
   return (
     <Dialog
       onOpenChange={() => {
         setDeleteStep(null);
+        setIsBackFromDeletion(false);
         onClose();
       }}
       open={open}
     >
       {/* Full width and less padding on phones: the sign-in step holds the Turnstile widget, a fixed
-          300 px frame that a narrower body would cut off. `min-w-0` on the scroll area stops that
-          frame from widening the dialog's grid column past the screen. */}
+          300 px frame that a narrower body would cut off. */}
       <DialogContent className="max-w-none p-4 sm:max-w-[37.5rem] sm:p-6">
         <DialogHeader>
-          <DialogTitle>{t("title")}</DialogTitle>
-          <DialogDescription>
-            {isAnonymous ? t("anonymousHistory") : t("description")}
-          </DialogDescription>
+          {/* During deletion the title names the flow and takes the focus at each step, so the
+              step is announced; the key mounts it anew for that. */}
+          <DialogTitle
+            className="outline-none"
+            key={deleteStep ?? "sessions"}
+            ref={deleteStep ? focusOnMount : undefined}
+            tabIndex={deleteStep ? -1 : undefined}
+          >
+            {deleteStep ? tDelete("title") : t("title")}
+          </DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="max-h-[50vh] min-w-0 rounded-md bg-background/50 pr-3 sm:max-h-[60vh] sm:pr-4">
-          {renderContent()}
+        {/* Spans the dialog's padding, so the scroll bar sits in it and the content keeps equal
+            margins (and room for focus rings). `min-w-0` stops a fixed-width child from widening
+            the dialog's grid column; the height leaves room for the header on a phone's visible
+            screen. */}
+        <ScrollArea
+          className="-mx-4 max-h-[calc(100dvh-11rem)] min-w-0 sm:-mx-6 sm:max-h-[60vh]"
+          type="auto"
+        >
+          <div className="px-4 sm:px-6">{renderContent()}</div>
         </ScrollArea>
       </DialogContent>
     </Dialog>

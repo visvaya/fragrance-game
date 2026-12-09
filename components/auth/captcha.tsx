@@ -26,6 +26,18 @@ type CaptchaProperties = Readonly<{
   onWidgetLoad?: () => void;
 }>;
 
+/** Screens wide enough for the normal widget inside a dialog. */
+const NORMAL_WIDGET_MEDIA_QUERY = "(min-width: 22.5rem)";
+
+/**
+ * The normal widget is a fixed 300 px frame that a dialog on a narrower phone cuts off; the
+ * compact one (150 x 140 px) fits. The widget renders on the client only, so the screen is known.
+ */
+const widgetSize = () =>
+  globalThis.matchMedia(NORMAL_WIDGET_MEDIA_QUERY).matches
+    ? "normal"
+    : "compact";
+
 /**
  * Captcha component using Cloudflare Turnstile.
  * Automatically adapts the theme (light/dark) to application settings. A visible widget is
@@ -42,6 +54,7 @@ export function Captcha({
   const t = useTranslations("Auth.common");
   const ref = useRef<TurnstileInstance>(null);
   const [isLoaded, setIsLoaded] = useState(false);
+  const size = widgetSize();
   // The theme chosen in the game menu; Turnstile also accepts "auto", which would follow the system instead.
   const { theme } = useUIPreferences().uiPreferences;
   // Turnstile test keys:
@@ -93,7 +106,7 @@ export function Captcha({
         }}
         options={{
           appearance,
-          size: "normal",
+          size,
           theme,
         }}
         ref={ref}

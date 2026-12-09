@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "@/lib/toast";
 
 import { deleteAccount } from "@/app/actions/account-actions";
 import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isDeleteConfirmation } from "@/lib/auth/delete-confirmation";
@@ -22,30 +23,28 @@ export type DeleteStep = "confirm" | "signIn";
 
 type DeleteAccountPanelProperties = {
   readonly email: string | undefined;
-  readonly initialStep: DeleteStep;
-  readonly onCancel: () => void;
-};
-
-/** Moves the keyboard and screen reader to the heading of a step that has just appeared. */
-const focusOnMount = (node: HTMLElement | null) => {
-  node?.focus();
+  readonly onBack: () => void;
+  readonly onStepChange: (step: DeleteStep) => void;
+  readonly step: DeleteStep;
 };
 
 /**
  * The account deletion flow of the sessions dialog: sign in again (a recent sign-in is
  * required), then type the confirmation word. A deleted account signs the player out here.
+ * The dialog owns the step, since its title and description name it.
  * @param props - Component properties.
  * @param props.email - E-mail of the account that will be deleted.
- * @param props.initialStep - Step to start at; "confirm" when the player is back from Google.
- * @param props.onCancel - Leaves the flow, back to the session list.
+ * @param props.onBack - Leaves the flow, back to the session list.
+ * @param props.onStepChange - Moves the flow to another step.
+ * @param props.step - The step shown; "confirm" when the player is back from Google.
  */
 export function DeleteAccountPanel({
   email,
-  initialStep,
-  onCancel,
+  onBack,
+  onStepChange,
+  step,
 }: DeleteAccountPanelProperties) {
   const t = useTranslations("DeleteAccount");
-  const [step, setStep] = useState<DeleteStep>(initialStep);
   const [typed, setTyped] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -69,44 +68,39 @@ export function DeleteAccountPanel({
     const needsSignIn =
       result.error === "reauth" || result.error === "unauthenticated";
     toast.error(t(needsSignIn ? "reauthNeeded" : "failed"));
-    if (needsSignIn) setStep("signIn");
+    if (needsSignIn) onStepChange("signIn");
     setIsDeleting(false);
   };
 
+  const backLink = (
+    <Button
+      className="-ml-2 h-auto px-2 py-1"
+      onClick={onBack}
+      size="sm"
+      type="button"
+      variant="link"
+    >
+      <ArrowLeft className="size-4" />
+      {t("back")}
+    </Button>
+  );
+
   if (step === "signIn") {
     return (
-      <div className="space-y-4 pt-1">
-        <h2
-          className="text-lg font-semibold outline-none"
-          ref={focusOnMount}
-          tabIndex={-1}
-        >
-          {t("signInTitle")}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {t("signInDescription")}
-        </p>
+      <div className="space-y-4">
+        {backLink}
         <LoginForm
           embedded
           nextPath={RESUME_ACCOUNT_DELETION_PATH}
-          onSuccess={() => setStep("confirm")}
+          onSuccess={() => onStepChange("confirm")}
         />
-        <Button onClick={onCancel} size="sm" variant="outline">
-          {t("cancel")}
-        </Button>
       </div>
     );
   }
 
   return (
-    <form className="space-y-4 pt-1" onSubmit={handleSubmit}>
-      <h2
-        className="text-lg font-semibold outline-none"
-        ref={focusOnMount}
-        tabIndex={-1}
-      >
-        {t("confirmTitle")}
-      </h2>
+    <form className="space-y-4" onSubmit={handleSubmit}>
+      {backLink}
       <p className="text-sm font-medium wrap-anywhere">
         {t("account", { email: email ?? "" })}
       </p>
@@ -122,8 +116,8 @@ export function DeleteAccountPanel({
           value={typed}
         />
       </div>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button onClick={onCancel} type="button" variant="outline">
+      <DialogFooter>
+        <Button onClick={onBack} type="button" variant="outline">
           {t("cancel")}
         </Button>
         <Button
@@ -134,7 +128,7 @@ export function DeleteAccountPanel({
           {isDeleting && <Loader2 className="size-4 animate-spin" />}
           {t("submit")}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

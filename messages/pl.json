@@ -430,9 +430,10 @@
   },
   "DeleteAccount": {
     "openButton": "Usuń konto",
-    "signInTitle": "Zaloguj się ponownie",
-    "signInDescription": "Zaloguj się ponownie, żeby potwierdzić, że to ty.",
-    "confirmTitle": "Usuń swoje konto",
+    "title": "Usuń konto",
+    "signInStep": "Krok 1 z 2: zaloguj się jeszcze raz, żeby potwierdzić, że to ty.",
+    "confirmStep": "Krok 2 z 2: sprawdź, co zniknie, i potwierdź usunięcie.",
+    "back": "Wróć do sesji",
     "account": "Konto do usunięcia: {email}",
     "warning": "Usunięcie konta jest nieodwracalne. Znikną konto, sesje, historia gier i serie. Statystyki zagadek zachowują tylko anonimowe sumy.",
     "inputLabel": "Wpisz „usuń”, żeby potwierdzić",

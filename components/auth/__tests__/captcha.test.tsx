@@ -19,11 +19,14 @@ vi.mock("@marsidev/react-turnstile", () => ({
   Turnstile: ({
     onError,
     onWidgetLoad,
+    options,
   }: {
     onError?: (code: string) => void;
     onWidgetLoad?: () => void;
+    options?: { size?: string };
   }) => (
     <>
+      <p>size {options?.size}</p>
       <button onClick={() => onWidgetLoad?.()} type="button">
         widget-loaded
       </button>
@@ -54,6 +57,24 @@ describe("Captcha", () => {
     ).toBeInTheDocument();
     expect(onWidgetLoad).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    [true, "normal"],
+    [false, "compact"],
+  ])(
+    "picks the widget size by the screen width (wide enough: %s)",
+    (wide, size) => {
+      const matchMedia = vi
+        .spyOn(globalThis, "matchMedia")
+        .mockReturnValue({ matches: wide } as MediaQueryList);
+
+      render(<Captcha onVerify={vi.fn()} />);
+
+      expect(screen.getByText(`size ${size}`)).toBeInTheDocument();
+      expect(matchMedia).toHaveBeenCalledWith("(min-width: 22.5rem)");
+      matchMedia.mockRestore();
+    },
+  );
 
   it("shows no placeholder for the invisible widget", () => {
     render(<Captcha appearance="interaction-only" onVerify={vi.fn()} />);

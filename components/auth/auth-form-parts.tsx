@@ -153,15 +153,12 @@ export function GoogleSignIn({
     <div className="grid gap-6">
       <GoogleAuthButton nextPath={nextPath} />
 
-      <div className="relative">
-        <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-card px-2 text-muted-foreground">
-            {tCommon("or")}
-          </span>
-        </div>
+      {/* Lines on both sides instead of a label painted over one line: no background to match,
+          so it reads the same on a card and inside a dialog. */}
+      <div className="flex items-center gap-2 text-xs text-muted-foreground uppercase">
+        <span className="h-px flex-1 bg-border" />
+        {tCommon("or")}
+        <span className="h-px flex-1 bg-border" />
       </div>
     </div>
   );

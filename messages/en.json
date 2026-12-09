@@ -430,9 +430,10 @@
   },
   "DeleteAccount": {
     "openButton": "Delete account",
-    "signInTitle": "Sign in again",
-    "signInDescription": "Sign in again to confirm it's you.",
-    "confirmTitle": "Delete your account",
+    "title": "Delete account",
+    "signInStep": "Step 1 of 2: sign in again to confirm it's you.",
+    "confirmStep": "Step 2 of 2: check what will be removed and confirm.",
+    "back": "Back to sessions",
     "account": "Account to delete: {email}",
     "warning": "Deleting your account cannot be undone. Your account, sessions, game history and streaks will be gone. Puzzle statistics keep only anonymous totals.",
     "inputLabel": "Type “delete” to confirm",
