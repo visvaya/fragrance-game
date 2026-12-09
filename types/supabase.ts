@@ -9,54 +9,42 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      anonymous_game_results: {
+      anonymous_result_counts: {
         Row: {
           attempts: number;
           challenge_id: string;
-          completed_on: string | null;
-          id: string;
+          games: number;
           is_ranked: boolean;
-          score: number;
-          score_raw: number;
           scoring_version: number;
-          status: string | null;
-          time_seconds: number;
+          status: string;
         };
         ComputedFields: never;
         Insert: {
           attempts: number;
           challenge_id: string;
-          completed_on?: string | null;
-          id?: string;
+          games: number;
           is_ranked: boolean;
-          score: number;
-          score_raw: number;
           scoring_version: number;
-          status?: string | null;
-          time_seconds: number;
+          status: string;
         };
         Update: {
           attempts?: number;
           challenge_id?: string;
-          completed_on?: string | null;
-          id?: string;
+          games?: number;
           is_ranked?: boolean;
-          score?: number;
-          score_raw?: number;
           scoring_version?: number;
-          status?: string | null;
-          time_seconds?: number;
+          status?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "anonymous_game_results_challenge_id_fkey";
+            foreignKeyName: "anonymous_result_counts_challenge_id_fkey";
             columns: ["challenge_id"];
             isOneToOne: false;
             referencedRelation: "daily_challenges";
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "anonymous_game_results_challenge_id_fkey";
+            foreignKeyName: "anonymous_result_counts_challenge_id_fkey";
             columns: ["challenge_id"];
             isOneToOne: false;
             referencedRelation: "daily_challenges_public";
