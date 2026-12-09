@@ -152,12 +152,19 @@ describe.skipIf(!TEST_URL || !TEST_KEY)(
       supabase = localClient();
       db.client = supabase;
       for (const table of [
+        "puzzle_result_counts",
+        "frozen_puzzles",
         "daily_challenges",
         "perfume_assets",
         "perfumes",
         "brands",
       ] as const) {
-        const column = table === "perfume_assets" ? "perfume_id" : "id";
+        const column =
+          table === "perfume_assets"
+            ? "perfume_id"
+            : table === "puzzle_result_counts" || table === "frozen_puzzles"
+              ? "challenge_id"
+              : "id";
         const { error } = await supabase
           .from(table)
           .delete()

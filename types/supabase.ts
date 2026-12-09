@@ -138,6 +138,34 @@ export type Database = {
           },
         ];
       };
+      frozen_puzzles: {
+        Row: {
+          challenge_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          challenge_id: string;
+        };
+        Update: {
+          challenge_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "frozen_puzzles_challenge_id_fkey";
+            columns: ["challenge_id"];
+            isOneToOne: true;
+            referencedRelation: "daily_challenges";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "frozen_puzzles_challenge_id_fkey";
+            columns: ["challenge_id"];
+            isOneToOne: true;
+            referencedRelation: "daily_challenges_public";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       game_results: {
         Row: {
           attempts: number;
@@ -151,7 +179,7 @@ export type Database = {
           score_raw: number;
           scoring_version: number;
           session_id: string | null;
-          status: string | null;
+          status: string;
           time_seconds: number;
         };
         ComputedFields: never;
@@ -167,7 +195,7 @@ export type Database = {
           score_raw?: number;
           scoring_version?: number;
           session_id?: string | null;
-          status?: string | null;
+          status?: string;
           time_seconds: number;
         };
         Update: {
@@ -182,7 +210,7 @@ export type Database = {
           score_raw?: number;
           scoring_version?: number;
           session_id?: string | null;
-          status?: string | null;
+          status?: string;
           time_seconds?: number;
         };
         Relationships: [
@@ -699,6 +727,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      puzzle_result_counts: {
+        Row: {
+          attempts: number;
+          challenge_id: string;
+          games: number;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts: number;
+          challenge_id: string;
+          games: number;
+          status: string;
+        };
+        Update: {
+          attempts?: number;
+          challenge_id?: string;
+          games?: number;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "puzzle_result_counts_challenge_id_fkey";
+            columns: ["challenge_id"];
+            isOneToOne: false;
+            referencedRelation: "frozen_puzzles";
+            referencedColumns: ["challenge_id"];
+          },
+        ];
+      };
       raw_import_rows: {
         Row: {
           brand_raw: string | null;
@@ -916,6 +974,10 @@ export type Database = {
           last_nonce: string;
           status: string;
         }[];
+      };
+      freeze_closed_puzzle_stats: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
       };
       guest_merge_preview: {
         Args: { p_account_id: string; p_guest_id: string };
