@@ -9,6 +9,61 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      anonymous_game_results: {
+        Row: {
+          attempts: number;
+          challenge_id: string;
+          completed_on: string | null;
+          id: string;
+          is_ranked: boolean;
+          score: number;
+          score_raw: number;
+          scoring_version: number;
+          status: string | null;
+          time_seconds: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts: number;
+          challenge_id: string;
+          completed_on?: string | null;
+          id?: string;
+          is_ranked: boolean;
+          score: number;
+          score_raw: number;
+          scoring_version: number;
+          status?: string | null;
+          time_seconds: number;
+        };
+        Update: {
+          attempts?: number;
+          challenge_id?: string;
+          completed_on?: string | null;
+          id?: string;
+          is_ranked?: boolean;
+          score?: number;
+          score_raw?: number;
+          scoring_version?: number;
+          status?: string | null;
+          time_seconds?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "anonymous_game_results_challenge_id_fkey";
+            columns: ["challenge_id"];
+            isOneToOne: false;
+            referencedRelation: "daily_challenges";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "anonymous_game_results_challenge_id_fkey";
+            columns: ["challenge_id"];
+            isOneToOne: false;
+            referencedRelation: "daily_challenges_public";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       app_admins: {
         Row: {
           created_at: string | null;
