@@ -1,3 +1,4 @@
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { z } from "zod";
 
@@ -229,6 +230,45 @@ test("Revoking a session signs that device out at once", async ({
   expect(await isAccepted(phone)).toBe(false);
   expect(await isAccepted(thisDevice)).toBe(true);
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`The sessions dialog and the deletion sign-in step pass axe (${colorScheme})`, async ({
+    context,
+    page,
+  }) => {
+    const thisDevice = await signedInSession();
+    await signedInSession(PHONE_USER_AGENT);
+    await context.addCookies(cookiesOf(thisDevice));
+    await page.emulateMedia({ colorScheme });
+
+    await page.goto("/en");
+    const menuButton = page.locator('button[aria-label="Menu"]');
+    await expectHydrated(menuButton);
+    await menuButton.click();
+    await page.getByRole("button", { name: "Active sessions" }).click();
+    // Unnamed: the dialog's name changes to "Delete account" at the deletion step.
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByRole("button", { exact: true, name: "Sign out" }),
+    ).toHaveCount(1);
+    // The header menu fades out while the dialog opens; scanning mid-fade reads it as low contrast.
+    await expect(page.getByText("Your Profile", { exact: true })).toBeHidden();
+
+    const scan = async () =>
+      (
+        await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+          .analyze()
+      ).violations;
+    expect(await scan()).toEqual([]);
+
+    await dialog.getByRole("button", { name: "Delete account" }).click();
+    await expect(dialog.getByText(/^Step 1 of 2:/)).toBeFocused();
+    // The captcha placeholder leaves the accessibility tree once the widget has loaded.
+    await expect(dialog.getByRole("status")).toHaveCount(0);
+    expect(await scan()).toEqual([]);
+  });
+}
 
 // 320 px: the narrowest phones still sold; 360 px: common Android; 390 px: current iPhones.
 for (const width of [320, 360, 390]) {
