@@ -67,7 +67,7 @@ export function useCaptcha() {
   const [attempt, setAttempt] = useState(0);
   const hasCaptcha = Boolean(publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
   const reason = failure ? (
-    <p className="text-sm text-destructive" role="alert">
+    <p className="text-sm text-destructive-text" role="alert">
       {t(failure)}
     </p>
   ) : null;

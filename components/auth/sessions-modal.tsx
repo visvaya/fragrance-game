@@ -73,7 +73,7 @@ type SessionsModalProperties = {
  * filled red button stays reserved for the one irreversible step, deleting the account for good.
  */
 const QUIET_DESTRUCTIVE =
-  "border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive dark:border-destructive/50";
+  "border-destructive/40 text-destructive-text hover:bg-destructive/10 hover:text-destructive-text dark:border-destructive/50";
 
 /** Moves the keyboard and screen reader to an element that has just appeared. */
 const focusOnMount = (node: HTMLElement | null) => {

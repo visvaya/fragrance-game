@@ -102,7 +102,7 @@ function FormLabel({
 
   return (
     <Label
-      className={cn("data-[error=true]:text-destructive", className)}
+      className={cn("data-[error=true]:text-destructive-text", className)}
       data-error={!!error}
       data-slot="form-label"
       htmlFor={formItemId}
@@ -140,7 +140,7 @@ function FormMessage({ className, ...props }: ComponentProps<"p">) {
 
   return (
     <p
-      className={cn("text-sm text-destructive", className)}
+      className={cn("text-sm text-destructive-text", className)}
       data-slot="form-message"
       id={formMessageId}
       {...props}
