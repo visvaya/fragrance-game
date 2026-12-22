@@ -29,7 +29,7 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           check-latest: true
@@ -115,7 +115,7 @@ jobs:
         run: pnpm budget:startup-js
       # uv installs the versions and hashes from uv.lock; the version matches required-version in
       # pyproject.toml (raise both together).
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.10"
           python-version: "3.12"
@@ -130,10 +130,12 @@ jobs:
           uv run pytest tests/python -q --cov --cov-report=term
       # Production dependencies of the scripts block; development ones are reported only, so a
       # development advisory never holds back a production fix.
+      # CVE-2026-137940 (Pillow, ImageMath division): no fixed release yet and the scripts do not use
+      # ImageMath. Remove the exception once a fixed Pillow is pinned.
       - name: Python dependency audit
         run: |
           uv export --locked --no-dev --format requirements.txt --no-emit-project -o "$RUNNER_TEMP/req-prod.txt"
-          uv run pip-audit --disable-pip --require-hashes -r "$RUNNER_TEMP/req-prod.txt" --progress-spinner off
+          uv run pip-audit --disable-pip --require-hashes -r "$RUNNER_TEMP/req-prod.txt" --progress-spinner off --ignore-vuln CVE-2026-137940
       - name: Python dependency audit (development, informational)
         continue-on-error: true
         run: |
@@ -151,7 +153,7 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           check-latest: true
