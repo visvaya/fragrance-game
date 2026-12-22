@@ -130,10 +130,12 @@ jobs:
           uv run pytest tests/python -q --cov --cov-report=term
       # Production dependencies of the scripts block; development ones are reported only, so a
       # development advisory never holds back a production fix.
+      # CVE-2026-137940 (Pillow, ImageMath division): no fixed release yet and the scripts do not use
+      # ImageMath. Remove the exception once a fixed Pillow is pinned.
       - name: Python dependency audit
         run: |
           uv export --locked --no-dev --format requirements.txt --no-emit-project -o "$RUNNER_TEMP/req-prod.txt"
-          uv run pip-audit --disable-pip --require-hashes -r "$RUNNER_TEMP/req-prod.txt" --progress-spinner off
+          uv run pip-audit --disable-pip --require-hashes -r "$RUNNER_TEMP/req-prod.txt" --progress-spinner off --ignore-vuln CVE-2026-137940
       - name: Python dependency audit (development, informational)
         continue-on-error: true
         run: |
